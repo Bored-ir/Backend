@@ -1,0 +1,402 @@
+{
+  "entities": [
+    {
+      "id": "user",
+      "name": "User",
+      "properties": [
+        { "name": "Id", "dataType": "long" },
+        { "name": "DisplayName", "dataType": "string" },
+        { "name": "Email", "dataType": "string" },
+        { "name": "IsActive", "dataType": "bool" },
+        { "name": "CreatedAt", "dataType": "DateTime" }
+      ]
+    },
+    {
+      "id": "workspace",
+      "name": "Workspace",
+      "properties": [
+        { "name": "Id", "dataType": "long" },
+        { "name": "Name", "dataType": "string" },
+        { "name": "Description", "dataType": "string" },
+        { "name": "OwnerId", "dataType": "long" },
+        { "name": "CreatedAt", "dataType": "DateTime" },
+        { "name": "UpdatedAt", "dataType": "DateTime" },
+        { "name": "IsArchived", "dataType": "bool" }
+      ]
+    },
+    {
+      "id": "board",
+      "name": "Board",
+      "properties": [
+        { "name": "Id", "dataType": "long" },
+        { "name": "WorkspaceId", "dataType": "long" },
+        { "name": "Name", "dataType": "string" },
+        { "name": "Description", "dataType": "string" },
+        { "name": "OwnerId", "dataType": "long" },
+        { "name": "CurrentSprintNumber", "dataType": "int" },
+        { "name": "Category", "dataType": "string" },
+        { "name": "CreatedAt", "dataType": "DateTime" },
+        { "name": "UpdatedAt", "dataType": "DateTime" },
+        { "name": "IsArchived", "dataType": "bool" }
+      ]
+    },
+    {
+      "id": "board-member",
+      "name": "BoardMember",
+      "properties": [
+        { "name": "Id", "dataType": "long" },
+        { "name": "BoardId", "dataType": "long" },
+        { "name": "UserId", "dataType": "long" },
+        { "name": "Role", "dataType": "BoardMemberRole" },
+        { "name": "JoinedAt", "dataType": "DateTime" },
+        { "name": "InvitedByUserId", "dataType": "long" }
+      ]
+    },
+    {
+      "id": "board-list",
+      "name": "BoardList",
+      "properties": [
+        { "name": "Id", "dataType": "long" },
+        { "name": "BoardId", "dataType": "long" },
+        { "name": "Name", "dataType": "string" },
+        { "name": "Description", "dataType": "string" },
+        { "name": "ListType", "dataType": "BoardListType" },
+        { "name": "Position", "dataType": "int" },
+        { "name": "CreatedAt", "dataType": "DateTime" },
+        { "name": "UpdatedAt", "dataType": "DateTime" },
+        { "name": "IsArchived", "dataType": "bool" }
+      ]
+    },
+    {
+      "id": "card",
+      "name": "Card",
+      "properties": [
+        { "name": "Id", "dataType": "long" },
+        { "name": "BoardListId", "dataType": "long" },
+        { "name": "Title", "dataType": "string" },
+        { "name": "Description", "dataType": "string" },
+        { "name": "CreatedByUserId", "dataType": "long" },
+        { "name": "AssigneeId", "dataType": "long" },
+        { "name": "Category", "dataType": "string" },
+        { "name": "SprintNumber", "dataType": "int" },
+        { "name": "StoryPoint", "dataType": "int" },
+        { "name": "Position", "dataType": "int" },
+        { "name": "DueDate", "dataType": "DateTime" },
+        { "name": "CreatedAt", "dataType": "DateTime" },
+        { "name": "UpdatedAt", "dataType": "DateTime" },
+        { "name": "CompletedAt", "dataType": "DateTime" },
+        { "name": "IsArchived", "dataType": "bool" }
+      ]
+    },
+    {
+      "id": "card-checklist",
+      "name": "CardChecklist",
+      "properties": [
+        { "name": "Id", "dataType": "long" },
+        { "name": "CardId", "dataType": "long" },
+        { "name": "Title", "dataType": "string" },
+        { "name": "Position", "dataType": "int" },
+        { "name": "CreatedByUserId", "dataType": "long" },
+        { "name": "CreatedAt", "dataType": "DateTime" }
+      ]
+    },
+    {
+      "id": "checklist-item",
+      "name": "ChecklistItem",
+      "properties": [
+        { "name": "Id", "dataType": "long" },
+        { "name": "ChecklistId", "dataType": "long" },
+        { "name": "Content", "dataType": "string" },
+        { "name": "IsCompleted", "dataType": "bool" },
+        { "name": "Position", "dataType": "int" },
+        { "name": "CreatedByUserId", "dataType": "long" },
+        { "name": "CompletedByUserId", "dataType": "long" },
+        { "name": "CompletedAt", "dataType": "DateTime" },
+        { "name": "CreatedAt", "dataType": "DateTime" },
+        { "name": "UpdatedAt", "dataType": "DateTime" }
+      ]
+    },
+    {
+      "id": "comment",
+      "name": "Comment",
+      "properties": [
+        { "name": "Id", "dataType": "long" },
+        { "name": "CardId", "dataType": "long" },
+        { "name": "UserId", "dataType": "long" },
+        { "name": "Content", "dataType": "string" },
+        { "name": "CreatedAt", "dataType": "DateTime" },
+        { "name": "UpdatedAt", "dataType": "DateTime" },
+        { "name": "DeletedAt", "dataType": "DateTime" }
+      ]
+    },
+    {
+      "id": "burndown-chart",
+      "name": "BurndownChart",
+      "properties": [
+        { "name": "Id", "dataType": "long" },
+        { "name": "BoardId", "dataType": "long" },
+        { "name": "UserId", "dataType": "long" },
+        { "name": "SprintNumber", "dataType": "int" },
+        { "name": "TotalStoryPoints", "dataType": "int" },
+        { "name": "StartDate", "dataType": "DateTime" },
+        { "name": "EndDate", "dataType": "DateTime" },
+        { "name": "CreatedAt", "dataType": "DateTime" },
+        { "name": "UpdatedAt", "dataType": "DateTime" }
+      ]
+    },
+    {
+      "id": "burndown-day-report",
+      "name": "BurndownDayReport",
+      "properties": [
+        { "name": "Id", "dataType": "long" },
+        { "name": "BurndownChartId", "dataType": "long" },
+        { "name": "DayNumber", "dataType": "int" },
+        { "name": "ReportDate", "dataType": "DateOnly or DateTime" },
+        { "name": "Description", "dataType": "string" },
+        { "name": "RemainingStoryPoints", "dataType": "decimal or int" },
+        { "name": "Goal", "dataType": "string" },
+        { "name": "CreatedAt", "dataType": "DateTime" },
+        { "name": "UpdatedAt", "dataType": "DateTime" }
+      ]
+    },
+    {
+      "id": "retrospective",
+      "name": "Retrospective",
+      "properties": [
+        { "name": "Id", "dataType": "long" },
+        { "name": "BoardId", "dataType": "long" },
+        { "name": "UserId", "dataType": "long" },
+        { "name": "SprintNumber", "dataType": "int" },
+        { "name": "Title", "dataType": "string" },
+        { "name": "Summary", "dataType": "string" },
+        { "name": "CreatedAt", "dataType": "DateTime" },
+        { "name": "UpdatedAt", "dataType": "DateTime" }
+      ]
+    },
+    {
+      "id": "retrospective-entry",
+      "name": "RetrospectiveEntry",
+      "properties": [
+        { "name": "Id", "dataType": "long" },
+        { "name": "RetrospectiveId", "dataType": "long" },
+        { "name": "Type", "dataType": "RetrospectiveEntryType" },
+        { "name": "Content", "dataType": "string" },
+        { "name": "CreatedByUserId", "dataType": "long" },
+        { "name": "AssignedToUserId", "dataType": "long" },
+        { "name": "IsCompleted", "dataType": "bool" },
+        { "name": "Position", "dataType": "int" },
+        { "name": "CreatedAt", "dataType": "DateTime" }
+      ]
+    },
+    {
+      "id": "profile",
+      "name": "Profile",
+      "properties": [
+        { "name": "Id", "dataType": "long" },
+        { "name": "UserId", "dataType": "long" },
+        { "name": "Avatar", "dataType": "string" },
+        { "name": "Bio", "dataType": "string" },
+        { "name": "Skills", "dataType": "string" }
+      ]
+    },
+    {
+      "id": "otp",
+      "name": "OTP",
+      "properties": [
+        { "name": "Id", "dataType": "long" },
+        { "name": "Destination", "dataType": "string" },
+        { "name": "Code", "dataType": "string" },
+        { "name": "Purpose", "dataType": "string" },
+        { "name": "CreatedAt", "dataType": "DateTime" },
+        { "name": "ExpiresAt", "dataType": "DateTime" },
+        { "name": "IsUsed", "dataType": "bool" },
+        { "name": "AttemptCount", "dataType": "int" }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "source": "user",
+      "sourceFlag": "1",
+      "target": "workspace",
+      "targetFlag": "n"
+    },
+    {
+      "source": "workspace",
+      "sourceFlag": "1",
+      "target": "board",
+      "targetFlag": "n"
+    },
+    {
+      "source": "user",
+      "sourceFlag": "1",
+      "target": "board",
+      "targetFlag": "n"
+    },
+    {
+      "source": "board",
+      "sourceFlag": "1",
+      "target": "board-member",
+      "targetFlag": "n"
+    },
+    {
+      "source": "user",
+      "sourceFlag": "1",
+      "target": "board-member",
+      "targetFlag": "n"
+    },
+    {
+      "source": "user",
+      "sourceFlag": "1",
+      "target": "board-member",
+      "targetFlag": "n"
+    },
+    {
+      "source": "board",
+      "sourceFlag": "1",
+      "target": "board-list",
+      "targetFlag": "n"
+    },
+    {
+      "source": "board-list",
+      "sourceFlag": "1",
+      "target": "card",
+      "targetFlag": "n"
+    },
+    {
+      "source": "user",
+      "sourceFlag": "1",
+      "target": "card",
+      "targetFlag": "n"
+    },
+    {
+      "source": "user",
+      "sourceFlag": "1",
+      "target": "card",
+      "targetFlag": "n"
+    },
+    {
+      "source": "card",
+      "sourceFlag": "1",
+      "target": "card-checklist",
+      "targetFlag": "n"
+    },
+    {
+      "source": "user",
+      "sourceFlag": "1",
+      "target": "card-checklist",
+      "targetFlag": "n"
+    },
+    {
+      "source": "card-checklist",
+      "sourceFlag": "1",
+      "target": "checklist-item",
+      "targetFlag": "n"
+    },
+    {
+      "source": "user",
+      "sourceFlag": "1",
+      "target": "checklist-item",
+      "targetFlag": "n"
+    },
+    {
+      "source": "user",
+      "sourceFlag": "1",
+      "target": "checklist-item",
+      "targetFlag": "n"
+    },
+    {
+      "source": "card",
+      "sourceFlag": "1",
+      "target": "comment",
+      "targetFlag": "n"
+    },
+    {
+      "source": "user",
+      "sourceFlag": "1",
+      "target": "comment",
+      "targetFlag": "n"
+    },
+    {
+      "source": "board",
+      "sourceFlag": "1",
+      "target": "burndown-chart",
+      "targetFlag": "n"
+    },
+    {
+      "source": "user",
+      "sourceFlag": "1",
+      "target": "burndown-chart",
+      "targetFlag": "n"
+    },
+    {
+      "source": "burndown-chart",
+      "sourceFlag": "1",
+      "target": "burndown-day-report",
+      "targetFlag": "n"
+    },
+    {
+      "source": "board",
+      "sourceFlag": "1",
+      "target": "retrospective",
+      "targetFlag": "n"
+    },
+    {
+      "source": "user",
+      "sourceFlag": "1",
+      "target": "retrospective",
+      "targetFlag": "n"
+    },
+    {
+      "source": "retrospective",
+      "sourceFlag": "1",
+      "target": "retrospective-entry",
+      "targetFlag": "n"
+    },
+    {
+      "source": "user",
+      "sourceFlag": "1",
+      "target": "retrospective-entry",
+      "targetFlag": "n"
+    },
+    
+    {
+      "source": "user",
+      "sourceFlag": "1",
+      "target": "profile",
+      "targetFlag": "1"
+    }
+  ],
+  "enums": [
+    {
+      "id": "board-member-role",
+      "name": "BoardMemberRole",
+      "values": [
+        { "name": "Admin", "value": 1 },
+        { "name": "Observer", "value": 2 }
+      ],
+      "usedBy": ["BoardMember.Role"]
+    },
+    {
+      "id": "board-list-type",
+      "name": "BoardListType",
+      "values": [
+        { "name": "ToDo", "value": 1 },
+        { "name": "InProgress", "value": 2 },
+        { "name": "Done", "value": 3 },
+        { "name": "Custom", "value": 4 }
+      ],
+      "usedBy": ["BoardList.ListType"]
+    },
+    {
+      "id": "retrospective-entry-type",
+      "name": "RetrospectiveEntryType",
+      "values": [
+        { "name": "WentWell", "value": 1 },
+        { "name": "ToImprove", "value": 2 },
+        { "name": "ActionItem", "value": 3 }
+      ],
+      "usedBy": ["RetrospectiveEntry.Type"]
+    }
+  ]
+}
