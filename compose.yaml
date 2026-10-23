@@ -1,22 +1,39 @@
 x-app: &app
   build:
     context: .
+    network: host
   init: true
   env_file:
     - .env
   volumes:
     - .:/app
-  depends_on:
-    db:
-      condition: service_healthy
-    redis:
-      condition: service_healthy
   restart: unless-stopped
 
 services:
-  
+  migrate:
+    <<: *app
+    command:
+      - python
+      - manage.py
+      - migrate
+      - --noinput
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
   web:
     <<: *app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "8000:8000"
+      - "127.0.0.1:5678:5678"
     command:
       - python
       - -m
@@ -28,11 +45,16 @@ services:
       - 0.0.0.0:8000
       - --nothreading
       - --noreload
-    ports:
-      - "8000:8000"
-      - "127.0.0.1:5678:5678"
+
   celery:
     <<: *app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     command:
       - celery
       - -A
@@ -64,7 +86,10 @@ services:
     image: redis:7-alpine
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test:
+        - CMD
+        - redis-cli
+        - ping
       interval: 5s
       timeout: 3s
       retries: 10
