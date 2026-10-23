@@ -243,3 +243,5 @@ SPECTACULAR_SETTINGS = {
         "persistAuthorization": True,
     },
 }
+
+AUTH_USER_MODEL = "accounts.User"

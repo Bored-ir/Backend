@@ -1,3 +1,69 @@
+from django.conf import settings
 from django.db import models
 
-# Create your models here.
+
+class BurndownChart(models.Model):
+    board = models.ForeignKey(
+        "boards.Board",
+        on_delete=models.CASCADE,
+        related_name="burndown_charts",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="burndown_charts",
+    )
+    sprint_number = models.PositiveIntegerField()
+    total_story_points = models.PositiveIntegerField(default=0)
+    start_date = models.DateTimeField(null=True, blank=True)
+    end_date = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["board", "user", "sprint_number"],
+                name="unique_burndown_chart_per_user_sprint",
+            )
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.board.name} - Sprint {self.sprint_number} - "
+            f"{self.user}"
+        )
+
+
+class BurndownDayReport(models.Model):
+    burndown_chart = models.ForeignKey(
+        BurndownChart,
+        on_delete=models.CASCADE,
+        related_name="daily_reports",
+    )
+    day_number = models.PositiveIntegerField()
+    report_date = models.DateField()
+    description = models.TextField(blank=True)
+    remaining_story_points = models.PositiveIntegerField()
+    goal = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["day_number", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["burndown_chart", "day_number"],
+                name="unique_burndown_day_number",
+            ),
+            models.UniqueConstraint(
+                fields=["burndown_chart", "report_date"],
+                name="unique_burndown_report_date",
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f"Day {self.day_number} - "
+            f"{self.burndown_chart}"
+        )
