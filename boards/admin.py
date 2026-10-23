@@ -1,3 +1,198 @@
+
 from django.contrib import admin
 
-# Register your models here.
+from .models import (
+    Workspace,
+    Board,
+    BoardMember,
+    BoardInvitation,
+    BoardList,
+    Card,
+    CardChecklist,
+    ChecklistItem,
+    Comment,
+    CardActivity,
+    BoardActivity,
+    CardReminder,
+)
+
+
+@admin.register(Workspace)
+class WorkspaceAdmin(admin.ModelAdmin):
+    list_display = ("id", "name", "owner", "created_at", "is_archived")
+    search_fields = ("name", "owner__phone_number", "owner__email")
+    list_filter = ("is_archived",)
+    ordering = ("-created_at",)
+
+
+@admin.register(Board)
+class BoardAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "name",
+        "workspace",
+        "owner",
+        "current_sprint_number",
+        "sprint_duration_days",
+        "is_archived",
+    )
+    search_fields = ("name", "workspace__name", "owner__phone_number")
+    list_filter = ("is_archived", "category")
+    ordering = ("-created_at",)
+
+
+@admin.register(BoardMember)
+class BoardMemberAdmin(admin.ModelAdmin):
+    list_display = ("id", "board", "user", "role", "joined_at")
+    search_fields = ("board__name", "user__phone_number", "user__email")
+    list_filter = ("role",)
+    ordering = ("-joined_at",)
+
+
+@admin.register(BoardInvitation)
+class BoardInvitationAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "board",
+        "invited_by",
+        "invited_user",
+        "email",
+        "status",
+        "created_at",
+        "expires_at",
+    )
+    search_fields = (
+        "board__name",
+        "invited_by__phone_number",
+        "invited_user__phone_number",
+        "email",
+    )
+    list_filter = ("status",)
+    ordering = ("-created_at",)
+
+
+@admin.register(BoardList)
+class BoardListAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "name",
+        "board",
+        "list_type",
+        "position",
+        "color",
+        "is_archived",
+    )
+    search_fields = ("name", "board__name")
+    list_filter = ("list_type", "is_archived")
+    ordering = ("board", "position", "id")
+
+
+@admin.register(Card)
+class CardAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "title",
+        "board_list",
+        "created_by_user",
+        "assignee",
+        "sprint_number",
+        "story_point",
+        "due_date",
+        "completed_at",
+        "is_archived",
+    )
+    search_fields = (
+        "title",
+        "description",
+        "created_by_user__phone_number",
+        "assignee__phone_number",
+    )
+    list_filter = ("sprint_number", "is_archived")
+    ordering = ("board_list", "position", "id")
+
+
+@admin.register(CardChecklist)
+class CardChecklistAdmin(admin.ModelAdmin):
+    list_display = ("id", "title", "card", "created_by_user", "position")
+    search_fields = ("title", "card__title")
+    ordering = ("card", "position", "id")
+
+
+@admin.register(ChecklistItem)
+class ChecklistItemAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "content",
+        "checklist",
+        "is_completed",
+        "created_by_user",
+        "completed_by_user",
+    )
+    search_fields = ("content", "checklist__title")
+    list_filter = ("is_completed",)
+    ordering = ("checklist", "position", "id")
+
+
+@admin.register(Comment)
+class CommentAdmin(admin.ModelAdmin):
+    list_display = ("id", "card", "user", "created_at", "updated_at", "deleted_at")
+    search_fields = ("content", "card__title", "user__phone_number")
+    list_filter = ("created_at", "deleted_at")
+    ordering = ("-created_at",)
+
+
+class ReadOnlyActivityAdmin(admin.ModelAdmin):
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(CardActivity)
+class CardActivityAdmin(ReadOnlyActivityAdmin):
+    list_display = (
+        "id",
+        "card",
+        "actor",
+        "action",
+        "field_name",
+        "created_at",
+    )
+    search_fields = ("card__title", "actor__phone_number", "action", "description")
+    list_filter = ("action", "created_at")
+    ordering = ("-created_at",)
+
+
+@admin.register(BoardActivity)
+class BoardActivityAdmin(ReadOnlyActivityAdmin):
+    list_display = (
+        "id",
+        "board",
+        "actor",
+        "action",
+        "field_name",
+        "created_at",
+    )
+    search_fields = ("board__name", "actor__phone_number", "action", "description")
+    list_filter = ("action", "created_at")
+    ordering = ("-created_at",)
+
+
+@admin.register(CardReminder)
+class CardReminderAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "card",
+        "user",
+        "remind_at",
+        "status",
+        "sent_at",
+        "created_at",
+    )
+    search_fields = ("card__title", "user__phone_number", "user__email")
+    list_filter = ("status", "remind_at")
+    ordering = ("remind_at",)

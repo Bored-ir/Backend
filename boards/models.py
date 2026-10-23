@@ -1,3 +1,394 @@
+from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
 
-# Create your models here.
+
+class Workspace(models.Model):
+    name = models.CharField(max_length=150)
+    description = models.TextField(blank=True)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="owned_workspaces",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    is_archived = models.BooleanField(default=False)
+
+    def __str__(self):
+        return self.name
+
+
+class Board(models.Model):
+    workspace = models.ForeignKey(
+        Workspace,
+        on_delete=models.CASCADE,
+        related_name="boards",
+    )
+    name = models.CharField(max_length=255)
+    favorite_by = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        related_name="favorite_boards",
+        blank=True,
+    )
+    description = models.TextField(blank=True)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="owned_boards",
+    )
+    current_sprint_number = models.PositiveIntegerField(default=1)
+    sprint_duration_days = models.PositiveSmallIntegerField(default=14)
+    category = models.CharField(max_length=100, blank=True,)
+    background_color = models.CharField(max_length=7, default="#FFFFFF")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    is_archived = models.BooleanField(default=False)
+
+    def __str__(self):
+        return self.name
+
+
+class BoardMember(models.Model):
+    class Role(models.TextChoices):
+        ADMIN = "admin", "Admin"
+        OBSERVER = "observer", "Member"
+
+    board = models.ForeignKey(
+        Board,
+        on_delete=models.CASCADE,
+        related_name="memberships",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="board_memberships",
+    )
+    role = models.CharField(
+        max_length=10,
+        choices=Role.choices,
+        default=Role.OBSERVER,
+    )
+    joined_at = models.DateTimeField(auto_now_add=True)
+    invited_by_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="board_invitations_sent",
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["board", "user"],
+                name="unique_board_member",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.user} - {self.board}"
+
+
+class BoardInvitation(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        ACCEPTED = "accepted", "Accepted"
+        REJECTED = "rejected", "Rejected"
+        CANCELLED = "cancelled", "Cancelled"
+        EXPIRED = "expired", "Expired"
+
+    board = models.ForeignKey(
+        Board,
+        on_delete=models.CASCADE,
+        related_name="invitations",
+    )
+    invited_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="sent_board_invitations",
+    )
+    invited_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="received_board_invitations",
+    )
+    email = models.EmailField(blank=True)
+    status = models.CharField(
+        max_length=10,
+        choices=Status.choices,
+        default=Status.PENDING,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    responded_at = models.DateTimeField(null=True, blank=True)
+
+    def clean(self):
+        super().clean()
+        if not self.invited_user_id and not self.email:
+            raise ValidationError(
+                "An invitation must have an invited user or an email."
+            )
+
+    def __str__(self):
+        return f"Invitation to {self.board}"
+
+
+
+class BoardList(models.Model):
+    class ListType(models.TextChoices):
+        TODO = "todo", "To Do"
+        IN_PROGRESS = "in_progress", "In Progress"
+        REVIEW = "review", "For Review"
+        DONE = "done", "Done"
+        CUSTOM = "custom", "Custom"
+
+    board = models.ForeignKey(
+        Board,
+        on_delete=models.CASCADE,
+        related_name="lists",
+    )
+    name = models.CharField(max_length=255)
+    description = models.TextField(blank=True)
+    list_type = models.CharField(
+        max_length=20,
+        choices=ListType.choices,
+        default=ListType.CUSTOM,
+    )
+    position = models.PositiveIntegerField(default=0)
+    color = models.CharField(max_length=7, default="#808080")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    is_archived = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["position", "id"]
+
+    def __str__(self):
+        return f"{self.board.name} - {self.name}"
+
+
+class Card(models.Model):
+    board_list = models.ForeignKey(
+        BoardList,
+        on_delete=models.CASCADE,
+        related_name="cards",
+    )
+    title = models.CharField(max_length=255)
+    description = models.TextField(blank=True)
+    created_by_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="created_cards",
+    )
+    assignee = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="assigned_cards",
+    )
+    category = models.CharField(max_length=100, blank=True)
+    sprint_number = models.PositiveIntegerField(null=True, blank=True)
+    story_point = models.PositiveIntegerField(null=True, blank=True)
+    position = models.PositiveIntegerField(default=0)
+    due_date = models.DateTimeField(null=True, blank=True)
+    # reminder_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    is_archived = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["position", "id"]
+
+    def clean(self):
+        super().clean()
+
+        if self.assignee_id and self.board_list_id:
+            if not BoardMember.objects.filter(
+                board_id=self.board_list.board_id,
+                user_id=self.assignee_id,
+            ).exists():
+                if self.board_list.board.owner_id != self.assignee_id:
+                    raise ValidationError(
+                        {"assignee": "The assignee must belong to this board."}
+                    )
+
+        if self.completed_at and self.board_list_id:
+            if self.board_list.list_type != BoardList.ListType.DONE:
+                raise ValidationError(
+                    {"completed_at": "Only cards in a Done list can be completed."}
+                )
+
+    def __str__(self):
+        return self.title
+
+
+class CardChecklist(models.Model):
+    card = models.ForeignKey(
+        Card,
+        on_delete=models.CASCADE,
+        related_name="checklists",
+    )
+    title = models.CharField(max_length=255)
+    position = models.PositiveIntegerField(default=0)
+    created_by_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="created_checklists",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["position", "id"]
+
+    def __str__(self):
+        return self.title
+
+
+class ChecklistItem(models.Model):
+    checklist = models.ForeignKey(
+        CardChecklist,
+        on_delete=models.CASCADE,
+        related_name="items",
+    )
+    content = models.CharField(max_length=500)
+    is_completed = models.BooleanField(default=False)
+    position = models.PositiveIntegerField(default=0)
+    created_by_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="created_checklist_items",
+    )
+    completed_by_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="completed_checklist_items",
+    )
+    completed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["position", "id"]
+
+    def __str__(self):
+        return self.content
+
+
+class Comment(models.Model):
+    card = models.ForeignKey(
+        Card,
+        on_delete=models.CASCADE,
+        related_name="comments",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="card_comments",
+    )
+    content = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+
+    @property
+    def is_deleted(self):
+        return self.deleted_at is not None
+
+    def __str__(self):
+        return f"Comment by {self.user} on {self.card}"
+
+
+class CardActivity(models.Model):
+    card = models.ForeignKey(
+        Card,
+        on_delete=models.CASCADE,
+        related_name="activities",
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="card_activities",
+    )
+    action = models.CharField(max_length=100)
+    field_name = models.CharField(max_length=100, blank=True)
+    old_value = models.TextField(blank=True)
+    new_value = models.TextField(blank=True)
+    description = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.card}: {self.action}"
+
+
+
+class BoardActivity(models.Model):
+    board = models.ForeignKey(
+        Board,
+        on_delete=models.CASCADE,
+        related_name="activities",
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="board_activities",
+    )
+    action = models.CharField(max_length=100)
+    field_name = models.CharField(max_length=100, blank=True)
+    old_value = models.TextField(blank=True)
+    new_value = models.TextField(blank=True)
+    description = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.board}: {self.action}"
+
+
+
+class CardReminder(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        SENT = "sent", "Sent"
+        CANCELLED = "cancelled", "Cancelled"
+
+    card = models.ForeignKey(
+        Card,
+        on_delete=models.CASCADE,
+        related_name="reminders",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="card_reminders",
+    )
+    remind_at = models.DateTimeField()
+    status = models.CharField(
+        max_length=10,
+        choices=Status.choices,
+        default=Status.PENDING,
+    )
+    sent_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["remind_at"]
+
+    def __str__(self):
+        return f"Reminder for {self.card} at {self.remind_at}"
