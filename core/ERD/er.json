@@ -5,10 +5,45 @@
       "name": "User",
       "properties": [
         { "name": "Id", "dataType": "long" },
-        { "name": "DisplayName", "dataType": "string" },
-        { "name": "Email", "dataType": "string" },
+        { "name": "Password", "dataType": "string" },
+        { "name": "LastLogin", "dataType": "DateTime" },
+        { "name": "IsSuperuser", "dataType": "bool" },
+        { "name": "FirstName", "dataType": "string" },
+        { "name": "LastName", "dataType": "string" },
+        { "name": "IsStaff", "dataType": "bool" },
         { "name": "IsActive", "dataType": "bool" },
+        { "name": "DateJoined", "dataType": "DateTime" },
+        { "name": "DisplayName", "dataType": "string" },
+        { "name": "PhoneNumber", "dataType": "string" },
+        { "name": "Email", "dataType": "string" },
+        { "name": "IsEmailVerified", "dataType": "bool" },
+        { "name": "IsPhoneVerified", "dataType": "bool" },
         { "name": "CreatedAt", "dataType": "DateTime" }
+      ]
+    },
+    {
+      "id": "profile",
+      "name": "Profile",
+      "properties": [
+        { "name": "UserId", "dataType": "long" },
+        { "name": "Avatar", "dataType": "string" },
+        { "name": "Bio", "dataType": "string" },
+        { "name": "Skills", "dataType": "string" },
+        { "name": "Resume", "dataType": "string" }
+      ]
+    },
+    {
+      "id": "otp",
+      "name": "OTP",
+      "properties": [
+        { "name": "Id", "dataType": "long" },
+        { "name": "Destination", "dataType": "string" },
+        { "name": "Code", "dataType": "string" },
+        { "name": "Purpose", "dataType": "OTPPurpose" },
+        { "name": "CreatedAt", "dataType": "DateTime" },
+        { "name": "ExpiresAt", "dataType": "DateTime" },
+        { "name": "IsUsed", "dataType": "bool" },
+        { "name": "AttemptCount", "dataType": "int" }
       ]
     },
     {
@@ -34,7 +69,9 @@
         { "name": "Description", "dataType": "string" },
         { "name": "OwnerId", "dataType": "long" },
         { "name": "CurrentSprintNumber", "dataType": "int" },
+        { "name": "SprintDurationDays", "dataType": "int" },
         { "name": "Category", "dataType": "string" },
+        { "name": "BackgroundColor", "dataType": "string" },
         { "name": "CreatedAt", "dataType": "DateTime" },
         { "name": "UpdatedAt", "dataType": "DateTime" },
         { "name": "IsArchived", "dataType": "bool" }
@@ -53,6 +90,21 @@
       ]
     },
     {
+      "id": "board-invitation",
+      "name": "BoardInvitation",
+      "properties": [
+        { "name": "Id", "dataType": "long" },
+        { "name": "BoardId", "dataType": "long" },
+        { "name": "InvitedById", "dataType": "long" },
+        { "name": "InvitedUserId", "dataType": "long" },
+        { "name": "Email", "dataType": "string" },
+        { "name": "Status", "dataType": "BoardInvitationStatus" },
+        { "name": "CreatedAt", "dataType": "DateTime" },
+        { "name": "ExpiresAt", "dataType": "DateTime" },
+        { "name": "RespondedAt", "dataType": "DateTime" }
+      ]
+    },
+    {
       "id": "board-list",
       "name": "BoardList",
       "properties": [
@@ -62,6 +114,7 @@
         { "name": "Description", "dataType": "string" },
         { "name": "ListType", "dataType": "BoardListType" },
         { "name": "Position", "dataType": "int" },
+        { "name": "Color", "dataType": "string" },
         { "name": "CreatedAt", "dataType": "DateTime" },
         { "name": "UpdatedAt", "dataType": "DateTime" },
         { "name": "IsArchived", "dataType": "bool" }
@@ -130,6 +183,49 @@
       ]
     },
     {
+      "id": "card-activity",
+      "name": "CardActivity",
+      "properties": [
+        { "name": "Id", "dataType": "long" },
+        { "name": "CardId", "dataType": "long" },
+        { "name": "ActorId", "dataType": "long" },
+        { "name": "Action", "dataType": "string" },
+        { "name": "FieldName", "dataType": "string" },
+        { "name": "OldValue", "dataType": "string" },
+        { "name": "NewValue", "dataType": "string" },
+        { "name": "Description", "dataType": "string" },
+        { "name": "CreatedAt", "dataType": "DateTime" }
+      ]
+    },
+    {
+      "id": "board-activity",
+      "name": "BoardActivity",
+      "properties": [
+        { "name": "Id", "dataType": "long" },
+        { "name": "BoardId", "dataType": "long" },
+        { "name": "ActorId", "dataType": "long" },
+        { "name": "Action", "dataType": "string" },
+        { "name": "FieldName", "dataType": "string" },
+        { "name": "OldValue", "dataType": "string" },
+        { "name": "NewValue", "dataType": "string" },
+        { "name": "Description", "dataType": "string" },
+        { "name": "CreatedAt", "dataType": "DateTime" }
+      ]
+    },
+    {
+      "id": "card-reminder",
+      "name": "CardReminder",
+      "properties": [
+        { "name": "Id", "dataType": "long" },
+        { "name": "CardId", "dataType": "long" },
+        { "name": "UserId", "dataType": "long" },
+        { "name": "RemindAt", "dataType": "DateTime" },
+        { "name": "Status", "dataType": "CardReminderStatus" },
+        { "name": "SentAt", "dataType": "DateTime" },
+        { "name": "CreatedAt", "dataType": "DateTime" }
+      ]
+    },
+    {
       "id": "burndown-chart",
       "name": "BurndownChart",
       "properties": [
@@ -151,9 +247,9 @@
         { "name": "Id", "dataType": "long" },
         { "name": "BurndownChartId", "dataType": "long" },
         { "name": "DayNumber", "dataType": "int" },
-        { "name": "ReportDate", "dataType": "DateOnly or DateTime" },
+        { "name": "ReportDate", "dataType": "DateOnly" },
         { "name": "Description", "dataType": "string" },
-        { "name": "RemainingStoryPoints", "dataType": "decimal or int" },
+        { "name": "RemainingStoryPoints", "dataType": "int" },
         { "name": "Goal", "dataType": "string" },
         { "name": "CreatedAt", "dataType": "DateTime" },
         { "name": "UpdatedAt", "dataType": "DateTime" }
@@ -174,12 +270,26 @@
       ]
     },
     {
+      "id": "retrospective-list",
+      "name": "RetrospectiveList",
+      "properties": [
+        { "name": "Id", "dataType": "long" },
+        { "name": "RetrospectiveId", "dataType": "long" },
+        { "name": "Name", "dataType": "string" },
+        { "name": "Description", "dataType": "string" },
+        { "name": "Color", "dataType": "string" },
+        { "name": "Position", "dataType": "int" },
+        { "name": "IsArchived", "dataType": "bool" },
+        { "name": "CreatedAt", "dataType": "DateTime" },
+        { "name": "UpdatedAt", "dataType": "DateTime" }
+      ]
+    },
+    {
       "id": "retrospective-entry",
       "name": "RetrospectiveEntry",
       "properties": [
         { "name": "Id", "dataType": "long" },
-        { "name": "RetrospectiveId", "dataType": "long" },
-        { "name": "Type", "dataType": "RetrospectiveEntryType" },
+        { "name": "RetrospectiveListId", "dataType": "long" },
         { "name": "Content", "dataType": "string" },
         { "name": "CreatedByUserId", "dataType": "long" },
         { "name": "AssignedToUserId", "dataType": "long" },
@@ -189,28 +299,15 @@
       ]
     },
     {
-      "id": "profile",
-      "name": "Profile",
+      "id": "retrospective-reaction",
+      "name": "RetrospectiveReaction",
       "properties": [
         { "name": "Id", "dataType": "long" },
+        { "name": "EntryId", "dataType": "long" },
         { "name": "UserId", "dataType": "long" },
-        { "name": "Avatar", "dataType": "string" },
-        { "name": "Bio", "dataType": "string" },
-        { "name": "Skills", "dataType": "string" }
-      ]
-    },
-    {
-      "id": "otp",
-      "name": "OTP",
-      "properties": [
-        { "name": "Id", "dataType": "long" },
-        { "name": "Destination", "dataType": "string" },
-        { "name": "Code", "dataType": "string" },
-        { "name": "Purpose", "dataType": "string" },
+        { "name": "Reaction", "dataType": "ReactionType" },
         { "name": "CreatedAt", "dataType": "DateTime" },
-        { "name": "ExpiresAt", "dataType": "DateTime" },
-        { "name": "IsUsed", "dataType": "bool" },
-        { "name": "AttemptCount", "dataType": "int" }
+        { "name": "UpdatedAt", "dataType": "DateTime" }
       ]
     }
   ],
@@ -235,6 +332,12 @@
     },
     {
       "source": "board",
+      "sourceFlag": "n",
+      "target": "user",
+      "targetFlag": "n"
+    },
+    {
+      "source": "board",
       "sourceFlag": "1",
       "target": "board-member",
       "targetFlag": "n"
@@ -249,6 +352,24 @@
       "source": "user",
       "sourceFlag": "1",
       "target": "board-member",
+      "targetFlag": "n"
+    },
+    {
+      "source": "board",
+      "sourceFlag": "1",
+      "target": "board-invitation",
+      "targetFlag": "n"
+    },
+    {
+      "source": "user",
+      "sourceFlag": "1",
+      "target": "board-invitation",
+      "targetFlag": "n"
+    },
+    {
+      "source": "user",
+      "sourceFlag": "1",
+      "target": "board-invitation",
       "targetFlag": "n"
     },
     {
@@ -318,6 +439,42 @@
       "targetFlag": "n"
     },
     {
+      "source": "card",
+      "sourceFlag": "1",
+      "target": "card-activity",
+      "targetFlag": "n"
+    },
+    {
+      "source": "user",
+      "sourceFlag": "1",
+      "target": "card-activity",
+      "targetFlag": "n"
+    },
+    {
+      "source": "board",
+      "sourceFlag": "1",
+      "target": "board-activity",
+      "targetFlag": "n"
+    },
+    {
+      "source": "user",
+      "sourceFlag": "1",
+      "target": "board-activity",
+      "targetFlag": "n"
+    },
+    {
+      "source": "card",
+      "sourceFlag": "1",
+      "target": "card-reminder",
+      "targetFlag": "n"
+    },
+    {
+      "source": "user",
+      "sourceFlag": "1",
+      "target": "card-reminder",
+      "targetFlag": "n"
+    },
+    {
       "source": "board",
       "sourceFlag": "1",
       "target": "burndown-chart",
@@ -350,6 +507,12 @@
     {
       "source": "retrospective",
       "sourceFlag": "1",
+      "target": "retrospective-list",
+      "targetFlag": "n"
+    },
+    {
+      "source": "retrospective-list",
+      "sourceFlag": "1",
       "target": "retrospective-entry",
       "targetFlag": "n"
     },
@@ -359,7 +522,24 @@
       "target": "retrospective-entry",
       "targetFlag": "n"
     },
-    
+    {
+      "source": "user",
+      "sourceFlag": "1",
+      "target": "retrospective-entry",
+      "targetFlag": "n"
+    },
+    {
+      "source": "retrospective-entry",
+      "sourceFlag": "1",
+      "target": "retrospective-reaction",
+      "targetFlag": "n"
+    },
+    {
+      "source": "user",
+      "sourceFlag": "1",
+      "target": "retrospective-reaction",
+      "targetFlag": "n"
+    },
     {
       "source": "user",
       "sourceFlag": "1",
@@ -372,31 +552,77 @@
       "id": "board-member-role",
       "name": "BoardMemberRole",
       "values": [
-        { "name": "Admin", "value": 1 },
-        { "name": "Observer", "value": 2 }
+        { "name": "ADMIN", "value": "admin" },
+        { "name": "OBSERVER", "value": "observer" }
       ],
-      "usedBy": ["BoardMember.Role"]
+      "usedBy": [
+        "BoardMember.Role"
+      ]
+    },
+    {
+      "id": "board-invitation-status",
+      "name": "BoardInvitationStatus",
+      "values": [
+        { "name": "PENDING", "value": "pending" },
+        { "name": "ACCEPTED", "value": "accepted" },
+        { "name": "REJECTED", "value": "rejected" },
+        { "name": "CANCELLED", "value": "cancelled" },
+        { "name": "EXPIRED", "value": "expired" }
+      ],
+      "usedBy": [
+        "BoardInvitation.Status"
+      ]
     },
     {
       "id": "board-list-type",
       "name": "BoardListType",
       "values": [
-        { "name": "ToDo", "value": 1 },
-        { "name": "InProgress", "value": 2 },
-        { "name": "Done", "value": 3 },
-        { "name": "Custom", "value": 4 }
+        { "name": "TODO", "value": "todo" },
+        { "name": "IN_PROGRESS", "value": "in_progress" },
+        { "name": "REVIEW", "value": "review" },
+        { "name": "DONE", "value": "done" },
+        { "name": "CUSTOM", "value": "custom" }
       ],
-      "usedBy": ["BoardList.ListType"]
+      "usedBy": [
+        "BoardList.ListType"
+      ]
     },
     {
-      "id": "retrospective-entry-type",
-      "name": "RetrospectiveEntryType",
+      "id": "card-reminder-status",
+      "name": "CardReminderStatus",
       "values": [
-        { "name": "WentWell", "value": 1 },
-        { "name": "ToImprove", "value": 2 },
-        { "name": "ActionItem", "value": 3 }
+        { "name": "PENDING", "value": "pending" },
+        { "name": "SENT", "value": "sent" },
+        { "name": "CANCELLED", "value": "cancelled" }
       ],
-      "usedBy": ["RetrospectiveEntry.Type"]
+      "usedBy": [
+        "CardReminder.Status"
+      ]
+    },
+    {
+      "id": "otp-purpose",
+      "name": "OTPPurpose",
+      "values": [
+        { "name": "REGISTRATION", "value": "registration" },
+        { "name": "LOGIN", "value": "login" },
+        { "name": "EMAIL_VERIFICATION", "value": "email_verification" },
+        { "name": "PHONE_VERIFICATION", "value": "phone_verification" },
+        { "name": "PASSWORD_RESET", "value": "password_reset" }
+      ],
+      "usedBy": [
+        "OTP.Purpose"
+      ]
+    },
+    {
+      "id": "reaction-type",
+      "name": "ReactionType",
+      "values": [
+        { "name": "LIKE", "value": "like" },
+        { "name": "DISLIKE", "value": "dislike" }
+      ],
+      "usedBy": [
+        "RetrospectiveReaction.Reaction"
+      ]
     }
   ]
 }
