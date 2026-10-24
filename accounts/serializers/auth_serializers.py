@@ -1,5 +1,6 @@
 from django.contrib.auth import authenticate
 from rest_framework import serializers
+from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from accounts.models import User
@@ -86,3 +87,53 @@ class LoginSerializer(serializers.Serializer):
             "refresh": str(refresh),
             "user": user,
         }
+
+
+class RefreshTokenSerializer(serializers.Serializer):
+    """
+    Serializer for refreshing JWT access token using a refresh token.
+    Accepts a refresh token and returns a new access token.
+    """
+
+    refresh = serializers.CharField(
+        write_only=True,
+        required=True,
+        error_messages={
+            "required": "Refresh token is required.",
+            "blank": "Refresh token cannot be blank.",
+        },
+    )
+    access = serializers.CharField(read_only=True)
+
+    def validate(self, attrs):
+        """
+        Validate the refresh token and generate a new access token.
+        """
+        refresh_token_str = attrs.get("refresh", "").strip()
+
+        if not refresh_token_str:
+            raise serializers.ValidationError(
+                {"refresh": "Refresh token cannot be empty."}
+            )
+
+        try:
+            refresh = RefreshToken(refresh_token_str)
+            return {
+                "access": str(refresh.access_token),
+            }
+        except TokenError:
+            raise serializers.ValidationError(
+                {
+                    "non_field_errors": (
+                        "Invalid or expired refresh token. Please login again."
+                    )
+                }
+            )
+        except InvalidToken:
+            raise serializers.ValidationError(
+                {
+                    "non_field_errors": (
+                        "Invalid refresh token. Please login again."
+                    )
+                }
+            )

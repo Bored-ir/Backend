@@ -5,6 +5,7 @@ from accounts.views import (
     get_profile,
     get_resume_file,
     login,
+    refresh_token,
     update_avatar,
     update_profile,
     update_resume,
@@ -17,6 +18,11 @@ urlpatterns = [
         "login/",
         login,
         name="login",
+    ),
+    path(
+        "refresh/",
+        refresh_token,
+        name="refresh-token",
     ),
     path(
         "profile/",

@@ -8,7 +8,7 @@ from rest_framework.decorators import (
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from accounts.serializers.auth_serializers import LoginSerializer
+from accounts.serializers.auth_serializers import LoginSerializer, RefreshTokenSerializer
 
 
 @extend_schema(
@@ -48,3 +48,42 @@ def login(request):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+@extend_schema(
+    tags=["Authentication"],
+    summary="Refresh access token",
+    description=(
+        "Generate a new access token using a valid refresh token. "
+        "This endpoint allows users to obtain a new access token without re-logging in."
+    ),
+    request=RefreshTokenSerializer,
+    responses={
+        200: OpenApiResponse(
+            description="Access token refreshed successfully. Returns new access token.",
+            response=RefreshTokenSerializer,
+        ),
+        400: OpenApiResponse(
+            description="Invalid input data or missing refresh token.",
+        ),
+        401: OpenApiResponse(
+            description="Invalid or expired refresh token.",
+        ),
+    },
+)
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+def refresh_token(request):
+    """
+    Refresh access token endpoint.
+
+    Accepts a refresh token and returns a new access token.
+    Use this when your access token expires.
+    """
+    serializer = RefreshTokenSerializer(data=request.data)
+
+    if serializer.is_valid():
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+    return Response(serializer.errors, status=status.HTTP_401_UNAUTHORIZED)
