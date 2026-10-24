@@ -82,3 +82,8 @@ docker-compose.override.yml
 tmp/
 temp/
 .cache/
+
+# ==========================================
+# Project-specific
+# ==========================================
+plans/
