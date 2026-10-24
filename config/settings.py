@@ -245,3 +245,12 @@ SPECTACULAR_SETTINGS = {
 }
 
 AUTH_USER_MODEL = "accounts.User"
+
+
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
+SPECTACULAR_SETTINGS = {
+    # Keep your other existing settings.
+    "COMPONENT_SPLIT_REQUEST": True,
+}

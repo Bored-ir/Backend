@@ -10,12 +10,10 @@ from drf_spectacular.views import (
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("api/accounts/", include("accounts.urls")),
 
     # Health checks
     path("api/health/", include("core.urls")),
-
-    # Existing account endpoints
-    path("api/accounts/", include("accounts.urls")),
 
     # API documentation
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
