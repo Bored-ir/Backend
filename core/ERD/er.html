@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b1120">
     <title>ER Model Explorer</title>
 
     <script src="https://unpkg.com/cytoscape@3.30.4/dist/cytoscape.min.js"></script>
@@ -19,12 +20,17 @@
             --accent: #60a5fa;
             --green: #34d399;
             --orange: #fbbf24;
+            --purple: #c4b5fd;
         }
 
         * { box-sizing: border-box; }
 
-        body {
+        html, body {
             margin: 0;
+            min-height: 100%;
+        }
+
+        body {
             font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont,
                 "Segoe UI", sans-serif;
             background: var(--bg);
@@ -33,6 +39,10 @@
 
         button, input, select { font: inherit; }
         button { cursor: pointer; }
+        button:focus-visible, input:focus-visible, select:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+        }
 
         .app {
             min-height: 100vh;
@@ -42,10 +52,10 @@
 
         header {
             display: flex;
-            align-items: center;
             justify-content: space-between;
-            gap: 16px;
-            padding: 20px 26px;
+            align-items: center;
+            gap: 18px;
+            padding: 18px 24px;
             background: #0f172a;
             border-bottom: 1px solid var(--border);
         }
@@ -54,19 +64,24 @@
             display: flex;
             align-items: center;
             gap: 12px;
+            min-width: 0;
         }
 
         .brand-icon {
             width: 42px;
             height: 42px;
-            border-radius: 12px;
+            flex: 0 0 auto;
             display: grid;
             place-items: center;
-            font-size: 22px;
+            border-radius: 12px;
+            font-size: 24px;
             background: linear-gradient(135deg, #2563eb, #7c3aed);
         }
 
-        h1 { font-size: 20px; margin: 0 0 4px; }
+        h1 {
+            font-size: 20px;
+            margin: 0 0 5px;
+        }
 
         .subtitle {
             font-size: 12px;
@@ -75,15 +90,16 @@
 
         .header-stats {
             display: flex;
-            gap: 10px;
+            flex-wrap: wrap;
+            gap: 8px;
         }
 
         .stat {
-            padding: 9px 14px;
+            min-width: 76px;
+            padding: 8px 12px;
             border: 1px solid var(--border);
             border-radius: 10px;
             background: var(--panel);
-            min-width: 90px;
         }
 
         .stat strong {
@@ -92,7 +108,7 @@
         }
 
         .stat span {
-            font-size: 11px;
+            font-size: 10px;
             color: var(--muted);
         }
 
@@ -101,7 +117,7 @@
             align-items: center;
             flex-wrap: wrap;
             gap: 10px;
-            padding: 14px 22px;
+            padding: 13px 20px;
             background: var(--panel);
             border-bottom: 1px solid var(--border);
         }
@@ -115,12 +131,12 @@
 
         .search-wrap input {
             width: 100%;
-            padding: 11px 38px 11px 14px;
+            padding: 11px 38px 11px 13px;
             border: 1px solid var(--border);
-            border-radius: 10px;
+            border-radius: 9px;
+            outline: none;
             color: var(--text);
             background: var(--bg);
-            outline: none;
         }
 
         input:focus, select:focus {
@@ -130,19 +146,21 @@
         .search-icon {
             position: absolute;
             right: 13px;
-            top: 10px;
+            top: 9px;
+            font-size: 20px;
             color: var(--muted);
+            pointer-events: none;
         }
 
         select, .btn {
+            padding: 10px 12px;
             border: 1px solid var(--border);
-            background: var(--panel2);
-            color: var(--text);
-            padding: 10px 13px;
             border-radius: 9px;
+            color: var(--text);
+            background: var(--panel2);
         }
 
-        .btn:hover { border-color: var(--accent); }
+        .btn:hover, select:hover { border-color: var(--accent); }
 
         .btn.primary {
             background: #2563eb;
@@ -153,16 +171,17 @@
 
         .workspace {
             display: grid;
-            grid-template-columns: 250px minmax(0, 1fr) 330px;
+            grid-template-columns: 245px minmax(0, 1fr) 340px;
+            height: calc(100vh - 155px);
+            min-height: 590px;
             flex: 1;
-            min-height: 650px;
-            height: calc(100vh - 150px);
         }
 
         .sidebar {
+            min-width: 0;
             min-height: 0;
             overflow-y: auto;
-            padding: 18px;
+            padding: 17px;
             background: var(--panel);
         }
 
@@ -184,8 +203,9 @@
             align-items: center;
             gap: 9px;
             padding: 7px 0;
-            font-size: 13px;
+            font-size: 12px;
             color: #cbd5e1;
+            overflow-wrap: anywhere;
         }
 
         .filter-option input { accent-color: var(--accent); }
@@ -193,18 +213,18 @@
         .legend-dot {
             width: 9px;
             height: 9px;
+            flex: 0 0 auto;
             border-radius: 50%;
-            display: inline-block;
         }
 
         .recommendation {
             width: 100%;
-            text-align: left;
             display: block;
-            padding: 12px;
-            margin-bottom: 9px;
+            text-align: left;
+            padding: 11px;
+            margin-bottom: 8px;
             border: 1px solid var(--border);
-            border-radius: 10px;
+            border-radius: 9px;
             background: var(--panel2);
             color: var(--text);
         }
@@ -213,147 +233,161 @@
 
         .recommendation strong {
             display: block;
-            font-size: 13px;
             margin-bottom: 5px;
+            font-size: 12px;
+            overflow-wrap: anywhere;
         }
 
         .recommendation small {
             display: block;
+            margin-top: 3px;
             color: var(--muted);
+            font-size: 11px;
             line-height: 1.5;
+            overflow-wrap: anywhere;
         }
 
         .graph-area {
             position: relative;
             min-width: 0;
             min-height: 0;
+            overflow: hidden;
             background-color: #0b1120;
             background-image: radial-gradient(#263650 1px, transparent 1px);
             background-size: 24px 24px;
         }
 
-        #graph { width: 100%; height: 100%; }
+        #graph {
+            width: 100%;
+            height: 100%;
+        }
 
         .graph-controls {
             position: absolute;
-            top: 14px;
-            right: 14px;
+            z-index: 5;
+            top: 12px;
+            right: 12px;
             display: flex;
             gap: 6px;
-            z-index: 5;
         }
 
         .graph-controls button {
-            width: 38px;
-            height: 38px;
+            width: 37px;
+            height: 37px;
             border: 1px solid var(--border);
-            border-radius: 9px;
-            background: #111a2e;
+            border-radius: 8px;
             color: var(--text);
-            font-size: 17px;
+            background: #111a2e;
+            font-size: 18px;
         }
 
         .graph-controls button:hover { border-color: var(--accent); }
 
         .graph-hint {
             position: absolute;
-            left: 14px;
-            bottom: 14px;
-            padding: 9px 12px;
-            font-size: 11px;
-            color: var(--muted);
-            background: #111a2e;
+            left: 12px;
+            bottom: 12px;
+            max-width: calc(100% - 24px);
+            padding: 8px 10px;
             border: 1px solid var(--border);
             border-radius: 8px;
+            color: var(--muted);
+            background: #111a2e;
+            font-size: 10px;
             pointer-events: none;
         }
 
         .details-empty {
-            text-align: center;
-            padding: 35px 8px;
+            padding: 32px 8px;
             color: var(--muted);
-            font-size: 13px;
-            line-height: 1.7;
+            font-size: 12px;
+            line-height: 1.8;
+            text-align: center;
         }
 
         .entity-symbol {
-            width: 48px;
-            height: 48px;
+            width: 46px;
+            height: 46px;
             display: grid;
             place-items: center;
-            border-radius: 13px;
+            margin-bottom: 13px;
+            border-radius: 12px;
             background: #1d3152;
             color: #93c5fd;
-            font-size: 22px;
-            margin-bottom: 14px;
+            font-size: 23px;
+        }
+
+        .entity-symbol.enum {
+            background: #31265a;
+            color: #c4b5fd;
         }
 
         .entity-name {
-            font-size: 20px;
-            font-weight: 700;
-            overflow-wrap: anywhere;
             margin-bottom: 7px;
+            font-size: 20px;
+            font-weight: 750;
+            overflow-wrap: anywhere;
         }
 
         .entity-description {
-            font-size: 12px;
+            margin-bottom: 17px;
             color: var(--muted);
+            font-size: 12px;
             line-height: 1.6;
-            margin-bottom: 18px;
+            overflow-wrap: anywhere;
         }
 
         .detail-section {
-            border-top: 1px solid var(--border);
-            padding-top: 15px;
             margin-top: 15px;
+            padding-top: 14px;
+            border-top: 1px solid var(--border);
         }
 
         .detail-section h3 {
-            font-size: 12px;
+            margin: 0 0 11px;
             color: var(--muted);
+            font-size: 11px;
             text-transform: uppercase;
-            margin: 0 0 12px;
             letter-spacing: .7px;
         }
 
-        /* Property list */
-
         .property-count {
+            margin-left: 5px;
             font-size: 10px;
             color: var(--muted);
-            margin-left: 5px;
         }
 
         .property-list {
             display: flex;
             flex-direction: column;
-            gap: 8px;
+            gap: 7px;
         }
 
         .property-card {
-            padding: 11px;
-            border: 1px solid var(--border);
-            background: #0d1629;
-            border-radius: 9px;
             min-width: 0;
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: #0d1629;
         }
 
         .property-top {
             display: flex;
             justify-content: space-between;
             align-items: flex-start;
-            gap: 8px;
+            gap: 7px;
         }
 
         .property-name {
+            color: #e5edf9;
             font-size: 12px;
             font-weight: 650;
-            color: #e5edf9;
             overflow-wrap: anywhere;
         }
 
         .property-type {
             display: inline-block;
+            max-width: 100%;
             margin-top: 7px;
             padding: 4px 7px;
             border-radius: 5px;
@@ -361,7 +395,11 @@
             color: #93c5fd;
             font-size: 11px;
             overflow-wrap: anywhere;
-            max-width: 100%;
+        }
+
+        .property-type.enum-type {
+            background: #31265a;
+            color: #c4b5fd;
         }
 
         .property-badges {
@@ -377,27 +415,28 @@
             background: #1d293c;
             color: #b8c5d8;
             font-size: 10px;
+            overflow-wrap: anywhere;
         }
 
         .property-badge.primary-key {
-            color: #fcd34d;
             background: #453516;
+            color: #fcd34d;
         }
 
         .property-badge.foreign-key {
-            color: #c4b5fd;
             background: #31265a;
+            color: #c4b5fd;
         }
 
         .property-badge.required {
-            color: #6ee7b7;
             background: #123b34;
+            color: #6ee7b7;
         }
 
         .empty-properties {
-            padding: 13px;
+            padding: 12px;
             border: 1px dashed var(--border);
-            border-radius: 9px;
+            border-radius: 8px;
             color: var(--muted);
             font-size: 12px;
             line-height: 1.6;
@@ -410,20 +449,24 @@
             gap: 8px;
             padding: 9px 0;
             border-bottom: 1px solid #1d2a40;
-            font-size: 12px;
+            font-size: 11px;
         }
 
         .related-item button {
-            background: none;
-            border: none;
+            min-width: 0;
             padding: 0;
+            border: none;
+            background: none;
             color: #93c5fd;
             text-align: left;
             overflow-wrap: anywhere;
         }
 
+        .related-item button:hover { color: #bfdbfe; }
+
         .pill {
-            padding: 3px 7px;
+            flex: 0 0 auto;
+            padding: 3px 6px;
             border-radius: 5px;
             background: #233551;
             color: #bfdbfe;
@@ -431,61 +474,152 @@
             white-space: nowrap;
         }
 
+        .enum-value {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 8px;
+            padding: 9px;
+            margin-bottom: 6px;
+            border: 1px solid #302854;
+            border-radius: 7px;
+            background: #17162d;
+            font-size: 11px;
+        }
+
+        .enum-value strong {
+            overflow-wrap: anywhere;
+        }
+
+        .enum-value code {
+            max-width: 55%;
+            color: #c4b5fd;
+            text-align: right;
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+
         .empty-state {
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.7;
+        }
+
+        .graph-fallback {
+            position: absolute;
+            inset: 0;
+            overflow: auto;
+            padding: 22px;
+            background: #0b1120;
+        }
+
+        .graph-fallback-title {
+            margin: 0 0 8px;
+            color: var(--text);
+            font-size: 16px;
+        }
+
+        .graph-fallback-message {
+            margin-bottom: 16px;
             color: var(--muted);
             font-size: 12px;
             line-height: 1.6;
         }
 
+        .fallback-nodes {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+            gap: 9px;
+        }
+
+        .fallback-node {
+            padding: 11px;
+            border: 1px solid var(--border);
+            border-left: 4px solid var(--node-color, #64748b);
+            border-radius: 8px;
+            background: var(--panel);
+            color: var(--text);
+            text-align: left;
+            overflow-wrap: anywhere;
+        }
+
+        .fallback-node:hover { border-color: var(--accent); }
+
+        .fallback-node strong {
+            display: block;
+            font-size: 12px;
+        }
+
+        .fallback-node small {
+            display: block;
+            margin-top: 5px;
+            color: var(--muted);
+            font-size: 10px;
+        }
+
         .toast {
             position: fixed;
+            z-index: 20;
+            bottom: 20px;
             left: 50%;
-            bottom: 24px;
+            display: none;
+            max-width: calc(100% - 30px);
             transform: translateX(-50%);
+            padding: 11px 15px;
+            border: 1px solid var(--border);
+            border-radius: 9px;
             background: #172239;
             color: var(--text);
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            padding: 11px 16px;
             font-size: 12px;
-            display: none;
-            z-index: 20;
         }
 
         .toast.show { display: block; }
 
         .footer {
-            padding: 10px 22px;
+            padding: 10px 20px;
             border-top: 1px solid var(--border);
             background: #0f172a;
             color: var(--muted);
-            font-size: 11px;
+            font-size: 10px;
         }
 
-        @media (max-width: 1150px) {
+        @media (max-width: 1250px) {
             .workspace {
-                grid-template-columns: 220px minmax(0, 1fr);
+                grid-template-columns: 220px minmax(0, 1fr) 300px;
             }
 
-            .sidebar.right {
-                grid-column: 1 / -1;
-                border-left: none;
-                border-top: 1px solid var(--border);
-                min-height: 250px;
-            }
+            .stat { min-width: 68px; }
         }
 
-        @media (max-width: 700px) {
+        @media (max-width: 1000px) {
             header {
                 align-items: flex-start;
                 flex-direction: column;
-                padding: 16px;
             }
 
-            .header-stats { width: 100%; }
-            .stat { flex: 1; }
+            .workspace {
+                grid-template-columns: 210px minmax(0, 1fr);
+                height: auto;
+                min-height: 0;
+            }
 
-            .toolbar { padding: 12px; }
+            .graph-area { height: 680px; }
+
+            .sidebar.right {
+                grid-column: 1 / -1;
+                min-height: 300px;
+                border-top: 1px solid var(--border);
+                border-left: none;
+            }
+        }
+
+        @media (max-width: 650px) {
+            header { padding: 15px; }
+
+            .header-stats { width: 100%; }
+            .stat { flex: 1 1 65px; }
+
+            .toolbar { padding: 11px; }
 
             .search-wrap {
                 max-width: none;
@@ -495,8 +629,6 @@
             .workspace {
                 display: flex;
                 flex-direction: column;
-                height: auto;
-                min-height: 0;
             }
 
             .sidebar.left {
@@ -505,11 +637,18 @@
             }
 
             .graph-area {
-                height: 580px;
+                height: 620px;
+                min-height: 420px;
                 flex: none;
             }
 
-            .sidebar.right { border-top: 1px solid var(--border); }
+            .sidebar.right {
+                border-top: 1px solid var(--border);
+            }
+
+            .fallback-nodes {
+                grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+            }
         }
     </style>
 </head>
@@ -538,6 +677,10 @@
                 <span>Relationships</span>
             </div>
             <div class="stat">
+                <strong id="enumCount">0</strong>
+                <span>Enums</span>
+            </div>
+            <div class="stat">
                 <strong id="visibleCount">0</strong>
                 <span>Visible nodes</span>
             </div>
@@ -546,9 +689,13 @@
 
     <div class="toolbar">
         <div class="search-wrap">
-            <input id="searchInput" type="search"
-                   placeholder="Search entities... e.g. Workspace, Card, User"
-                   autocomplete="off">
+            <input
+                id="searchInput"
+                type="search"
+                placeholder="Search entities, properties or enums..."
+                autocomplete="off"
+                aria-label="Search model"
+            >
             <span class="search-icon">⌕</span>
         </div>
 
@@ -560,13 +707,12 @@
             <option value="concentric">Concentric layout</option>
         </select>
 
-        <button class="btn" id="resetBtn">Reset view</button>
-        <button class="btn" id="fitBtn">Fit graph</button>
-        <button class="btn primary" id="exportBtn">Export JSON</button>
+        <button class="btn" id="resetBtn" type="button">Reset view</button>
+        <button class="btn" id="fitBtn" type="button">Fit graph</button>
+        <button class="btn primary" id="exportBtn" type="button">Export JSON</button>
     </div>
 
     <div class="workspace">
-
         <aside class="sidebar left">
             <div class="filter-group">
                 <h2 class="section-title">Graph filters</h2>
@@ -583,7 +729,7 @@
 
                 <label class="filter-option">
                     <input type="checkbox" id="neighborMode">
-                    Focus on selected entity
+                    Focus on selected node
                 </label>
             </div>
 
@@ -596,7 +742,7 @@
                 <h2 class="section-title">Recommendations</h2>
                 <div id="recommendations">
                     <div class="empty-state">
-                        Select or search for an entity to get related recommendations.
+                        Select or search for an entity to see connected nodes.
                     </div>
                 </div>
             </div>
@@ -604,9 +750,9 @@
 
         <main class="graph-area">
             <div class="graph-controls">
-                <button id="zoomInBtn" title="Zoom in">+</button>
-                <button id="zoomOutBtn" title="Zoom out">−</button>
-                <button id="centerBtn" title="Center graph">⌖</button>
+                <button id="zoomInBtn" type="button" title="Zoom in" aria-label="Zoom in">+</button>
+                <button id="zoomOutBtn" type="button" title="Zoom out" aria-label="Zoom out">−</button>
+                <button id="centerBtn" type="button" title="Center graph" aria-label="Center graph">⌖</button>
             </div>
 
             <div id="graph"></div>
@@ -623,236 +769,493 @@
                 <div class="details-empty">
                     <div style="font-size:32px;margin-bottom:12px">◇</div>
                     Select an entity in the graph or search for one to view
-                    its properties and relationships.
+                    all its properties, data types, enum values and relationships.
                 </div>
             </div>
         </aside>
-
     </div>
 
     <div class="footer">
-        ER Model Explorer · Interactive graph · Data is stored locally in this page
+        ER Model Explorer · Complete model data · Entities, relationships, properties and enums
     </div>
 </div>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 "use strict";
 
 /*
- * ENTITY FORMAT
+ * Complete local ER model.
  *
- * {
- *   name: "User",
- *   group: "Identity",
- *   properties: [
- *     { name: "id", type: "int", primaryKey: true },
- *     { name: "email", type: "string", required: true },
- *     { name: "createdAt", type: "datetime" }
- *   ]
- * }
- *
- * Supported property options:
- * name, type, primaryKey, foreignKey, required, nullable, default
- *
- * Replace ER_DATA with your actual model.
+ * Important:
+ * 1. Relationships reference entity IDs, not display names.
+ * 2. The property field is named dataType in the source model.
+ * 3. Relationships are stored in ER_DATA.relationships.
+ * 4. Enums are displayed as additional graph nodes.
  */
 
 const ER_DATA = {
     entities: [
         {
+            id: "user",
             name: "User",
-            group: "Identity",
+            group: "identity",
             properties: [
-                { name: "id", type: "int", primaryKey: true },
-                { name: "email", type: "string", required: true },
-                { name: "passwordHash", type: "string", required: true },
-                { name: "createdAt", type: "datetime" }
+                { name: "Id", dataType: "long" },
+                { name: "Password", dataType: "string" },
+                { name: "LastLogin", dataType: "DateTime" },
+                { name: "IsSuperuser", dataType: "bool" },
+                { name: "FirstName", dataType: "string" },
+                { name: "LastName", dataType: "string" },
+                { name: "IsStaff", dataType: "bool" },
+                { name: "IsActive", dataType: "bool" },
+                { name: "DateJoined", dataType: "DateTime" },
+                { name: "DisplayName", dataType: "string" },
+                { name: "PhoneNumber", dataType: "string" },
+                { name: "Email", dataType: "string" },
+                { name: "IsEmailVerified", dataType: "bool" },
+                { name: "IsPhoneVerified", dataType: "bool" },
+                { name: "CreatedAt", dataType: "DateTime" }
             ]
         },
         {
-            name: "Workspace",
-            group: "Workspace",
-            properties: [
-                { name: "id", type: "int", primaryKey: true },
-                { name: "name", type: "string", required: true },
-                { name: "ownerId", type: "int", foreignKey: true },
-                { name: "createdAt", type: "datetime" }
-            ]
-        },
-        {
-            name: "Board",
-            group: "Board",
-            properties: [
-                { name: "id", type: "int", primaryKey: true },
-                { name: "name", type: "string", required: true },
-                { name: "workspaceId", type: "int", foreignKey: true },
-                { name: "description", type: "string", nullable: true },
-                { name: "createdAt", type: "datetime" }
-            ]
-        },
-        {
-            name: "BoardMember",
-            group: "Board",
-            properties: [
-                { name: "id", type: "int", primaryKey: true },
-                { name: "boardId", type: "int", foreignKey: true },
-                { name: "userId", type: "int", foreignKey: true },
-                { name: "role", type: "string", required: true }
-            ]
-        },
-        {
-            name: "BoardList",
-            group: "Board",
-            properties: [
-                { name: "id", type: "int", primaryKey: true },
-                { name: "boardId", type: "int", foreignKey: true },
-                { name: "name", type: "string", required: true },
-                { name: "position", type: "int" }
-            ]
-        },
-        {
-            name: "Card",
-            group: "Tasks",
-            properties: [
-                { name: "id", type: "int", primaryKey: true },
-                { name: "boardListId", type: "int", foreignKey: true },
-                { name: "title", type: "string", required: true },
-                { name: "description", type: "string", nullable: true },
-                { name: "assigneeId", type: "int", foreignKey: true, nullable: true },
-                { name: "dueDate", type: "datetime", nullable: true },
-                { name: "position", type: "int" }
-            ]
-        },
-        {
-            name: "CardChecklist",
-            group: "Tasks",
-            properties: [
-                { name: "id", type: "int", primaryKey: true },
-                { name: "cardId", type: "int", foreignKey: true },
-                { name: "title", type: "string", required: true }
-            ]
-        },
-        {
-            name: "ChecklistItem",
-            group: "Tasks",
-            properties: [
-                { name: "id", type: "int", primaryKey: true },
-                { name: "checklistId", type: "int", foreignKey: true },
-                { name: "text", type: "string", required: true },
-                { name: "isCompleted", type: "boolean" }
-            ]
-        },
-        {
-            name: "Comment",
-            group: "Collaboration",
-            properties: [
-                { name: "id", type: "int", primaryKey: true },
-                { name: "cardId", type: "int", foreignKey: true },
-                { name: "userId", type: "int", foreignKey: true },
-                { name: "content", type: "string", required: true },
-                { name: "createdAt", type: "datetime" }
-            ]
-        },
-        {
-            name: "BurndownChart",
-            group: "Analytics",
-            properties: [
-                { name: "id", type: "int", primaryKey: true },
-                { name: "boardId", type: "int", foreignKey: true },
-                { name: "name", type: "string", required: true }
-            ]
-        },
-        {
-            name: "BurndownDayReport",
-            group: "Analytics",
-            properties: [
-                { name: "id", type: "int", primaryKey: true },
-                { name: "burndownChartId", type: "int", foreignKey: true },
-                { name: "reportDate", type: "date" },
-                { name: "remainingTasks", type: "int" }
-            ]
-        },
-        {
-            name: "Retrospective",
-            group: "Collaboration",
-            properties: [
-                { name: "id", type: "int", primaryKey: true },
-                { name: "boardId", type: "int", foreignKey: true },
-                { name: "title", type: "string", required: true },
-                { name: "createdAt", type: "datetime" }
-            ]
-        },
-        {
-            name: "RetrospectiveEntry",
-            group: "Collaboration",
-            properties: [
-                { name: "id", type: "int", primaryKey: true },
-                { name: "retrospectiveId", type: "int", foreignKey: true },
-                { name: "userId", type: "int", foreignKey: true },
-                { name: "content", type: "string", required: true }
-            ]
-        },
-        {
+            id: "profile",
             name: "Profile",
-            group: "Identity",
+            group: "identity",
             properties: [
-                { name: "id", type: "int", primaryKey: true },
-                { name: "userId", type: "int", foreignKey: true },
-                { name: "displayName", type: "string" },
-                { name: "avatarUrl", type: "string", nullable: true }
+                { name: "UserId", dataType: "long" },
+                { name: "Avatar", dataType: "string" },
+                { name: "Bio", dataType: "string" },
+                { name: "Skills", dataType: "string" },
+                { name: "Resume", dataType: "string" }
             ]
         },
         {
+            id: "otp",
             name: "OTP",
-            group: "Identity",
+            group: "identity",
             properties: [
-                { name: "id", type: "int", primaryKey: true },
-                { name: "userId", type: "int", foreignKey: true },
-                { name: "code", type: "string", required: true },
-                { name: "expiresAt", type: "datetime" },
-                { name: "isUsed", type: "boolean" }
+                { name: "Id", dataType: "long" },
+                { name: "Destination", dataType: "string" },
+                { name: "Code", dataType: "string" },
+                { name: "Purpose", dataType: "OTPPurpose" },
+                { name: "CreatedAt", dataType: "DateTime" },
+                { name: "ExpiresAt", dataType: "DateTime" },
+                { name: "IsUsed", dataType: "bool" },
+                { name: "AttemptCount", dataType: "int" }
+            ]
+        },
+        {
+            id: "workspace",
+            name: "Workspace",
+            group: "workspace",
+            properties: [
+                { name: "Id", dataType: "long" },
+                { name: "Name", dataType: "string" },
+                { name: "Description", dataType: "string" },
+                { name: "OwnerId", dataType: "long" },
+                { name: "CreatedAt", dataType: "DateTime" },
+                { name: "UpdatedAt", dataType: "DateTime" },
+                { name: "IsArchived", dataType: "bool" }
+            ]
+        },
+        {
+            id: "board",
+            name: "Board",
+            group: "workspace",
+            properties: [
+                { name: "Id", dataType: "long" },
+                { name: "WorkspaceId", dataType: "long" },
+                { name: "Name", dataType: "string" },
+                { name: "Description", dataType: "string" },
+                { name: "OwnerId", dataType: "long" },
+                { name: "CurrentSprintNumber", dataType: "int" },
+                { name: "SprintDurationDays", dataType: "int" },
+                { name: "Category", dataType: "string" },
+                { name: "BackgroundColor", dataType: "string" },
+                { name: "CreatedAt", dataType: "DateTime" },
+                { name: "UpdatedAt", dataType: "DateTime" },
+                { name: "IsArchived", dataType: "bool" }
+            ]
+        },
+        {
+            id: "board-member",
+            name: "BoardMember",
+            group: "workspace",
+            properties: [
+                { name: "Id", dataType: "long" },
+                { name: "BoardId", dataType: "long" },
+                { name: "UserId", dataType: "long" },
+                { name: "Role", dataType: "BoardMemberRole" },
+                { name: "JoinedAt", dataType: "DateTime" },
+                { name: "InvitedByUserId", dataType: "long" }
+            ]
+        },
+        {
+            id: "board-invitation",
+            name: "BoardInvitation",
+            group: "workspace",
+            properties: [
+                { name: "Id", dataType: "long" },
+                { name: "BoardId", dataType: "long" },
+                { name: "InvitedById", dataType: "long" },
+                { name: "InvitedUserId", dataType: "long" },
+                { name: "Email", dataType: "string" },
+                { name: "Status", dataType: "BoardInvitationStatus" },
+                { name: "CreatedAt", dataType: "DateTime" },
+                { name: "ExpiresAt", dataType: "DateTime" },
+                { name: "RespondedAt", dataType: "DateTime" }
+            ]
+        },
+        {
+            id: "board-list",
+            name: "BoardList",
+            group: "workspace",
+            properties: [
+                { name: "Id", dataType: "long" },
+                { name: "BoardId", dataType: "long" },
+                { name: "Name", dataType: "string" },
+                { name: "Description", dataType: "string" },
+                { name: "ListType", dataType: "BoardListType" },
+                { name: "Position", dataType: "int" },
+                { name: "Color", dataType: "string" },
+                { name: "CreatedAt", dataType: "DateTime" },
+                { name: "UpdatedAt", dataType: "DateTime" },
+                { name: "IsArchived", dataType: "bool" }
+            ]
+        },
+        {
+            id: "card",
+            name: "Card",
+            group: "tasks",
+            properties: [
+                { name: "Id", dataType: "long" },
+                { name: "BoardListId", dataType: "long" },
+                { name: "Title", dataType: "string" },
+                { name: "Description", dataType: "string" },
+                { name: "CreatedByUserId", dataType: "long" },
+                { name: "AssigneeId", dataType: "long" },
+                { name: "Category", dataType: "string" },
+                { name: "SprintNumber", dataType: "int" },
+                { name: "StoryPoint", dataType: "int" },
+                { name: "Position", dataType: "int" },
+                { name: "DueDate", dataType: "DateTime" },
+                { name: "CreatedAt", dataType: "DateTime" },
+                { name: "UpdatedAt", dataType: "DateTime" },
+                { name: "CompletedAt", dataType: "DateTime" },
+                { name: "IsArchived", dataType: "bool" }
+            ]
+        },
+        {
+            id: "card-checklist",
+            name: "CardChecklist",
+            group: "tasks",
+            properties: [
+                { name: "Id", dataType: "long" },
+                { name: "CardId", dataType: "long" },
+                { name: "Title", dataType: "string" },
+                { name: "Position", dataType: "int" },
+                { name: "CreatedByUserId", dataType: "long" },
+                { name: "CreatedAt", dataType: "DateTime" }
+            ]
+        },
+        {
+            id: "checklist-item",
+            name: "ChecklistItem",
+            group: "tasks",
+            properties: [
+                { name: "Id", dataType: "long" },
+                { name: "ChecklistId", dataType: "long" },
+                { name: "Content", dataType: "string" },
+                { name: "IsCompleted", dataType: "bool" },
+                { name: "Position", dataType: "int" },
+                { name: "CreatedByUserId", dataType: "long" },
+                { name: "CompletedByUserId", dataType: "long" },
+                { name: "CompletedAt", dataType: "DateTime" },
+                { name: "CreatedAt", dataType: "DateTime" },
+                { name: "UpdatedAt", dataType: "DateTime" }
+            ]
+        },
+        {
+            id: "comment",
+            name: "Comment",
+            group: "tasks",
+            properties: [
+                { name: "Id", dataType: "long" },
+                { name: "CardId", dataType: "long" },
+                { name: "UserId", dataType: "long" },
+                { name: "Content", dataType: "string" },
+                { name: "CreatedAt", dataType: "DateTime" },
+                { name: "UpdatedAt", dataType: "DateTime" },
+                { name: "DeletedAt", dataType: "DateTime" }
+            ]
+        },
+        {
+            id: "card-activity",
+            name: "CardActivity",
+            group: "activity",
+            properties: [
+                { name: "Id", dataType: "long" },
+                { name: "CardId", dataType: "long" },
+                { name: "ActorId", dataType: "long" },
+                { name: "Action", dataType: "string" },
+                { name: "FieldName", dataType: "string" },
+                { name: "OldValue", dataType: "string" },
+                { name: "NewValue", dataType: "string" },
+                { name: "Description", dataType: "string" },
+                { name: "CreatedAt", dataType: "DateTime" }
+            ]
+        },
+        {
+            id: "board-activity",
+            name: "BoardActivity",
+            group: "activity",
+            properties: [
+                { name: "Id", dataType: "long" },
+                { name: "BoardId", dataType: "long" },
+                { name: "ActorId", dataType: "long" },
+                { name: "Action", dataType: "string" },
+                { name: "FieldName", dataType: "string" },
+                { name: "OldValue", dataType: "string" },
+                { name: "NewValue", dataType: "string" },
+                { name: "Description", dataType: "string" },
+                { name: "CreatedAt", dataType: "DateTime" }
+            ]
+        },
+        {
+            id: "card-reminder",
+            name: "CardReminder",
+            group: "tasks",
+            properties: [
+                { name: "Id", dataType: "long" },
+                { name: "CardId", dataType: "long" },
+                { name: "UserId", dataType: "long" },
+                { name: "RemindAt", dataType: "DateTime" },
+                { name: "Status", dataType: "CardReminderStatus" },
+                { name: "SentAt", dataType: "DateTime" },
+                { name: "CreatedAt", dataType: "DateTime" }
+            ]
+        },
+        {
+            id: "burndown-chart",
+            name: "BurndownChart",
+            group: "reporting",
+            properties: [
+                { name: "Id", dataType: "long" },
+                { name: "BoardId", dataType: "long" },
+                { name: "UserId", dataType: "long" },
+                { name: "SprintNumber", dataType: "int" },
+                { name: "TotalStoryPoints", dataType: "int" },
+                { name: "StartDate", dataType: "DateTime" },
+                { name: "EndDate", dataType: "DateTime" },
+                { name: "CreatedAt", dataType: "DateTime" },
+                { name: "UpdatedAt", dataType: "DateTime" }
+            ]
+        },
+        {
+            id: "burndown-day-report",
+            name: "BurndownDayReport",
+            group: "reporting",
+            properties: [
+                { name: "Id", dataType: "long" },
+                { name: "BurndownChartId", dataType: "long" },
+                { name: "DayNumber", dataType: "int" },
+                { name: "ReportDate", dataType: "DateOnly" },
+                { name: "Description", dataType: "string" },
+                { name: "RemainingStoryPoints", dataType: "int" },
+                { name: "Goal", dataType: "string" },
+                { name: "CreatedAt", dataType: "DateTime" },
+                { name: "UpdatedAt", dataType: "DateTime" }
+            ]
+        },
+        {
+            id: "retrospective",
+            name: "Retrospective",
+            group: "retrospective",
+            properties: [
+                { name: "Id", dataType: "long" },
+                { name: "BoardId", dataType: "long" },
+                { name: "UserId", dataType: "long" },
+                { name: "SprintNumber", dataType: "int" },
+                { name: "Title", dataType: "string" },
+                { name: "Summary", dataType: "string" },
+                { name: "CreatedAt", dataType: "DateTime" },
+                { name: "UpdatedAt", dataType: "DateTime" }
+            ]
+        },
+        {
+            id: "retrospective-list",
+            name: "RetrospectiveList",
+            group: "retrospective",
+            properties: [
+                { name: "Id", dataType: "long" },
+                { name: "RetrospectiveId", dataType: "long" },
+                { name: "Name", dataType: "string" },
+                { name: "Description", dataType: "string" },
+                { name: "Color", dataType: "string" },
+                { name: "Position", dataType: "int" },
+                { name: "IsArchived", dataType: "bool" },
+                { name: "CreatedAt", dataType: "DateTime" },
+                { name: "UpdatedAt", dataType: "DateTime" }
+            ]
+        },
+        {
+            id: "retrospective-entry",
+            name: "RetrospectiveEntry",
+            group: "retrospective",
+            properties: [
+                { name: "Id", dataType: "long" },
+                { name: "RetrospectiveListId", dataType: "long" },
+                { name: "Content", dataType: "string" },
+                { name: "CreatedByUserId", dataType: "long" },
+                { name: "AssignedToUserId", dataType: "long" },
+                { name: "IsCompleted", dataType: "bool" },
+                { name: "Position", dataType: "int" },
+                { name: "CreatedAt", dataType: "DateTime" }
+            ]
+        },
+        {
+            id: "retrospective-reaction",
+            name: "RetrospectiveReaction",
+            group: "retrospective",
+            properties: [
+                { name: "Id", dataType: "long" },
+                { name: "EntryId", dataType: "long" },
+                { name: "UserId", dataType: "long" },
+                { name: "Reaction", dataType: "ReactionType" },
+                { name: "CreatedAt", dataType: "DateTime" },
+                { name: "UpdatedAt", dataType: "DateTime" }
             ]
         }
     ],
 
-    relations: [
-        { source: "User", target: "Workspace", sourceFlag: "1", targetFlag: "n" },
-        { source: "Workspace", target: "Board", sourceFlag: "1", targetFlag: "n" },
-        { source: "Board", target: "BoardMember", sourceFlag: "1", targetFlag: "n" },
-        { source: "User", target: "BoardMember", sourceFlag: "1", targetFlag: "n" },
-        { source: "Board", target: "BoardList", sourceFlag: "1", targetFlag: "n" },
-        { source: "BoardList", target: "Card", sourceFlag: "1", targetFlag: "n" },
-        { source: "User", target: "Card", sourceFlag: "1", targetFlag: "n" },
-        { source: "Card", target: "CardChecklist", sourceFlag: "1", targetFlag: "n" },
-        { source: "CardChecklist", target: "ChecklistItem", sourceFlag: "1", targetFlag: "n" },
-        { source: "Card", target: "Comment", sourceFlag: "1", targetFlag: "n" },
-        { source: "User", target: "Comment", sourceFlag: "1", targetFlag: "n" },
-        { source: "Board", target: "BurndownChart", sourceFlag: "1", targetFlag: "n" },
-        { source: "BurndownChart", target: "BurndownDayReport", sourceFlag: "1", targetFlag: "n" },
-        { source: "Board", target: "Retrospective", sourceFlag: "1", targetFlag: "n" },
-        { source: "Retrospective", target: "RetrospectiveEntry", sourceFlag: "1", targetFlag: "n" },
-        { source: "User", target: "RetrospectiveEntry", sourceFlag: "1", targetFlag: "n" },
-        { source: "User", target: "Profile", sourceFlag: "1", targetFlag: "1" },
-        { source: "User", target: "OTP", sourceFlag: "1", targetFlag: "n" }
+    relationships: [
+        { source: "user", sourceFlag: "1", target: "workspace", targetFlag: "n" },
+        { source: "workspace", sourceFlag: "1", target: "board", targetFlag: "n" },
+        { source: "user", sourceFlag: "1", target: "board", targetFlag: "n" },
+        { source: "board", sourceFlag: "n", target: "user", targetFlag: "n" },
+        { source: "board", sourceFlag: "1", target: "board-member", targetFlag: "n" },
+        { source: "user", sourceFlag: "1", target: "board-member", targetFlag: "n" },
+        { source: "user", sourceFlag: "1", target: "board-member", targetFlag: "n" },
+        { source: "board", sourceFlag: "1", target: "board-invitation", targetFlag: "n" },
+        { source: "user", sourceFlag: "1", target: "board-invitation", targetFlag: "n" },
+        { source: "user", sourceFlag: "1", target: "board-invitation", targetFlag: "n" },
+        { source: "board", sourceFlag: "1", target: "board-list", targetFlag: "n" },
+        { source: "board-list", sourceFlag: "1", target: "card", targetFlag: "n" },
+        { source: "user", sourceFlag: "1", target: "card", targetFlag: "n" },
+        { source: "user", sourceFlag: "1", target: "card", targetFlag: "n" },
+        { source: "card", sourceFlag: "1", target: "card-checklist", targetFlag: "n" },
+        { source: "user", sourceFlag: "1", target: "card-checklist", targetFlag: "n" },
+        { source: "card-checklist", sourceFlag: "1", target: "checklist-item", targetFlag: "n" },
+        { source: "user", sourceFlag: "1", target: "checklist-item", targetFlag: "n" },
+        { source: "user", sourceFlag: "1", target: "checklist-item", targetFlag: "n" },
+        { source: "card", sourceFlag: "1", target: "comment", targetFlag: "n" },
+        { source: "user", sourceFlag: "1", target: "comment", targetFlag: "n" },
+        { source: "card", sourceFlag: "1", target: "card-activity", targetFlag: "n" },
+        { source: "user", sourceFlag: "1", target: "card-activity", targetFlag: "n" },
+        { source: "board", sourceFlag: "1", target: "board-activity", targetFlag: "n" },
+        { source: "user", sourceFlag: "1", target: "board-activity", targetFlag: "n" },
+        { source: "card", sourceFlag: "1", target: "card-reminder", targetFlag: "n" },
+        { source: "user", sourceFlag: "1", target: "card-reminder", targetFlag: "n" },
+        { source: "board", sourceFlag: "1", target: "burndown-chart", targetFlag: "n" },
+        { source: "user", sourceFlag: "1", target: "burndown-chart", targetFlag: "n" },
+        { source: "burndown-chart", sourceFlag: "1", target: "burndown-day-report", targetFlag: "n" },
+        { source: "board", sourceFlag: "1", target: "retrospective", targetFlag: "n" },
+        { source: "user", sourceFlag: "1", target: "retrospective", targetFlag: "n" },
+        { source: "retrospective", sourceFlag: "1", target: "retrospective-list", targetFlag: "n" },
+        { source: "retrospective-list", sourceFlag: "1", target: "retrospective-entry", targetFlag: "n" },
+        { source: "user", sourceFlag: "1", target: "retrospective-entry", targetFlag: "n" },
+        { source: "user", sourceFlag: "1", target: "retrospective-entry", targetFlag: "n" },
+        { source: "retrospective-entry", sourceFlag: "1", target: "retrospective-reaction", targetFlag: "n" },
+        { source: "user", sourceFlag: "1", target: "retrospective-reaction", targetFlag: "n" },
+        { source: "user", sourceFlag: "1", target: "profile", targetFlag: "1" }
+    ],
+
+    enums: [
+        {
+            id: "board-member-role",
+            name: "BoardMemberRole",
+            values: [
+                { name: "ADMIN", value: "admin" },
+                { name: "OBSERVER", value: "observer" }
+            ],
+            usedBy: ["BoardMember.Role"]
+        },
+        {
+            id: "board-invitation-status",
+            name: "BoardInvitationStatus",
+            values: [
+                { name: "PENDING", value: "pending" },
+                { name: "ACCEPTED", value: "accepted" },
+                { name: "REJECTED", value: "rejected" },
+                { name: "CANCELLED", value: "cancelled" },
+                { name: "EXPIRED", value: "expired" }
+            ],
+            usedBy: ["BoardInvitation.Status"]
+        },
+        {
+            id: "board-list-type",
+            name: "BoardListType",
+            values: [
+                { name: "TODO", value: "todo" },
+                { name: "IN_PROGRESS", value: "in_progress" },
+                { name: "REVIEW", value: "review" },
+                { name: "DONE", value: "done" },
+                { name: "CUSTOM", value: "custom" }
+            ],
+            usedBy: ["BoardList.ListType"]
+        },
+        {
+            id: "card-reminder-status",
+            name: "CardReminderStatus",
+            values: [
+                { name: "PENDING", value: "pending" },
+                { name: "SENT", value: "sent" },
+                { name: "CANCELLED", value: "cancelled" }
+            ],
+            usedBy: ["CardReminder.Status"]
+        },
+        {
+            id: "otp-purpose",
+            name: "OTPPurpose",
+            values: [
+                { name: "REGISTRATION", value: "registration" },
+                { name: "LOGIN", value: "login" },
+                { name: "EMAIL_VERIFICATION", value: "email_verification" },
+                { name: "PHONE_VERIFICATION", value: "phone_verification" },
+                { name: "PASSWORD_RESET", value: "password_reset" }
+            ],
+            usedBy: ["OTP.Purpose"]
+        },
+        {
+            id: "reaction-type",
+            name: "ReactionType",
+            values: [
+                { name: "LIKE", value: "like" },
+                { name: "DISLIKE", value: "dislike" }
+            ],
+            usedBy: ["RetrospectiveReaction.Reaction"]
+        }
     ]
 };
 
+/* Colors are defined for every group used by the model. */
 const COLORS = {
-    Identity: "#60a5fa",
-    Workspace: "#a78bfa",
-    Board: "#34d399",
-    Tasks: "#fbbf24",
-    Collaboration: "#f472b6",
-    Analytics: "#22d3ee",
-    Other: "#94a3b8"
+    identity: "#3b82f6",
+    workspace: "#8b5cf6",
+    tasks: "#10b981",
+    activity: "#f59e0b",
+    reporting: "#ec4899",
+    retrospective: "#06b6d4",
+    Enums: "#a78bfa",
+    Other: "#64748b"
 };
 
 const $ = selector => document.querySelector(selector);
 
 let cy = null;
-let selectedEntity = null;
+let selectedNodeId = null;
 let activeGroups = new Set();
 let searchTerm = "";
 
@@ -860,289 +1263,552 @@ function normalizeName(value) {
     return String(value ?? "").trim();
 }
 
-function getRelationSourceFlag(relation) {
-    return relation.sourceFlag ??
-        relation.sourceCardinality ??
-        relation.source_cardinality ??
-        "1";
-}
-
-function getRelationTargetFlag(relation) {
-    return relation.targetFlag ??
-        relation.targetCardinality ??
-        relation.target_cardinality ??
-        "n";
-}
-
-function getEntityGroup(entity) {
-    return entity.group || "Other";
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[char]);
 }
 
 function getEntities() {
-    return ER_DATA.entities
+    return (ER_DATA.entities || [])
         .map(entity => ({
             ...entity,
-            name: normalizeName(entity.name),
-            group: getEntityGroup(entity),
+            id: normalizeName(entity.id || entity.name),
+            name: normalizeName(entity.name || entity.id),
+            group: normalizeName(entity.group || "Other"),
+            kind: "entity",
             properties: Array.isArray(entity.properties)
                 ? entity.properties
                 : []
         }))
-        .filter(entity => entity.name);
+        .filter(entity => entity.id && entity.name);
 }
 
-function getRelations() {
-    const entityNames = new Set(getEntities().map(entity => entity.name));
+function getEnums() {
+    return (ER_DATA.enums || [])
+        .map(item => ({
+            ...item,
+            id: `enum:${normalizeName(item.id || item.name)}`,
+            name: normalizeName(item.name || item.id),
+            group: "Enums",
+            kind: "enum",
+            values: Array.isArray(item.values) ? item.values : [],
+            usedBy: Array.isArray(item.usedBy) ? item.usedBy : []
+        }))
+        .filter(item => item.id && item.name);
+}
 
-    return ER_DATA.relations.filter(relation =>
-        entityNames.has(normalizeName(relation.source)) &&
-        entityNames.has(normalizeName(relation.target))
-    );
+function getAllNodes() {
+    return [...getEntities(), ...getEnums()];
+}
+
+function getNodeById(id) {
+    return getAllNodes().find(node => node.id === id) || null;
+}
+
+function getEntityById(id) {
+    return getEntities().find(entity => entity.id === id) || null;
+}
+
+function getEnumById(id) {
+    return getEnums().find(item => item.id === id) || null;
+}
+
+function findEntity(reference) {
+    const value = normalizeName(reference);
+
+    return getEntities().find(entity =>
+        entity.id === value ||
+        entity.name.toLowerCase() === value.toLowerCase() ||
+        entity.id.toLowerCase() === value.toLowerCase()
+    ) || null;
+}
+
+function findNodeByName(value) {
+    const query = normalizeName(value).toLowerCase();
+
+    return getAllNodes().find(node =>
+        node.name.toLowerCase() === query ||
+        node.id.toLowerCase() === query
+    ) || null;
+}
+
+function getExplicitRelations() {
+    const sourceRelations = ER_DATA.relationships || ER_DATA.relations || [];
+
+    return sourceRelations
+        .map((relation, index) => {
+            const sourceEntity = findEntity(relation.source);
+            const targetEntity = findEntity(relation.target);
+
+            if (!sourceEntity || !targetEntity) {
+                console.warn("Relationship references an unknown entity:", relation);
+                return null;
+            }
+
+            return {
+                id: `relation-${index}`,
+                source: sourceEntity.id,
+                target: targetEntity.id,
+                sourceFlag: normalizeName(
+                    relation.sourceFlag ??
+                    relation.sourceCardinality ??
+                    relation.source_cardinality ??
+                    "1"
+                ),
+                targetFlag: normalizeName(
+                    relation.targetFlag ??
+                    relation.targetCardinality ??
+                    relation.target_cardinality ??
+                    "n"
+                ),
+                kind: "relationship",
+                propertyName: ""
+            };
+        })
+        .filter(Boolean);
+}
+
+/*
+ * Build links between entities and enum nodes from each enum's usedBy field.
+ * These are enum-reference links, not additional database foreign keys.
+ */
+function getEnumRelations() {
+    const relations = [];
+
+    for (const enumItem of getEnums()) {
+        for (const reference of enumItem.usedBy) {
+            const parts = String(reference).split(".");
+            const entityName = parts[0];
+            const propertyName = parts.slice(1).join(".");
+
+            const entity = findEntity(entityName);
+
+            if (!entity) continue;
+
+            const propertyExists = entity.properties.some(property =>
+                normalizeName(property.name ?? property.propertyName) === propertyName
+            );
+
+            if (!propertyExists) continue;
+
+            relations.push({
+                id: `enum-relation-${relations.length}`,
+                source: entity.id,
+                target: enumItem.id,
+                sourceFlag: "",
+                targetFlag: "",
+                kind: "enum",
+                propertyName
+            });
+        }
+    }
+
+    return relations;
+}
+
+function getAllRelations() {
+    return [...getExplicitRelations(), ...getEnumRelations()];
 }
 
 function getRelationLabel(relation) {
-    return `${getRelationSourceFlag(relation)} : ${getRelationTargetFlag(relation)}`;
+    if (relation.kind === "enum") {
+        return relation.propertyName
+            ? `uses ${relation.propertyName}`
+            : "uses enum";
+    }
+
+    return `${relation.sourceFlag} : ${relation.targetFlag}`;
 }
 
-function getEntityByName(name) {
-    return getEntities().find(entity => entity.name === name);
+function getNodeGroup(node) {
+    return node ? node.group : "Other";
 }
 
-function getNeighbors(name) {
+function getNeighbors(nodeId) {
     const neighbors = [];
 
-    for (const relation of getRelations()) {
-        if (relation.source === name) {
-            neighbors.push({
-                name: relation.target,
-                direction: "outgoing",
-                relation
-            });
+    for (const relation of getAllRelations()) {
+        if (relation.source === nodeId) {
+            const node = getNodeById(relation.target);
+
+            if (node) {
+                neighbors.push({
+                    id: node.id,
+                    name: node.name,
+                    group: node.group,
+                    kind: node.kind,
+                    direction: "outgoing",
+                    relation
+                });
+            }
         }
 
-        if (relation.target === name) {
-            neighbors.push({
-                name: relation.source,
-                direction: "incoming",
-                relation
-            });
+        if (relation.target === nodeId) {
+            const node = getNodeById(relation.source);
+
+            if (node) {
+                neighbors.push({
+                    id: node.id,
+                    name: node.name,
+                    group: node.group,
+                    kind: node.kind,
+                    direction: "incoming",
+                    relation
+                });
+            }
         }
     }
 
     return neighbors;
 }
 
-function getRecommendations(name, query = "") {
-    const entity = getEntityByName(name);
-    if (!entity) return [];
+function getRecommendations(nodeId, query = "") {
+    const current = getNodeById(nodeId);
 
-    const neighbors = getNeighbors(name);
-    const directNames = new Set(neighbors.map(item => item.name));
+    if (!current) return [];
+
+    const neighbors = getNeighbors(nodeId);
+    const directIds = new Set(neighbors.map(item => item.id));
     const candidates = new Map();
 
     for (const item of neighbors) {
-        candidates.set(item.name, {
+        candidates.set(item.id, {
+            id: item.id,
             name: item.name,
             score: 100,
-            reason: item.direction === "outgoing"
-                ? `Directly connected from ${name}`
-                : `Directly connected to ${name}`
+            reason: item.relation.kind === "enum"
+                ? `Enum used by ${current.name}`
+                : item.direction === "outgoing"
+                    ? `Connected from ${current.name}`
+                    : `Connected to ${current.name}`
         });
     }
 
     for (const neighbor of neighbors) {
-        for (const second of getNeighbors(neighbor.name)) {
-            if (second.name === name || directNames.has(second.name)) continue;
-
-            const previous = candidates.get(second.name);
-
-            if (!previous || previous.score < 55) {
-                candidates.set(second.name, {
-                    name: second.name,
-                    score: 55,
-                    reason: `Connected through ${neighbor.name}`
-                });
+        for (const second of getNeighbors(neighbor.id)) {
+            if (
+                second.id === nodeId ||
+                directIds.has(second.id) ||
+                candidates.has(second.id)
+            ) {
+                continue;
             }
-        }
-    }
 
-    for (const candidate of getEntities()) {
-        if (candidate.name === name || candidates.has(candidate.name)) continue;
-
-        if (candidate.group === entity.group) {
-            candidates.set(candidate.name, {
-                name: candidate.name,
-                score: 30,
-                reason: `Same group: ${entity.group}`
+            candidates.set(second.id, {
+                id: second.id,
+                name: second.name,
+                score: 55,
+                reason: `Connected through ${neighbor.name}`
             });
         }
     }
 
+    for (const candidate of getAllNodes()) {
+        if (candidate.id === nodeId || candidates.has(candidate.id)) continue;
+
+        if (candidate.group === current.group) {
+            candidates.set(candidate.id, {
+                id: candidate.id,
+                name: candidate.name,
+                score: 30,
+                reason: `Same group: ${current.group}`
+            });
+        }
+    }
+
+    const normalizedQuery = normalizeName(query).toLowerCase();
+
     let results = [...candidates.values()];
 
-    if (query) {
-        const q = query.toLowerCase();
-
+    if (normalizedQuery) {
         results = results.filter(item => {
-            const candidate = getEntityByName(item.name);
+            const node = getNodeById(item.id);
 
-            return item.name.toLowerCase().includes(q) ||
-                candidate.group.toLowerCase().includes(q) ||
-                item.reason.toLowerCase().includes(q);
+            return item.name.toLowerCase().includes(normalizedQuery) ||
+                node.group.toLowerCase().includes(normalizedQuery) ||
+                item.reason.toLowerCase().includes(normalizedQuery);
         });
     }
 
-    return results.sort((a, b) =>
-        b.score - a.score || a.name.localeCompare(b.name)
-    ).slice(0, 8);
+    return results
+        .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
+        .slice(0, 8);
 }
 
 function makeGraphElements() {
     const elements = [];
 
-    for (const entity of getEntities()) {
+    for (const node of getAllNodes()) {
         elements.push({
             group: "nodes",
             data: {
-                id: entity.name,
-                label: entity.name,
-                group: entity.group,
-                color: COLORS[entity.group] || COLORS.Other
+                id: node.id,
+                label: node.name,
+                group: node.group,
+                kind: node.kind,
+                color: COLORS[node.group] || COLORS.Other
             }
         });
     }
 
-    getRelations().forEach((relation, index) => {
+    const relationships = getAllRelations();
+
+    /*
+     * Parallel relationships are kept as separate edges because they may
+     * represent different fields in the underlying data model.
+     */
+    const parallelCounts = new Map();
+
+    for (const relation of relationships) {
+        const key = [relation.source, relation.target].sort().join("|");
+        const index = parallelCounts.get(key) || 0;
+        parallelCounts.set(key, index + 1);
+
+        const direction = relation.source < relation.target ? 1 : -1;
+
         elements.push({
             group: "edges",
             data: {
-                id: `relation-${index}`,
+                id: relation.id,
                 source: relation.source,
                 target: relation.target,
-                label: getRelationLabel(relation)
+                label: getRelationLabel(relation),
+                kind: relation.kind,
+                offset: (index - 1) * 30 * direction
             }
         });
-    });
+    }
 
     return elements;
 }
 
 function initializeGraph() {
     if (typeof cytoscape === "undefined") {
-        $("#graph").innerHTML =
-            '<div style="padding:24px;color:#fb7185">' +
-            'Could not load Cytoscape.js. Check your internet connection and reload.' +
-            '</div>';
+        showGraphFallback();
         return;
     }
 
-    cy = cytoscape({
-        container: $("#graph"),
-        elements: makeGraphElements(),
+    try {
+        cy = cytoscape({
+            container: $("#graph"),
+            elements: makeGraphElements(),
 
-        style: [
-            {
-                selector: "node",
-                style: {
-                    "background-color": "data(color)",
-                    "label": "data(label)",
-                    "color": "#f8fafc",
-                    "font-size": 12,
-                    "font-weight": 600,
-                    "text-wrap": "wrap",
-                    "text-max-width": 110,
-                    "text-valign": "center",
-                    "text-halign": "center",
-                    "width": 42,
-                    "height": 42,
-                    "border-width": 2,
-                    "border-color": "#0b1120",
-                    "text-outline-color": "#111a2e",
-                    "text-outline-width": 1,
-                    "overlay-opacity": 0
+            style: [
+                {
+                    selector: "node",
+                    style: {
+                        "background-color": "data(color)",
+                        "label": "data(label)",
+                        "color": "#f8fafc",
+                        "font-size": 11,
+                        "font-weight": 600,
+                        "text-wrap": "wrap",
+                        "text-max-width": 110,
+                        "text-valign": "center",
+                        "text-halign": "center",
+                        "width": 48,
+                        "height": 48,
+                        "border-width": 2,
+                        "border-color": "#0b1120",
+                        "text-outline-color": "#111a2e",
+                        "text-outline-width": 1,
+                        "overlay-opacity": 0,
+                        "min-zoomed-font-size": 7
+                    }
+                },
+                {
+                    selector: 'node[kind = "enum"]',
+                    style: {
+                        "shape": "round-rectangle",
+                        "border-style": "dashed",
+                        "border-color": "#c4b5fd",
+                        "width": 70,
+                        "height": 42,
+                        "font-size": 10
+                    }
+                },
+                {
+                    selector: "node:selected",
+                    style: {
+                        "border-width": 4,
+                        "border-color": "#ffffff",
+                        "width": 58,
+                        "height": 58,
+                        "z-index": 10
+                    }
+                },
+                {
+                    selector: "node.search-match",
+                    style: {
+                        "border-width": 4,
+                        "border-color": "#fbbf24",
+                        "width": 58,
+                        "height": 58,
+                        "z-index": 20
+                    }
+                },
+                {
+                    selector: "node.dimmed",
+                    style: { "opacity": 0.14 }
+                },
+                {
+                    selector: "edge",
+                    style: {
+                        "width": 1.5,
+                        "line-color": "#536782",
+                        "target-arrow-color": "#93a4bd",
+                        "target-arrow-shape": "triangle",
+                        "curve-style": "unbundled-bezier",
+                        "control-point-distances": "data(offset)",
+                        "control-point-weights": 0.5,
+                        "arrow-scale": 1.05,
+                        "label": "data(label)",
+                        "font-size": 8,
+                        "color": "#cbd5e1",
+                        "text-background-color": "#111a2e",
+                        "text-background-opacity": 0.95,
+                        "text-background-padding": 3,
+                        "text-rotation": "autorotate",
+                        "text-margin-y": -5,
+                        "opacity": 0.85
+                    }
+                },
+                {
+                    selector: 'edge[kind = "enum"]',
+                    style: {
+                        "line-color": "#8b5cf6",
+                        "target-arrow-color": "#c4b5fd",
+                        "line-style": "dashed",
+                        "target-arrow-shape": "vee",
+                        "font-size": 8
+                    }
+                },
+                {
+                    selector: "edge.dimmed",
+                    style: { "opacity": 0.08 }
                 }
+            ],
+
+            layout: {
+                name: "cose",
+                animate: true,
+                animationDuration: 500,
+                padding: 65,
+                nodeRepulsion: 8500,
+                idealEdgeLength: 140,
+                edgeElasticity: 80,
+                gravity: 0.25,
+                numIter: 1200
             },
-            {
-                selector: "node:selected",
-                style: {
-                    "border-width": 4,
-                    "border-color": "#ffffff",
-                    "width": 54,
-                    "height": 54,
-                    "z-index": 10
-                }
-            },
-            {
-                selector: "node.search-match",
-                style: {
-                    "border-width": 4,
-                    "border-color": "#fbbf24",
-                    "width": 55,
-                    "height": 55,
-                    "z-index": 20
-                }
-            },
-            {
-                selector: "node.dimmed",
-                style: { "opacity": 0.14 }
-            },
-            {
-                selector: "edge",
-                style: {
-                    "width": 1.6,
-                    "line-color": "#536782",
-                    "target-arrow-color": "#93a4bd",
-                    "target-arrow-shape": "triangle",
-                    "curve-style": "bezier",
-                    "arrow-scale": 1.1,
-                    "label": "data(label)",
-                    "font-size": 9,
-                    "color": "#cbd5e1",
-                    "text-background-color": "#111a2e",
-                    "text-background-opacity": 1,
-                    "text-background-padding": 3,
-                    "text-rotation": "autorotate",
-                    "text-margin-y": -6,
-                    "opacity": 0.85
-                }
-            },
-            {
-                selector: "edge.dimmed",
-                style: { "opacity": 0.08 }
-            }
-        ],
 
-        layout: {
-            name: "cose",
-            animate: true,
-            animationDuration: 500,
-            padding: 50,
-            nodeRepulsion: 7000,
-            idealEdgeLength: 120,
-            edgeElasticity: 80,
-            gravity: 0.3
-        },
+            minZoom: 0.15,
+            maxZoom: 3,
+            wheelSensitivity: 0.25,
+            boxSelectionEnabled: true,
+            selectionType: "single"
+        });
 
-        minZoom: 0.2,
-        maxZoom: 3,
-        wheelSensitivity: 0.25
-    });
+        cy.on("tap", "node", event => selectNode(event.target.id()));
 
-    cy.on("tap", "node", event => selectEntity(event.target.id()));
+        cy.on("tap", event => {
+            if (event.target === cy) clearSelection();
+        });
 
-    cy.on("tap", event => {
-        if (event.target === cy) clearSelection();
-    });
+        cy.on("layoutstop", updateVisibleCount);
 
-    cy.on("layoutstop", updateVisibleCount);
-
-    updateVisibleCount();
+        updateVisibleCount();
+    } catch (error) {
+        console.error("Could not initialize the graph:", error);
+        cy = null;
+        showGraphFallback();
+    }
 }
 
 /*
- * NEW: Render each property with its name and type.
- * Optional metadata such as PK, FK and required is also displayed.
+ * Fallback: model data remains available even if Cytoscape cannot load
+ * from the external CDN.
  */
+function showGraphFallback() {
+    $("#graph").innerHTML = `
+        <div class="graph-fallback">
+            <h2 class="graph-fallback-title">Model Explorer</h2>
+            <div class="graph-fallback-message">
+                The interactive graph library is unavailable. All model nodes
+                are listed below and can still be selected to inspect their data.
+                Check your internet connection to enable the graph visualization.
+            </div>
+            <div id="fallbackNodes" class="fallback-nodes"></div>
+        </div>
+    `;
+
+    renderFallbackNodes();
+}
+
+function renderFallbackNodes() {
+    const container = $("#fallbackNodes");
+
+    if (!container) return;
+
+    const query = searchTerm.toLowerCase();
+
+    const nodes = getAllNodes().filter(node => {
+        const queryMatch = !query ||
+            node.name.toLowerCase().includes(query) ||
+            node.group.toLowerCase().includes(query) ||
+            node.id.toLowerCase().includes(query) ||
+            getNodeSearchText(node).includes(query);
+
+        return activeGroups.has(node.group) && queryMatch;
+    });
+
+    container.innerHTML = nodes.map(node => `
+        <button
+            type="button"
+            class="fallback-node"
+            style="--node-color:${COLORS[node.group] || COLORS.Other}"
+            data-node="${escapeHTML(node.id)}"
+        >
+            <strong>${escapeHTML(node.name)}</strong>
+            <small>${escapeHTML(node.kind === "enum" ? "Enum" : "Entity")} ·
+                ${escapeHTML(node.group)}</small>
+        </button>
+    `).join("");
+
+    if (!nodes.length) {
+        container.innerHTML = `
+            <div class="empty-state">No model nodes match the current filters.</div>
+        `;
+    }
+
+    container.querySelectorAll("[data-node]").forEach(button => {
+        button.addEventListener("click", () => {
+            selectNode(button.dataset.node, false);
+        });
+    });
+}
+
+function getNodeSearchText(node) {
+    if (node.kind === "enum") {
+        return node.values
+            .map(item => `${item.name} ${item.value}`)
+            .join(" ")
+            .toLowerCase();
+    }
+
+    return node.properties.map(property =>
+        `${property.name ?? property.propertyName ?? ""} ${property.dataType ?? property.type ?? ""}`
+    ).join(" ").toLowerCase();
+}
+
+function isEnumType(type) {
+    return getEnums().some(item => item.name === normalizeName(type));
+}
+
 function renderProperties(entity) {
     const properties = entity.properties || [];
 
@@ -1150,7 +1816,6 @@ function renderProperties(entity) {
         return `
             <div class="empty-properties">
                 This entity has no properties defined.
-                Add a <code>properties</code> array to its definition.
             </div>
         `;
     }
@@ -1159,35 +1824,51 @@ function renderProperties(entity) {
         <div class="property-list">
             ${properties.map(property => {
                 const name = property.name ?? property.propertyName ?? "Unnamed";
-                const type = property.type ?? property.dataType ?? "Unknown";
-
+                const type = property.dataType ?? property.type ?? "Unknown";
                 const badges = [];
 
                 if (property.primaryKey || property.isPrimaryKey) {
-                    badges.push('<span class="property-badge primary-key">PK</span>');
+                    badges.push(
+                        '<span class="property-badge primary-key">PK</span>'
+                    );
                 }
 
                 if (property.foreignKey || property.isForeignKey) {
-                    badges.push('<span class="property-badge foreign-key">FK</span>');
+                    badges.push(
+                        '<span class="property-badge foreign-key">FK</span>'
+                    );
                 }
 
                 if (property.required || property.isRequired) {
-                    badges.push('<span class="property-badge required">Required</span>');
+                    badges.push(
+                        '<span class="property-badge required">Required</span>'
+                    );
                 }
 
                 if (property.nullable === true) {
-                    badges.push('<span class="property-badge">Nullable</span>');
+                    badges.push(
+                        '<span class="property-badge">Nullable</span>'
+                    );
                 } else if (property.nullable === false) {
-                    badges.push('<span class="property-badge">Not nullable</span>');
+                    badges.push(
+                        '<span class="property-badge">Not nullable</span>'
+                    );
                 }
 
                 if (property.default !== undefined) {
+                    const defaultValue =
+                        typeof property.default === "object"
+                            ? JSON.stringify(property.default)
+                            : String(property.default);
+
                     badges.push(
-                        `<span class="property-badge">Default: ${escapeHTML(
-                            typeof property.default === "object"
-                                ? JSON.stringify(property.default)
-                                : String(property.default)
-                        )}</span>`
+                        `<span class="property-badge">Default: ${escapeHTML(defaultValue)}</span>`
+                    );
+                }
+
+                if (isEnumType(type)) {
+                    badges.push(
+                        '<span class="property-badge foreign-key">Enum</span>'
                     );
                 }
 
@@ -1196,7 +1877,11 @@ function renderProperties(entity) {
                         <div class="property-top">
                             <span class="property-name">${escapeHTML(name)}</span>
                         </div>
-                        <span class="property-type">${escapeHTML(type)}</span>
+
+                        <span class="property-type ${isEnumType(type) ? "enum-type" : ""}">
+                            ${escapeHTML(type)}
+                        </span>
+
                         ${badges.length
                             ? `<div class="property-badges">${badges.join("")}</div>`
                             : ""}
@@ -1207,37 +1892,58 @@ function renderProperties(entity) {
     `;
 }
 
-function selectEntity(name, fit = true) {
-    const entity = getEntityByName(name);
-    if (!entity || !cy) return;
-
-    selectedEntity = name;
-
-    cy.elements().removeClass("dimmed search-match");
-    cy.nodes().unselect();
-
-    const node = cy.getElementById(name);
-    node.select();
-
-    if ($("#neighborMode").checked) {
-        cy.elements().not(node.closedNeighborhood()).addClass("dimmed");
+function renderEnumValues(enumItem) {
+    if (!enumItem.values.length) {
+        return '<div class="empty-properties">No enum values defined.</div>';
     }
 
-    renderDetails(entity);
-    renderRecommendations(name);
+    return enumItem.values.map(item => `
+        <div class="enum-value">
+            <strong>${escapeHTML(item.name)}</strong>
+            <code>${escapeHTML(item.value)}</code>
+        </div>
+    `).join("");
+}
+
+function selectNode(id, fit = true) {
+    const node = getNodeById(id);
+
+    if (!node) return;
+
+    selectedNodeId = node.id;
+
+    if (cy) {
+        cy.elements().removeClass("dimmed search-match");
+        cy.nodes().unselect();
+
+        const selected = cy.getElementById(id);
+
+        if (selected.length) {
+            selected.select();
+
+            if ($("#neighborMode").checked) {
+                cy.elements()
+                    .not(selected.closedNeighborhood())
+                    .addClass("dimmed");
+            }
+
+            if (fit) {
+                cy.animate({
+                    center: { eles: selected },
+                    zoom: Math.max(cy.zoom(), 0.85),
+                    duration: 250
+                });
+            }
+        }
+    }
+
+    renderDetails(node);
+    renderRecommendations(node.id);
     updateVisibleCount();
-
-    if (fit) {
-        cy.animate({
-            center: { eles: node },
-            zoom: Math.max(cy.zoom(), 1),
-            duration: 250
-        });
-    }
 }
 
 function clearSelection() {
-    selectedEntity = null;
+    selectedNodeId = null;
 
     if (cy) {
         cy.elements().removeClass("dimmed search-match");
@@ -1247,72 +1953,111 @@ function clearSelection() {
     $("#details").innerHTML = `
         <div class="details-empty">
             <div style="font-size:32px;margin-bottom:12px">◇</div>
-            Select an entity in the graph or search for one to view
-            its properties and relationships.
+            Select an entity in the graph or search for one to view its
+            properties, data types, enum values and relationships.
         </div>
     `;
 
     $("#recommendations").innerHTML = `
         <div class="empty-state">
-            Select or search for an entity to get related recommendations.
+            Select or search for an entity to see connected nodes.
         </div>
     `;
 
     applyFilters();
 }
 
-function renderDetails(entity) {
-    const neighbors = getNeighbors(entity.name);
+function renderDetails(node) {
+    const isEnum = node.kind === "enum";
+    const neighbors = getNeighbors(node.id);
     const incoming = neighbors.filter(item => item.direction === "incoming");
     const outgoing = neighbors.filter(item => item.direction === "outgoing");
 
+    const content = isEnum
+        ? `
+            <div class="detail-section">
+                <h3>Enum values <span class="property-count">${node.values.length} total</span></h3>
+                ${renderEnumValues(node)}
+            </div>
+
+            <div class="detail-section">
+                <h3>Declared usage</h3>
+                ${
+                    node.usedBy.length
+                        ? node.usedBy.map(reference => `
+                            <div class="related-item">
+                                <span>${escapeHTML(reference)}</span>
+                                <span class="pill">Property</span>
+                            </div>
+                        `).join("")
+                        : '<div class="empty-state">No usage references defined.</div>'
+                }
+            </div>
+        `
+        : `
+            <div class="detail-section">
+                <h3>
+                    Properties
+                    <span class="property-count">${node.properties.length} total</span>
+                </h3>
+                <div id="entityProperties">${renderProperties(node)}</div>
+            </div>
+        `;
+
     $("#details").innerHTML = `
-        <div class="entity-symbol">◇</div>
-        <div class="entity-name">${escapeHTML(entity.name)}</div>
+        <div class="entity-symbol ${isEnum ? "enum" : ""}">
+            ${isEnum ? "≡" : "◇"}
+        </div>
+
+        <div class="entity-name">${escapeHTML(node.name)}</div>
+
         <div class="entity-description">
-            Entity in the ${escapeHTML(entity.group)} group.
+            ${isEnum
+                ? "Enum definition · A named set of allowed values."
+                : `Entity in the ${escapeHTML(node.group)} group.`}
         </div>
 
         <div class="detail-section">
             <h3>Overview</h3>
+
             <div class="related-item">
-                <span>Entity group</span>
-                <span class="pill">${escapeHTML(entity.group)}</span>
+                <span>Type</span>
+                <span class="pill">${isEnum ? "Enum" : "Entity"}</span>
             </div>
+
             <div class="related-item">
-                <span>Properties</span>
-                <span class="pill">${entity.properties.length}</span>
+                <span>Group</span>
+                <span class="pill">${escapeHTML(node.group)}</span>
             </div>
+
             <div class="related-item">
-                <span>Total relationships</span>
+                <span>${isEnum ? "Enum values" : "Properties"}</span>
+                <span class="pill">${isEnum ? node.values.length : node.properties.length}</span>
+            </div>
+
+            <div class="related-item">
+                <span>Total connections</span>
                 <span class="pill">${neighbors.length}</span>
             </div>
+
             <div class="related-item">
                 <span>Incoming</span>
                 <span class="pill">${incoming.length}</span>
             </div>
+
             <div class="related-item">
                 <span>Outgoing</span>
                 <span class="pill">${outgoing.length}</span>
             </div>
         </div>
 
-        <div class="detail-section">
-            <h3>
-                Properties
-                <span class="property-count">${entity.properties.length} total</span>
-            </h3>
-            <div id="entityProperties"></div>
-        </div>
+        ${content}
 
         <div class="detail-section">
-            <h3>Connected entities</h3>
+            <h3>Connected nodes</h3>
             <div id="connectedEntities"></div>
         </div>
     `;
-
-    // Display property names, data types and optional metadata.
-    $("#entityProperties").innerHTML = renderProperties(entity);
 
     const connected = $("#connectedEntities");
 
@@ -1324,7 +2069,7 @@ function renderDetails(entity) {
 
     connected.innerHTML = neighbors.map(item => `
         <div class="related-item">
-            <button data-entity="${escapeHTML(item.name)}">
+            <button type="button" data-node="${escapeHTML(item.id)}">
                 ${item.direction === "incoming" ? "← " : "→ "}
                 ${escapeHTML(item.name)}
             </button>
@@ -1332,15 +2077,15 @@ function renderDetails(entity) {
         </div>
     `).join("");
 
-    connected.querySelectorAll("[data-entity]").forEach(button => {
+    connected.querySelectorAll("[data-node]").forEach(button => {
         button.addEventListener("click", () => {
-            selectEntity(button.dataset.entity);
+            selectNode(button.dataset.node);
         });
     });
 }
 
-function renderRecommendations(name, query = "") {
-    const recommendations = getRecommendations(name, query);
+function renderRecommendations(nodeId, query = "") {
+    const recommendations = getRecommendations(nodeId, query);
     const container = $("#recommendations");
 
     if (!recommendations.length) {
@@ -1350,33 +2095,63 @@ function renderRecommendations(name, query = "") {
     }
 
     container.innerHTML = recommendations.map(item => {
-        const entity = getEntityByName(item.name);
+        const node = getNodeById(item.id);
 
         return `
-            <button class="recommendation" data-entity="${escapeHTML(item.name)}">
+            <button type="button" class="recommendation" data-node="${escapeHTML(item.id)}">
                 <strong>${escapeHTML(item.name)}</strong>
                 <small>${escapeHTML(item.reason)}</small>
-                <small>${escapeHTML(entity.group)} · Relevance ${item.score}%</small>
+                <small>${escapeHTML(node ? node.group : "")} · Relevance ${item.score}%</small>
             </button>
         `;
     }).join("");
 
-    container.querySelectorAll("[data-entity]").forEach(button => {
+    container.querySelectorAll("[data-node]").forEach(button => {
         button.addEventListener("click", () => {
-            selectEntity(button.dataset.entity);
+            selectNode(button.dataset.node);
+        });
+    });
+}
+
+function renderSearchSuggestions(matches) {
+    const container = $("#recommendations");
+
+    if (!matches.length) {
+        container.innerHTML =
+            '<div class="empty-state">No nodes match your search.</div>';
+        return;
+    }
+
+    container.innerHTML = matches.slice(0, 12).map(node => `
+        <button type="button" class="recommendation" data-node="${escapeHTML(node.id)}">
+            <strong>${escapeHTML(node.name)}</strong>
+            <small>${escapeHTML(node.kind === "enum" ? "Enum" : "Entity")} · ${escapeHTML(node.group)}</small>
+            <small>${getNeighbors(node.id).length} connections</small>
+            <small>${node.kind === "enum"
+                ? `${node.values.length} enum values`
+                : `${node.properties.length} properties`}</small>
+        </button>
+    `).join("");
+
+    container.querySelectorAll("[data-node]").forEach(button => {
+        button.addEventListener("click", () => {
+            selectNode(button.dataset.node);
         });
     });
 }
 
 function renderGroupFilters() {
-    const groups = [...new Set(getEntities().map(entity => entity.group))].sort();
+    const groups = [...new Set(
+        getAllNodes().map(node => node.group)
+    )].sort();
+
     activeGroups = new Set(groups);
 
     $("#groupFilters").innerHTML = groups.map(group => `
         <label class="filter-option">
             <input type="checkbox" data-group="${escapeHTML(group)}" checked>
             <span class="legend-dot"
-                  style="background:${COLORS[group] || COLORS.Other}"></span>
+                style="background:${COLORS[group] || COLORS.Other}"></span>
             ${escapeHTML(group)}
         </label>
     `).join("");
@@ -1395,67 +2170,100 @@ function renderGroupFilters() {
 }
 
 function applyFilters() {
-    if (!cy) return;
+    if (cy) {
+        const showRelations = $("#showRelations").checked;
+        const query = searchTerm.toLowerCase();
 
-    const showRelations = $("#showRelations").checked;
-    const query = searchTerm.trim().toLowerCase();
+        cy.nodes().forEach(graphNode => {
+            const node = getNodeById(graphNode.id());
 
-    cy.nodes().forEach(node => {
-        const entity = getEntityByName(node.id());
+            if (!node) {
+                graphNode.style("display", "none");
+                return;
+            }
 
-        const groupVisible = entity && activeGroups.has(entity.group);
-        const matchesSearch = !query ||
-            node.id().toLowerCase().includes(query) ||
-            entity.group.toLowerCase().includes(query);
+            const queryMatch = !query ||
+                node.name.toLowerCase().includes(query) ||
+                node.group.toLowerCase().includes(query) ||
+                node.id.toLowerCase().includes(query) ||
+                getNodeSearchText(node).includes(query);
 
-        const visible = Boolean(groupVisible && matchesSearch);
+            const visible = activeGroups.has(node.group) && queryMatch;
 
-        node.style("display", visible ? "element" : "none");
-        node.removeClass("search-match");
+            graphNode.style("display", visible ? "element" : "none");
+            graphNode.removeClass("search-match");
 
-        if (visible && query && node.id().toLowerCase().includes(query)) {
-            node.addClass("search-match");
-        }
-    });
+            if (visible && query && getNodeSearchText(node).includes(query)) {
+                graphNode.addClass("search-match");
+            } else if (
+                visible &&
+                query &&
+                node.name.toLowerCase().includes(query)
+            ) {
+                graphNode.addClass("search-match");
+            }
+        });
 
-    cy.edges().forEach(edge => {
-        const endpointsVisible =
-            edge.source().style("display") !== "none" &&
-            edge.target().style("display") !== "none";
+        cy.edges().forEach(edge => {
+            const sourceVisible = edge.source().style("display") !== "none";
+            const targetVisible = edge.target().style("display") !== "none";
 
-        edge.style(
-            "display",
-            showRelations && endpointsVisible ? "element" : "none"
-        );
-    });
+            edge.style(
+                "display",
+                showRelations && sourceVisible && targetVisible
+                    ? "element"
+                    : "none"
+            );
+        });
 
-    if (selectedEntity) {
-        const selected = cy.getElementById(selectedEntity);
+        if (selectedNodeId) {
+            const selected = cy.getElementById(selectedNodeId);
 
-        if (selected.length && selected.style("display") === "none") {
-            clearSelection();
-            return;
-        }
+            if (
+                selected.length &&
+                selected.style("display") === "none"
+            ) {
+                clearSelection();
+                return;
+            }
 
-        if ($("#neighborMode").checked && selected.length) {
-            const neighborhood = selected.closedNeighborhood();
+            if ($("#neighborMode").checked && selected.length) {
+                cy.elements().removeClass("dimmed");
 
-            cy.elements().removeClass("dimmed");
-            cy.elements().not(neighborhood).addClass("dimmed");
+                cy.elements()
+                    .not(selected.closedNeighborhood())
+                    .addClass("dimmed");
+            } else {
+                cy.elements().removeClass("dimmed");
+            }
         } else {
             cy.elements().removeClass("dimmed");
         }
+    } else {
+        renderFallbackNodes();
     }
 
     updateVisibleCount();
 }
 
 function updateVisibleCount() {
-    if (!cy) return;
+    let count = 0;
 
-    const count = cy.nodes().filter(
-        node => node.style("display") !== "none"
-    ).length;
+    if (cy) {
+        count = cy.nodes().filter(node =>
+            node.style("display") !== "none"
+        ).length;
+    } else {
+        const container = $("#fallbackNodes");
+
+        if (container) {
+            count = container.querySelectorAll(".fallback-node").length;
+        } else {
+            count = getAllNodes().filter(node =>
+                activeGroups.has(node.group)
+            ).length;
+        }
+    }
 
     $("#visibleCount").textContent = count;
 }
@@ -1467,21 +2275,29 @@ function applyLayout(name) {
         name,
         animate: true,
         animationDuration: 450,
-        padding: 50
+        padding: 65,
+        fit: true
     };
 
     if (name === "cose") {
         Object.assign(options, {
-            nodeRepulsion: 7000,
-            idealEdgeLength: 120,
+            nodeRepulsion: 8500,
+            idealEdgeLength: 140,
             edgeElasticity: 80,
-            gravity: 0.3
+            gravity: 0.25,
+            numIter: 1200
         });
     }
 
     if (name === "breadthfirst") {
         options.directed = true;
         options.spacingFactor = 1.25;
+        options.avoidOverlap = true;
+    }
+
+    if (name === "circle" || name === "concentric" || name === "grid") {
+        options.avoidOverlap = true;
+        options.spacingFactor = 1.2;
     }
 
     cy.layout(options).run();
@@ -1489,112 +2305,90 @@ function applyLayout(name) {
 
 function searchEntities() {
     searchTerm = $("#searchInput").value.trim();
+
     const query = searchTerm.toLowerCase();
 
     applyFilters();
 
     if (!query) {
-        if (selectedEntity) renderRecommendations(selectedEntity);
+        if (selectedNodeId) {
+            renderRecommendations(selectedNodeId);
+        } else {
+            $("#recommendations").innerHTML = `
+                <div class="empty-state">
+                    Select or search for an entity to see connected nodes.
+                </div>
+            `;
+        }
         return;
     }
 
-    const entities = getEntities();
+    const nodes = getAllNodes();
 
-    const exact = entities.find(
-        entity => entity.name.toLowerCase() === query
+    const exact = nodes.find(node =>
+        node.name.toLowerCase() === query ||
+        node.id.toLowerCase() === query
     );
 
-    const matches = entities.filter(entity =>
-        entity.name.toLowerCase().includes(query) ||
-        entity.group.toLowerCase().includes(query)
+    const matches = nodes.filter(node =>
+        node.name.toLowerCase().includes(query) ||
+        node.id.toLowerCase().includes(query) ||
+        node.group.toLowerCase().includes(query) ||
+        getNodeSearchText(node).includes(query)
     );
 
     if (exact) {
-        selectEntity(exact.name, false);
+        selectNode(exact.id, false);
     } else if (matches.length === 1) {
-        selectEntity(matches[0].name, false);
-    } else if (selectedEntity) {
-        renderRecommendations(selectedEntity, query);
+        selectNode(matches[0].id, false);
+    } else if (selectedNodeId) {
+        renderRecommendations(selectedNodeId, query);
+        renderSearchSuggestions(matches);
     } else {
         renderSearchSuggestions(matches);
     }
 
-    if (matches.length && cy) {
-        const matchedNodes = cy.nodes().filter(node =>
-            matches.some(entity => entity.name === node.id()) &&
+    if (cy && matches.length) {
+        const matchingIds = new Set(matches.map(node => node.id));
+
+        const matchingNodes = cy.nodes().filter(node =>
+            matchingIds.has(node.id()) &&
             node.style("display") !== "none"
         );
 
-        if (matchedNodes.length) {
+        if (matchingNodes.length) {
             cy.animate({
-                fit: { eles: matchedNodes, padding: 80 },
+                fit: {
+                    eles: matchingNodes,
+                    padding: 80
+                },
                 duration: 250
             });
         }
     }
 }
 
-function renderSearchSuggestions(matches) {
-    const container = $("#recommendations");
-
-    if (!matches.length) {
-        container.innerHTML =
-            '<div class="empty-state">No entities match your search.</div>';
-        return;
-    }
-
-    container.innerHTML = matches.slice(0, 8).map(entity => `
-        <button class="recommendation" data-entity="${escapeHTML(entity.name)}">
-            <strong>${escapeHTML(entity.name)}</strong>
-            <small>Group: ${escapeHTML(entity.group)}</small>
-            <small>${getNeighbors(entity.name).length} relationships</small>
-            <small>${entity.properties.length} properties</small>
-        </button>
-    `).join("");
-
-    container.querySelectorAll("[data-entity]").forEach(button => {
-        button.addEventListener("click", () => {
-            selectEntity(button.dataset.entity);
-        });
-    });
-}
-
-function escapeHTML(value) {
-    return String(value).replace(/[&<>"']/g, char => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;"
-    })[char]);
-}
-
 function showToast(message) {
     const toast = $("#toast");
+
     toast.textContent = message;
     toast.classList.add("show");
 
-    setTimeout(() => toast.classList.remove("show"), 2200);
+    clearTimeout(showToast.timeout);
+
+    showToast.timeout = setTimeout(() => {
+        toast.classList.remove("show");
+    }, 2400);
 }
 
 function exportJSON() {
-    // Preserve property definitions and relationship cardinalities.
-    const data = {
-        entities: getEntities().map(entity => ({
-            ...entity,
-            properties: entity.properties
-        })),
-        relations: getRelations().map(relation => ({
-            source: relation.source,
-            target: relation.target,
-            sourceFlag: getRelationSourceFlag(relation),
-            targetFlag: getRelationTargetFlag(relation)
-        }))
-    };
-
+    /*
+     * Export the original data structure without removing relationships,
+     * enum definitions, enum values, properties or metadata.
+     */
     const blob = new Blob(
-        [JSON.stringify(data, null, 2)],
-        { type: "application/json" }
+        [JSON.stringify(ER_DATA, null, 2)],
+        { type: "application/json;charset=utf-8" }
     );
 
     const url = URL.createObjectURL(blob);
@@ -1602,14 +2396,20 @@ function exportJSON() {
 
     link.href = url;
     link.download = "er-model.json";
+
+    document.body.appendChild(link);
     link.click();
+    link.remove();
 
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showToast("ER model exported.");
+
+    showToast("Complete ER model exported as JSON.");
 }
 
 function resetView() {
     searchTerm = "";
+    selectedNodeId = null;
+
     $("#searchInput").value = "";
     $("#showRelations").checked = true;
     $("#showLabels").checked = true;
@@ -1619,21 +2419,21 @@ function resetView() {
         input.checked = true;
     });
 
-    activeGroups = new Set(getEntities().map(entity => entity.group));
+    activeGroups = new Set(getAllNodes().map(node => node.group));
 
     if (cy) {
         cy.elements().removeClass("dimmed search-match");
         cy.elements().style("display", "element");
+        cy.nodes().unselect();
 
-        cy.edges().style("display", "element");
         cy.edges().style("label", "data(label)");
 
-        cy.nodes().unselect();
         applyLayout($("#layoutSelect").value);
-        cy.fit(undefined, 50);
+        cy.fit(undefined, 65);
+    } else {
+        renderFallbackNodes();
     }
 
-    selectedEntity = null;
     clearSelection();
     updateVisibleCount();
 }
@@ -1657,11 +2457,13 @@ function setupEvents() {
     });
 
     $("#neighborMode").addEventListener("change", () => {
-        if (selectedEntity) selectEntity(selectedEntity, false);
+        if (selectedNodeId) {
+            selectNode(selectedNodeId, false);
+        }
     });
 
     $("#fitBtn").addEventListener("click", () => {
-        if (cy) cy.fit(undefined, 50);
+        if (cy) cy.fit(undefined, 65);
     });
 
     $("#centerBtn").addEventListener("click", () => {
@@ -1694,18 +2496,39 @@ function setupEvents() {
 
     $("#resetBtn").addEventListener("click", resetView);
     $("#exportBtn").addEventListener("click", exportJSON);
+
+    window.addEventListener("resize", () => {
+        if (cy) {
+            cy.resize();
+            cy.fit(undefined, 65);
+        }
+    });
 }
 
 function initialize() {
     const entities = getEntities();
-    const relations = getRelations();
+    const explicitRelations = getExplicitRelations();
+    const enums = getEnums();
 
     $("#entityCount").textContent = entities.length;
-    $("#relationCount").textContent = relations.length;
+    $("#relationCount").textContent = explicitRelations.length;
+    $("#enumCount").textContent = enums.length;
 
     renderGroupFilters();
     initializeGraph();
     setupEvents();
+    updateVisibleCount();
+
+    console.info("ER Model Explorer initialized.", {
+        entities: entities.length,
+        relationships: explicitRelations.length,
+        enums: enums.length,
+        properties: entities.reduce(
+            (total, entity) => total + entity.properties.length,
+            0
+        ),
+        enumReferences: getEnumRelations().length
+    });
 }
 
 initialize();
