@@ -1,3 +1,4 @@
+from accounts.views.auth_views import login
 from accounts.views.avatar_views import (
     get_avatar_file,
     update_avatar,
@@ -12,6 +13,7 @@ from accounts.views.resume_views import (
 )
 
 __all__ = [
+    "login",
     "get_profile",
     "update_profile",
     "update_avatar",

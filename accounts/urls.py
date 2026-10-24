@@ -4,6 +4,7 @@ from accounts.views import (
     get_avatar_file,
     get_profile,
     get_resume_file,
+    login,
     update_avatar,
     update_profile,
     update_resume,
@@ -12,6 +13,11 @@ from accounts.views import (
 app_name = "accounts"
 
 urlpatterns = [
+    path(
+        "login/",
+        login,
+        name="login",
+    ),
     path(
         "profile/",
         get_profile,
