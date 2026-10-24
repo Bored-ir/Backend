@@ -9,14 +9,20 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Install dependencies.
+# Install dependencies and create the application user.
 COPY requirements.txt .
 RUN python -m pip install --no-cache-dir -r requirements.txt \
     && useradd --create-home --uid 10001 appuser
 
-# Copy application source.
+# Copy application source with correct ownership.
 COPY --chown=appuser:appuser . .
 
+# Prepare the media directory for uploaded files.
+RUN mkdir -p /app/media/avatars /app/media/resumes \
+    && chown -R appuser:appuser /app/media \
+    && chmod -R 755 /app/media
+
+# Run Django and Celery as a non-root user.
 USER appuser
 
 EXPOSE 8000 5678

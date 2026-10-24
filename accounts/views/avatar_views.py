@@ -1,0 +1,118 @@
+from io import BytesIO
+
+from django.http import FileResponse
+from drf_spectacular.utils import (
+    OpenApiResponse,
+    OpenApiTypes,
+    extend_schema,
+)
+from rest_framework import status
+from rest_framework.decorators import (
+    api_view,
+    parser_classes,
+    permission_classes,
+)
+from rest_framework.parsers import MultiPartParser
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+
+from accounts.models import Profile
+from accounts.serializers import (
+    AvatarResponseSerializer,
+    AvatarUpdateSerializer,
+)
+from accounts.services.profile_service import ProfileService
+
+
+@extend_schema(
+    tags=["Avatar"],
+    summary="Update current user avatar",
+    description=(
+        "Select an image file from your computer. "
+        "Supported formats: JPEG, PNG, GIF, WEBP. Maximum size: 5MB."
+    ),
+    request=AvatarUpdateSerializer,
+    responses={
+        200: AvatarResponseSerializer,
+        400: OpenApiResponse(description="Invalid image file."),
+        401: OpenApiResponse(description="Authentication required."),
+        404: OpenApiResponse(description="Profile not found."),
+    },
+)
+@api_view(["PUT"])
+@permission_classes([IsAuthenticated])
+@parser_classes([MultiPartParser])
+def update_avatar(request):
+    serializer = AvatarUpdateSerializer(data=request.data)
+
+    if not serializer.is_valid():
+        return Response(
+            serializer.errors,
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        profile = ProfileService.update_avatar_from_file(
+            request.user,
+            serializer.validated_data["image"],
+        )
+
+        return Response(
+            {
+                "detail": "Avatar updated successfully.",
+                "filename": profile.avatar.name.rsplit("/", 1)[-1],
+            },
+            status=status.HTTP_200_OK,
+        )
+
+    except ValueError as exc:
+        return Response(
+            {"detail": str(exc)},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    except Profile.DoesNotExist:
+        return Response(
+            {"detail": "Profile not found for this user."},
+            status=status.HTTP_404_NOT_FOUND,
+        )
+
+
+@extend_schema(
+    tags=["Avatar"],
+    summary="Download current user avatar",
+    description="Return the actual avatar image file.",
+    responses={
+        200: OpenApiResponse(
+            response=OpenApiTypes.BINARY,
+            description="Avatar image file.",
+        ),
+        401: OpenApiResponse(description="Authentication required."),
+        404: OpenApiResponse(description="Avatar or profile not found."),
+    },
+)
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def get_avatar_file(request):
+    try:
+        profile = ProfileService.get_profile(request.user)
+        file_data = ProfileService.get_avatar_file(profile)
+
+        if file_data is None:
+            return Response(
+                {"detail": "Avatar file not found for this user."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        return FileResponse(
+            BytesIO(file_data["content"]),
+            content_type=file_data["content_type"],
+            as_attachment=False,
+            filename=file_data["filename"],
+        )
+
+    except Profile.DoesNotExist:
+        return Response(
+            {"detail": "Profile not found for this user."},
+            status=status.HTTP_404_NOT_FOUND,
+        )

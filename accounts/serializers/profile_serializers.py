@@ -1,0 +1,79 @@
+from rest_framework import serializers
+
+from accounts.models import Profile
+
+
+class ProfileSerializer(serializers.ModelSerializer):
+    user_display_name = serializers.CharField(
+        source="user.display_name",
+        read_only=True,
+    )
+    user_phone_number = serializers.CharField(
+        source="user.phone_number",
+        read_only=True,
+    )
+    avatar = serializers.SerializerMethodField()
+    resume = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Profile
+        fields = [
+            "user_display_name",
+            "user_phone_number",
+            "avatar",
+            "bio",
+            "skills",
+            "resume",
+        ]
+        read_only_fields = fields
+
+    def _get_file_url(self, obj, field_name, route_name):
+        request = self.context.get("request")
+
+        if not getattr(obj, field_name) or request is None:
+            return None
+
+        from django.urls import reverse
+
+        return request.build_absolute_uri(reverse(route_name))
+
+    def get_avatar(self, obj):
+        return self._get_file_url(
+            obj,
+            "avatar",
+            "accounts:get-avatar-file",
+        )
+
+    def get_resume(self, obj):
+        return self._get_file_url(
+            obj,
+            "resume",
+            "accounts:get-resume-file",
+        )
+
+
+class ProfileUpdateSerializer(serializers.Serializer):
+    """Allow updating only the bio and skills fields."""
+
+    bio = serializers.CharField(
+        required=True,
+        allow_blank=True,
+        max_length=10000,
+    )
+    skills = serializers.CharField(
+        required=True,
+        allow_blank=True,
+        max_length=10000,
+    )
+
+    def to_internal_value(self, data):
+        allowed_fields = {"bio", "skills"}
+        unexpected_fields = set(data.keys()) - allowed_fields
+
+        if unexpected_fields:
+            raise serializers.ValidationError({
+                field: ["This field is not allowed."]
+                for field in sorted(unexpected_fields)
+            })
+
+        return super().to_internal_value(data)
