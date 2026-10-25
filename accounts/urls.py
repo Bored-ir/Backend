@@ -10,10 +10,22 @@ from accounts.views import (
     update_profile,
     update_resume,
 )
+from accounts.views.register import RegisterView
+from accounts.views.otp import SendOTPView
 
 app_name = "accounts"
 
 urlpatterns = [
+    path(
+        "register/",
+        RegisterView.as_view(),
+        name="register",
+    ),
+    path(
+        "send-otp/",
+        SendOTPView.as_view(),
+        name="send-otp",
+    ),
     path(
         "login/",
         login,

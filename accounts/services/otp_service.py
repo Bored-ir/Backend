@@ -1,0 +1,55 @@
+# users/services/otp_service.py
+import random
+from datetime import timedelta
+from django.utils import timezone
+from accounts.models import OTP
+from sms_ir import SmsIr
+
+
+class OTPService:
+    @staticmethod
+    def generate_and_store_otp(phone: str, purpose: str) -> str:
+        code = str(random.randint(100000, 999999))
+        expires_at = timezone.now() + timedelta(minutes=6)
+        OTP.objects.create(destination=phone, code=code, purpose=purpose, expires_at=expires_at)
+
+        print(f"OTP for {phone} [{purpose}]: {code}")  # debug
+        return code
+
+    @staticmethod
+    def verify_otp(phone: str, code: str, purpose: str, expire_minutes: int = 6):
+        try:
+            otp_obj = OTP.objects.filter(destination=phone, purpose=purpose).latest(
+                "created_at"
+            )
+        except OTP.DoesNotExist:
+            return False, "OTP not found", None
+
+        if otp_obj.is_used:
+            return False, "OTP already used", None
+
+        if otp_obj.expires_at < timezone.now():
+            return False, "OTP expired", None
+
+        if otp_obj.code != code:
+            return False, "Invalid OTP", None
+
+        otp_obj.is_used = True
+        otp_obj.save()
+
+        return True, "OK", otp_obj
+
+
+def send_otp_sms(phone, code):
+    sms_ir = SmsIr("hwc7wqLnNyx8csqRXwFm8udI7p99gX2SB0b9OW0YqMgnHl99", phone)
+    result = sms_ir.send_verify_code(
+        number=phone,
+        template_id=870706,
+        parameters=[
+            {
+                "name": "CODE",
+                "value": str(code),
+            }
+        ],
+    )
+    return result

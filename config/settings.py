@@ -1,4 +1,3 @@
-
 """
 Django settings for config project.
 
@@ -7,7 +6,6 @@ Configured for Docker Compose with PostgreSQL, Redis, and Celery.
 
 import environ
 from pathlib import Path
-
 
 # ---------------------------------------------------------------------
 # Base directory and environment variables
@@ -56,7 +54,6 @@ INSTALLED_APPS = [
     "rest_framework",
     "rest_framework_simplejwt",
     "drf_spectacular",
-
     # Project applications
     "boards",
     "accounts",
@@ -112,10 +109,10 @@ DATABASES = {
     "default": env.db(
         "DATABASE_URL",
         default=f"postgres://{env('POSTGRES_USER', default='backend_user')}:"
-                f"{env('POSTGRES_PASSWORD', default='local_password')}@"
-                f"{env('POSTGRES_HOST', default='db')}:"
-                f"{env('POSTGRES_PORT', default='5432')}/"
-                f"{env('POSTGRES_DB', default='backend_db')}",
+        f"{env('POSTGRES_PASSWORD', default='local_password')}@"
+        f"{env('POSTGRES_HOST', default='db')}:"
+        f"{env('POSTGRES_PORT', default='5432')}/"
+        f"{env('POSTGRES_DB', default='backend_db')}",
     ),
 }
 
@@ -132,22 +129,13 @@ AUTH_PASSWORD_VALIDATORS = [
         ),
     },
     {
-        "NAME": (
-            "django.contrib.auth.password_validation."
-            "MinimumLengthValidator"
-        ),
+        "NAME": ("django.contrib.auth.password_validation." "MinimumLengthValidator"),
     },
     {
-        "NAME": (
-            "django.contrib.auth.password_validation."
-            "CommonPasswordValidator"
-        ),
+        "NAME": ("django.contrib.auth.password_validation." "CommonPasswordValidator"),
     },
     {
-        "NAME": (
-            "django.contrib.auth.password_validation."
-            "NumericPasswordValidator"
-        ),
+        "NAME": ("django.contrib.auth.password_validation." "NumericPasswordValidator"),
     },
 ]
 
@@ -228,9 +216,7 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ),
-    "DEFAULT_PERMISSION_CLASSES": (
-        "rest_framework.permissions.IsAuthenticated",
-    ),
+    "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
 }
 
 
@@ -240,9 +226,7 @@ REST_FRAMEWORK = {
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "KarBoard API",
-    "DESCRIPTION": (
-        "Interactive API documentation for the KarBoard backend."
-    ),
+    "DESCRIPTION": ("Interactive API documentation for the KarBoard backend."),
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SWAGGER_UI_SETTINGS": {
@@ -273,7 +257,6 @@ SIMPLE_JWT = {
     "ISSUER": None,
     "JTI_CLAIM": "jti",
     "TOKEN_TYPE_CLAIM": "token_type",
-    "JTI_CLAIM": "jti",
     "SLIDING_TOKEN_REFRESH_EXP_CLAIM": "refresh_exp",
     "SLIDING_TOKEN_LIFETIME": timedelta(minutes=5),
     "SLIDING_TOKEN_REFRESH_LIFETIME": timedelta(days=1),
