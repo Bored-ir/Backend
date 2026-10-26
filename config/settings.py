@@ -1,3 +1,4 @@
+
 """
 Django settings for config project.
 
@@ -6,6 +7,8 @@ Configured for Docker Compose with PostgreSQL, Redis, and Celery.
 
 import environ
 from pathlib import Path
+from datetime import timedelta
+
 
 # ---------------------------------------------------------------------
 # Base directory and environment variables
@@ -17,8 +20,6 @@ env = environ.Env(
     DEBUG=(bool, False),
 )
 
-# Load environment variables from the .env file in the project root.
-# Environment variables provided by Docker can also be used.
 environ.Env.read_env(BASE_DIR / ".env")
 
 
@@ -26,14 +27,10 @@ environ.Env.read_env(BASE_DIR / ".env")
 # Security settings
 # ---------------------------------------------------------------------
 
-# Keep SECRET_KEY in the .env file. Never commit the real production key.
 SECRET_KEY = env("SECRET_KEY")
 
-# DEBUG should be False in production.
 DEBUG = env.bool("DEBUG", default=False)
 
-# Comma-separated list in .env, e.g.:
-# ALLOWED_HOSTS=localhost,127.0.0.1
 ALLOWED_HOSTS = env.list(
     "ALLOWED_HOSTS",
     default=["localhost", "127.0.0.1"],
@@ -54,7 +51,6 @@ INSTALLED_APPS = [
     "rest_framework",
     "rest_framework_simplejwt",
     "drf_spectacular",
-    # Project applications
     "boards",
     "accounts",
     "burndown",
@@ -90,20 +86,12 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = "config.wsgi.application"
-
-# Used by ASGI servers if you add one later.
 ASGI_APPLICATION = "config.asgi.application"
 
 
 # ---------------------------------------------------------------------
 # Database: PostgreSQL
 # ---------------------------------------------------------------------
-
-# DATABASE_URL should point to the PostgreSQL service.
-# Inside Docker Compose, the hostname is normally "db", not localhost.
-#
-# Example:
-# DATABASE_URL=postgres://backend_user:password@db:5432/backend_db
 
 DATABASES = {
     "default": env.db(
@@ -118,6 +106,13 @@ DATABASES = {
 
 
 # ---------------------------------------------------------------------
+# Custom user model
+# ---------------------------------------------------------------------
+
+AUTH_USER_MODEL = "accounts.User"
+
+
+# ---------------------------------------------------------------------
 # Password validation
 # ---------------------------------------------------------------------
 
@@ -129,13 +124,19 @@ AUTH_PASSWORD_VALIDATORS = [
         ),
     },
     {
-        "NAME": ("django.contrib.auth.password_validation." "MinimumLengthValidator"),
+        "NAME": (
+            "django.contrib.auth.password_validation.MinimumLengthValidator"
+        ),
     },
     {
-        "NAME": ("django.contrib.auth.password_validation." "CommonPasswordValidator"),
+        "NAME": (
+            "django.contrib.auth.password_validation.CommonPasswordValidator"
+        ),
     },
     {
-        "NAME": ("django.contrib.auth.password_validation." "NumericPasswordValidator"),
+        "NAME": (
+            "django.contrib.auth.password_validation.NumericPasswordValidator"
+        ),
     },
 ]
 
@@ -163,11 +164,18 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 
 # ---------------------------------------------------------------------
+# Media files
+# ---------------------------------------------------------------------
+
+MEDIA_URL = "/media/"
+
+MEDIA_ROOT = BASE_DIR / "media"
+
+
+# ---------------------------------------------------------------------
 # Email configuration
 # ---------------------------------------------------------------------
 
-# Development default: print emails to the container logs.
-# Replace this backend and configure SMTP environment variables when needed.
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 
@@ -175,7 +183,6 @@ EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 # Celery configuration
 # ---------------------------------------------------------------------
 
-# Redis is accessed by its Compose service name from containers.
 CELERY_BROKER_URL = env(
     "CELERY_BROKER_URL",
     default="redis://redis:6379/0",
@@ -196,7 +203,6 @@ CELERY_TIMEZONE = TIME_ZONE
 
 CELERY_ENABLE_UTC = True
 
-# Avoid keeping a large number of database connections open in workers.
 CELERY_TASK_TRACK_STARTED = True
 
 
@@ -213,10 +219,25 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
-    "DEFAULT_AUTHENTICATION_CLASSES": (
+    "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework_simplejwt.authentication.JWTAuthentication",
-    ),
-    "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
+    ],
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticated",
+    ],
+}
+
+
+# ---------------------------------------------------------------------
+# JWT authentication
+# ---------------------------------------------------------------------
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    "AUTH_HEADER_TYPES": ("Bearer",),
+    "ALGORITHM": "HS256",
+    "SIGNING_KEY": SECRET_KEY,
 }
 
 
@@ -226,44 +247,12 @@ REST_FRAMEWORK = {
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "KarBoard API",
-    "DESCRIPTION": ("Interactive API documentation for the KarBoard backend."),
+    "DESCRIPTION": "Interactive API documentation for the KarBoard backend.",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
     "SWAGGER_UI_SETTINGS": {
         "deepLinking": True,
         "persistAuthorization": True,
     },
-}
-
-AUTH_USER_MODEL = "accounts.User"
-
-
-MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
-
-# JWT Configuration
-from datetime import timedelta
-
-SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
-    "ROTATE_REFRESH_TOKENS": False,
-    "BLACKLIST_AFTER_ROTATION": False,
-    "UPDATE_LAST_LOGIN": False,
-    "ALGORITHM": "HS256",
-    "SIGNING_KEY": SECRET_KEY,
-    "VERIFYING_KEY": None,
-    "AUDIENCE": None,
-    "ISSUER": None,
-    "JTI_CLAIM": "jti",
-    "TOKEN_TYPE_CLAIM": "token_type",
-    "SLIDING_TOKEN_REFRESH_EXP_CLAIM": "refresh_exp",
-    "SLIDING_TOKEN_LIFETIME": timedelta(minutes=5),
-    "SLIDING_TOKEN_REFRESH_LIFETIME": timedelta(days=1),
-    "TOKEN_OBTAIN_SERIALIZER": "rest_framework_simplejwt.serializers.TokenObtainPairSerializer",
-    "TOKEN_REFRESH_SERIALIZER": "rest_framework_simplejwt.serializers.TokenRefreshSerializer",
-    "TOKEN_VERIFY_SERIALIZER": "rest_framework_simplejwt.serializers.TokenVerifySerializer",
-    "TOKEN_BLACKLIST_SERIALIZER": "rest_framework_simplejwt.serializers.TokenBlacklistSerializer",
-    "SLIDING_TOKEN_OBTAIN_SERIALIZER": "rest_framework_simplejwt.serializers.SlidingTokenObtainSerializer",
-    "SLIDING_TOKEN_REFRESH_SERIALIZER": "rest_framework_simplejwt.serializers.SlidingTokenRefreshSerializer",
 }

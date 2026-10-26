@@ -2,6 +2,8 @@
 from django.contrib import admin
 from django.urls import include, path
 
+from rest_framework_simplejwt.views import TokenVerifyView
+
 from drf_spectacular.views import (
     SpectacularAPIView,
     SpectacularSwaggerView,
@@ -9,19 +11,43 @@ from drf_spectacular.views import (
 )
 
 urlpatterns = [
+    # Django admin
     path("admin/", admin.site.urls),
-    path("api/accounts/", include("accounts.urls")),
+
+    # Account endpoints: registration, login, refresh, profile, avatar, resume
+    path(
+        "api/accounts/",
+        include("accounts.urls"),
+    ),
 
     # Health checks
-    path("api/health/", include("core.urls")),
+    path(
+        "api/health/",
+        include("core.urls"),
+    ),
 
-    # API documentation
-    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
+    # JWT token verification
+    path(
+        "api/token/verify/",
+        TokenVerifyView.as_view(),
+        name="token-verify",
+    ),
+
+    # API schema
+    path(
+        "api/schema/",
+        SpectacularAPIView.as_view(),
+        name="schema",
+    ),
+
+    # Swagger UI
     path(
         "api/docs/",
         SpectacularSwaggerView.as_view(url_name="schema"),
         name="swagger-ui",
     ),
+
+    # ReDoc
     path(
         "api/redoc/",
         SpectacularRedocView.as_view(url_name="schema"),
