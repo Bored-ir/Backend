@@ -1,4 +1,3 @@
-
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import models
 from django.utils import timezone
@@ -85,24 +84,21 @@ class Profile(models.Model):
 
 
 class OTP(models.Model):
-    class Purpose(models.TextChoices):
-        REGISTRATION = "registration", "Registration"
-        LOGIN = "login", "Login"
-        EMAIL_VERIFICATION = "email_verification", "Email Verification"
-        PHONE_VERIFICATION = "phone_verification", "Phone Verification"
-        PASSWORD_RESET = "password_reset", "Password Reset"
+    PURPOSE_CHOICES = (
+        ('registration', 'Registration'),
+        ('login', 'Login'),
+        ('email_verification', 'Email Verification'),
+        ('phone_verification', 'Phone Verification'),
+        ('password_reset', 'Password Reset'),
+    )
 
     destination = models.CharField(max_length=255)
     code = models.CharField(max_length=255)
-    purpose = models.CharField(max_length=30, choices=Purpose.choices)
+    purpose = models.CharField(max_length=30, choices=PURPOSE_CHOICES)
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField()
     is_used = models.BooleanField(default=False)
     attempt_count = models.PositiveIntegerField(default=0)
 
-    @property
-    def is_expired(self):
-        return timezone.now() >= self.expires_at
-
     def __str__(self):
-        return f"{self.purpose}: {self.destination}"
+        return f"{self.destination} - {self.code} - {self.created_at}"

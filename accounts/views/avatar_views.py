@@ -1,9 +1,10 @@
 from io import BytesIO
 
 from django.http import FileResponse
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
+    OpenApiRequest,
     OpenApiResponse,
-    OpenApiTypes,
     extend_schema,
 )
 from rest_framework import status
@@ -12,7 +13,7 @@ from rest_framework.decorators import (
     parser_classes,
     permission_classes,
 )
-from rest_framework.parsers import MultiPartParser
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
@@ -28,10 +29,13 @@ from accounts.services.profile_service import ProfileService
     tags=["Avatar"],
     summary="Update current user avatar",
     description=(
-        "Select an image file from your computer. "
+        "Upload an avatar image for the authenticated user. "
         "Supported formats: JPEG, PNG, GIF, WEBP. Maximum size: 5MB."
     ),
-    request=AvatarUpdateSerializer,
+    request=OpenApiRequest(
+        request=AvatarUpdateSerializer,
+        encoding={"image": {"contentType": "image/*"}},
+    ),
     responses={
         200: AvatarResponseSerializer,
         400: OpenApiResponse(description="Invalid image file."),
@@ -41,15 +45,10 @@ from accounts.services.profile_service import ProfileService
 )
 @api_view(["PUT"])
 @permission_classes([IsAuthenticated])
-@parser_classes([MultiPartParser])
+@parser_classes([MultiPartParser, FormParser])
 def update_avatar(request):
     serializer = AvatarUpdateSerializer(data=request.data)
-
-    if not serializer.is_valid():
-        return Response(
-            serializer.errors,
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+    serializer.is_valid(raise_exception=True)
 
     try:
         profile = ProfileService.update_avatar_from_file(
@@ -80,8 +79,11 @@ def update_avatar(request):
 
 @extend_schema(
     tags=["Avatar"],
-    summary="Download current user avatar",
-    description="Return the actual avatar image file.",
+    summary="Get current user avatar image",
+    description=(
+        "Returns the actual image file for the authenticated user. "
+        "The response is binary image data, not JSON."
+    ),
     responses={
         200: OpenApiResponse(
             response=OpenApiTypes.BINARY,
@@ -104,12 +106,14 @@ def get_avatar_file(request):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        return FileResponse(
+        response = FileResponse(
             BytesIO(file_data["content"]),
             content_type=file_data["content_type"],
             as_attachment=False,
             filename=file_data["filename"],
         )
+        response["Cache-Control"] = "private, no-store"
+        return response
 
     except Profile.DoesNotExist:
         return Response(

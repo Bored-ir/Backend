@@ -1,4 +1,8 @@
-from accounts.views.auth_views import login, refresh_token
+from accounts.views.login import LoginView
+from accounts.views.token import CustomTokenRefreshView
+
+login = LoginView.as_view()
+refresh_token = CustomTokenRefreshView.as_view()
 from accounts.views.avatar_views import (
     get_avatar_file,
     update_avatar,

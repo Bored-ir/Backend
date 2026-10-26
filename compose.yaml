@@ -2,7 +2,8 @@
 x-app: &app
   build:
     context: .
-    network: host
+    dockerfile: Dockerfile
+    network: none
   init: true
   env_file:
     - .env
