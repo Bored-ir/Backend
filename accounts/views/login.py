@@ -8,8 +8,9 @@ from drf_spectacular.utils import extend_schema
 from accounts.serializers.login import LoginSerializer
 
 class LoginView(GenericAPIView):
-    serializer_class = LoginSerializer
     permission_classes = [AllowAny]
+    serializer_class = LoginSerializer
+
 
     @extend_schema(tags=["Auth"])
     def post(self, request, *args, **kwargs):

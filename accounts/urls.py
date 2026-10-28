@@ -1,18 +1,19 @@
-
 from django.urls import path
 
 from accounts.views import (
     get_avatar_file,
     get_profile,
     get_resume_file,
-    login,
-    refresh_token,
     update_avatar,
     update_profile,
     update_resume,
+    login,
 )
 from accounts.views.register import RegisterView
 from accounts.views.otp import SendOTPView
+from accounts.views.logout import LogoutView
+from accounts.views.login import LoginView
+from accounts.views.token import CustomTokenRefreshView
 
 app_name = "accounts"
 
@@ -28,19 +29,20 @@ urlpatterns = [
         SendOTPView.as_view(),
         name="send-otp",
     ),
-
     # Authentication
     path(
         "login/",
-        login,
+        LoginView.as_view(),
         name="login",
     ),
+    path("logout/",
+         LogoutView.as_view(),
+         name="logout"),
     path(
         "refresh/",
-        refresh_token,
+        CustomTokenRefreshView.as_view(),
         name="refresh-token",
     ),
-
     # User profile
     path(
         "profile/",
@@ -52,7 +54,6 @@ urlpatterns = [
         update_profile,
         name="update-profile",
     ),
-
     # Avatar
     path(
         "profile/avatar/",
@@ -64,7 +65,6 @@ urlpatterns = [
         get_avatar_file,
         name="get-avatar-file",
     ),
-
     # Resume
     path(
         "profile/resume/",
