@@ -1,0 +1,138 @@
+
+from django.db import transaction
+
+from boards.models import Board, Workspace
+
+
+class BoardService:
+    """
+    Business logic for boards owned by the authenticated user.
+    """
+
+    UPDATE_ALLOWED_FIELDS = frozenset(
+        {
+            "name",
+            "description",
+            "sprint_duration_days",
+            "category",
+            "background_color",
+            "is_archived",
+        }
+    )
+
+    @staticmethod
+    def get_boards(user):
+        """
+        Return only boards owned by the authenticated user.
+        """
+        return (
+            Board.objects
+            .filter(owner=user)
+            .select_related("workspace", "owner")
+            .order_by("-updated_at", "-id")
+        )
+
+    @staticmethod
+    def get_board(user, board_id):
+        """
+        Return a board only if the authenticated user owns it.
+
+        A board belonging to another user is treated as not found.
+        """
+        return (
+            Board.objects
+            .select_related("workspace", "owner")
+            .get(
+                id=board_id,
+                owner=user,
+            )
+        )
+
+    @staticmethod
+    @transaction.atomic
+    def create_board(user, validated_data):
+        """
+        Create a board in a workspace owned by the user.
+
+        The initial sprint number is always 1.
+        The initial archive state is always False.
+        """
+
+        data = dict(validated_data)
+        workspace = data.pop("workspace", None)
+
+        if workspace is None:
+            raise ValueError(
+                "A workspace is required to create a board."
+            )
+
+        if workspace.owner_id != user.pk:
+            raise Workspace.DoesNotExist(
+                "Workspace not found."
+            )
+
+        return Board.objects.create(
+            workspace=workspace,
+            owner=user,
+            current_sprint_number=1,
+            is_archived=False,
+            **data,
+        )
+
+    @staticmethod
+    @transaction.atomic
+    def update_board(user, board_id, validated_data):
+        """
+        Update an existing board owned by the user.
+
+        Workspace, owner, current sprint number, and other
+        non-editable fields cannot be modified.
+        """
+
+        data = dict(validated_data)
+
+        disallowed_fields = (
+            set(data.keys())
+            - BoardService.UPDATE_ALLOWED_FIELDS
+        )
+
+        if disallowed_fields:
+            raise ValueError(
+                "The following fields cannot be updated: "
+                + ", ".join(sorted(disallowed_fields))
+            )
+
+        board = BoardService.get_board(
+            user=user,
+            board_id=board_id,
+        )
+
+        for field, value in data.items():
+            setattr(board, field, value)
+
+        if data:
+            board.save(
+                update_fields=[
+                    *data.keys(),
+                    "updated_at",
+                ]
+            )
+
+        return board
+
+    @staticmethod
+    @transaction.atomic
+    def delete_board(user, board_id):
+        """
+        Delete a board only if it belongs to the user.
+
+        Related records configured for cascade deletion may
+        also be deleted by the database through Django.
+        """
+
+        board = BoardService.get_board(
+            user=user,
+            board_id=board_id,
+        )
+
+        board.delete()
