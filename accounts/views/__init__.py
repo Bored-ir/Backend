@@ -1,8 +1,5 @@
 from accounts.views.login import LoginView
 from accounts.views.token import CustomTokenRefreshView
-
-login = LoginView.as_view()
-refresh_token = CustomTokenRefreshView.as_view()
 from accounts.views.avatar_views import (
     get_avatar_file,
     update_avatar,
@@ -16,9 +13,16 @@ from accounts.views.resume_views import (
     update_resume,
 )
 
+from accounts.views.logout import LogoutView
+from accounts.views.register import RegisterView
+from accounts.views.otp import SendOTPView
+
 __all__ = [
-    "login",
-    "refresh_token",
+    "LogoutView",
+    "RegisterView",
+    "SendOTPView",
+    "LoginView",
+    "CustomTokenRefreshView",
     "get_profile",
     "update_profile",
     "update_avatar",
