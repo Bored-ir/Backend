@@ -85,11 +85,12 @@ class Profile(models.Model):
 
 class OTP(models.Model):
     PURPOSE_CHOICES = (
-        ('registration', 'Registration'),
-        ('login', 'Login'),
-        ('email_verification', 'Email Verification'),
-        ('phone_verification', 'Phone Verification'),
-        ('password_reset', 'Password Reset'),
+        ("registration", "Registration"),
+        ("login", "Login"),
+        ("email_verification", "Email Verification"),
+        ("phone_verification", "Phone Verification"),
+        ("password_reset", "Password Reset"),
+        ("forgot_password", "Forgot Password"),
     )
 
     destination = models.CharField(max_length=255)
@@ -100,5 +101,8 @@ class OTP(models.Model):
     is_used = models.BooleanField(default=False)
     attempt_count = models.PositiveIntegerField(default=0)
 
+    is_verified = models.BooleanField(default=False)
+    verified_at = models.DateTimeField(null=True, blank=True)
+
     def __str__(self):
-        return f"{self.destination} - {self.code} - {self.created_at}"
+        return f"{self.destination} - {self.purpose} - {self.created_at}"
