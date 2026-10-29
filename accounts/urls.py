@@ -7,13 +7,17 @@ from accounts.views import (
     update_avatar,
     update_profile,
     update_resume,
-    login,
 )
 from accounts.views.register import RegisterView
 from accounts.views.otp import SendOTPView
 from accounts.views.logout import LogoutView
 from accounts.views.login import LoginView
 from accounts.views.token import CustomTokenRefreshView
+
+from accounts.views.password_forgot import ForgotPasswordView
+from accounts.views.verify_reset_otp import VerifyResetOTPView
+from accounts.views.reset_password import ResetPasswordView
+from accounts.views.change_password_init import ChangePasswordRequestOTPView
 
 app_name = "accounts"
 
@@ -35,9 +39,7 @@ urlpatterns = [
         LoginView.as_view(),
         name="login",
     ),
-    path("logout/",
-         LogoutView.as_view(),
-         name="logout"),
+    path("logout/", LogoutView.as_view(), name="logout"),
     path(
         "refresh/",
         CustomTokenRefreshView.as_view(),
@@ -75,5 +77,15 @@ urlpatterns = [
         "profile/resume/file/",
         get_resume_file,
         name="get-resume-file",
+    ),
+    path("password/forgot/", ForgotPasswordView.as_view(), name="password-forgot"),
+    path(
+        "password/verify-otp/", VerifyResetOTPView.as_view(), name="password-verify-otp"
+    ),
+    path("password/reset/", ResetPasswordView.as_view(), name="password-reset"),
+    path(
+        "change-password/request-otp/",
+        ChangePasswordRequestOTPView.as_view(),
+        name="change_password_request_otp",
     ),
 ]

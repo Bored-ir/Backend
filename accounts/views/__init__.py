@@ -17,7 +17,17 @@ from accounts.views.logout import LogoutView
 from accounts.views.register import RegisterView
 from accounts.views.otp import SendOTPView
 
+from accounts.views.password_forgot import ForgotPasswordView
+from accounts.views.verify_reset_otp import VerifyResetOTPView
+from accounts.views.reset_password import ResetPasswordView
+from accounts.views.change_password_init import ChangePasswordRequestOTPView
+
+
 __all__ = [
+    "ForgotPasswordView",
+    "VerifyResetOTPView",
+    "ResetPasswordView",
+    "ChangePasswordRequestOTPView",
     "LogoutView",
     "RegisterView",
     "SendOTPView",

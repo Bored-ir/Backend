@@ -11,9 +11,16 @@ class OTPService:
     def generate_and_store_otp(phone: str, purpose: str) -> str:
         code = str(random.randint(100000, 999999))
         expires_at = timezone.now() + timedelta(minutes=6)
-        OTP.objects.create(destination=phone, code=code, purpose=purpose, expires_at=expires_at)
 
-        print(f"OTP for {phone} [{purpose}]: {code}")  # debug
+        OTP.objects.create(
+            destination=phone,
+            code=code,
+            purpose=purpose,
+            expires_at=expires_at,
+            is_verified=False,
+            verified_at=None,
+        )
+
         return code
 
     @staticmethod
@@ -34,8 +41,11 @@ class OTPService:
         if otp_obj.code != code:
             return False, "Invalid OTP", None
 
+        if purpose == "forgot_password":
+            return True, "OK", otp_obj
+
         otp_obj.is_used = True
-        otp_obj.save()
+        otp_obj.save(update_fields=["is_used"])
 
         return True, "OK", otp_obj
 
