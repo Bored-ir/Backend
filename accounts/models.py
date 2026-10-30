@@ -42,7 +42,7 @@ class User(AbstractUser):
 
     display_name = models.CharField(max_length=50)
     phone_number = models.CharField(
-        max_length=15,
+        max_length=11,
         unique=True,
     )
     email = models.EmailField(

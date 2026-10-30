@@ -1,0 +1,20 @@
+from rest_framework import serializers
+
+
+class PhoneInvitationCreateSerializer(serializers.Serializer):
+    phone_number = serializers.RegexField(
+        regex=r"^09\d{9}$",
+        max_length=11,
+        help_text="Use the same phone-number format stored on the account.",
+    )
+
+
+class NotificationSerializer(serializers.Serializer):
+    id = serializers.IntegerField(read_only=True)
+    notification_type = serializers.CharField(read_only=True)
+    title = serializers.CharField(read_only=True)
+    message = serializers.CharField(read_only=True)
+    board_id = serializers.IntegerField(read_only=True)
+    invitation_id = serializers.IntegerField(read_only=True)
+    created_at = serializers.DateTimeField(read_only=True)
+    read_at = serializers.DateTimeField(read_only=True)

@@ -117,6 +117,11 @@ class BoardInvitation(models.Model):
         related_name="received_board_invitations",
     )
     email = models.EmailField(blank=True)
+    phone_number = models.CharField(
+        max_length=11,
+        blank=True,
+    )
+    token_hash = models.CharField(max_length=64, unique=True, null=True, blank=True)
     status = models.CharField(
         max_length=10,
         choices=Status.choices,
@@ -128,13 +133,40 @@ class BoardInvitation(models.Model):
 
     def clean(self):
         super().clean()
-        if not self.invited_user_id and not self.email:
-            raise ValidationError(
-                "An invitation must have an invited user or an email."
-            )
+        if not self.invited_user_id and not self.phone_number and not self.token_hash:
+            raise ValidationError("An invitation must have a user, phone number, or invite token.")
 
     def __str__(self):
         return f"Invitation to {self.board}"
+
+
+class Notification(models.Model):
+    class Type(models.TextChoices):
+        BOARD_INVITATION = "board_invitation", "Board invitation"
+        GENERAL = "general", "General"
+
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name="notifications",
+    )
+    notification_type = models.CharField(
+        max_length=30, choices=Type.choices, default=Type.GENERAL
+    )
+    title = models.CharField(max_length=150)
+    message = models.TextField(blank=True)
+    board = models.ForeignKey(
+        Board, null=True, blank=True, on_delete=models.CASCADE,
+        related_name="notifications",
+    )
+    invitation = models.ForeignKey(
+        BoardInvitation, null=True, blank=True, on_delete=models.CASCADE,
+        related_name="notifications",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
 
 
 

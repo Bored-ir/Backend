@@ -6,6 +6,7 @@ from .models import (
     Board,
     BoardMember,
     BoardInvitation,
+    Notification,
     BoardList,
     Card,
     CardChecklist,
@@ -56,7 +57,7 @@ class BoardInvitationAdmin(admin.ModelAdmin):
         "board",
         "invited_by",
         "invited_user",
-        "email",
+        "phone_number",
         "status",
         "created_at",
         "expires_at",
@@ -65,9 +66,17 @@ class BoardInvitationAdmin(admin.ModelAdmin):
         "board__name",
         "invited_by__phone_number",
         "invited_user__phone_number",
-        "email",
+        "phone_number",
     )
     list_filter = ("status",)
+    ordering = ("-created_at",)
+
+
+@admin.register(Notification)
+class NotificationAdmin(admin.ModelAdmin):
+    list_display = ("id", "recipient", "notification_type", "title", "board", "created_at", "read_at")
+    search_fields = ("recipient__phone_number", "title", "message", "board__name")
+    list_filter = ("notification_type", "read_at", "created_at")
     ordering = ("-created_at",)
 
 
