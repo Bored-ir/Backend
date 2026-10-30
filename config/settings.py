@@ -178,6 +178,9 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
+# Public frontend origin used when returning copyable board invite links.
+FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:3000")
+
 
 # ---------------------------------------------------------------------
 # Celery configuration
@@ -233,7 +236,7 @@ REST_FRAMEWORK = {
 # ---------------------------------------------------------------------
 
 SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
+    "ACCESS_TOKEN_LIFETIME": timedelta(days=1),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
     "AUTH_HEADER_TYPES": ("Bearer",),
     "ALGORITHM": "HS256",

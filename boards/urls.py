@@ -8,10 +8,22 @@ from boards.views.board_views import (
     retrieve_board,
     update_board,
 )
+from boards.views.invitation_views import (
+    accept_invitation, accept_invite_link, create_invite_link,
+    invite_by_phone, list_notifications, mark_notification_read,
+    reject_invitation,
+)
 
 app_name = "boards"
 
 urlpatterns = [
+    path("notifications/", list_notifications, name="notification-list"),
+    path("notifications/<int:notification_id>/read/", mark_notification_read, name="notification-read"),
+    path("invitations/<int:invitation_id>/accept/", accept_invitation, name="invitation-accept"),
+    path("invitations/<int:invitation_id>/reject/", reject_invitation, name="invitation-reject"),
+    path("invite-links/<str:token>/accept/", accept_invite_link, name="invite-link-accept"),
+    path("<int:board_id>/invitations/", invite_by_phone, name="board-invitation-create"),
+    path("<int:board_id>/invite-link/", create_invite_link, name="board-invite-link-create"),
     # List and create
     path(
         "",
