@@ -1,6 +1,9 @@
 
 from django.urls import path
 
+from boards.views.board_dashboard_view import (
+    board_dashboard_api
+)
 from boards.views.board_views import (
     create_board,
     delete_board,
@@ -13,7 +16,9 @@ from boards.views.invitation_views import (
     invite_by_phone, list_notifications, mark_notification_read,
     reject_invitation,
 )
-
+from boards.views.workspace_view import(
+    workspace_list_api
+)
 app_name = "boards"
 
 urlpatterns = [
@@ -29,6 +34,11 @@ urlpatterns = [
         "",
         list_boards,
         name="board-list",
+    ),
+    path(
+        "dashboard/",
+        board_dashboard_api,
+        name="board-dashboard",
     ),
     path(
         "create/",
@@ -51,5 +61,10 @@ urlpatterns = [
         "<int:board_id>/delete/",
         delete_board,
         name="board-delete",
+    ),
+    path(
+        "workspaces/",
+        workspace_list_api,
+        name="workspace-list-api",
     ),
 ]
