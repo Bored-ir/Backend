@@ -1,6 +1,9 @@
 
 from django.urls import path
 
+from boards.views.board_dashboard_view import (
+    board_dashboard_api
+)
 from boards.views.board_views import (
     create_board,
     delete_board,
@@ -31,6 +34,11 @@ urlpatterns = [
         "",
         list_boards,
         name="board-list",
+    ),
+    path(
+        "dashboard/",
+        board_dashboard_api,
+        name="board-dashboard",
     ),
     path(
         "create/",
