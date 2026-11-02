@@ -13,7 +13,9 @@ from boards.views.invitation_views import (
     invite_by_phone, list_notifications, mark_notification_read,
     reject_invitation,
 )
-
+from boards.views.workspace_view import(
+    workspace_list_api
+)
 app_name = "boards"
 
 urlpatterns = [
@@ -51,5 +53,10 @@ urlpatterns = [
         "<int:board_id>/delete/",
         delete_board,
         name="board-delete",
+    ),
+    path(
+        "workspaces/",
+        workspace_list_api,
+        name="workspace-list-api",
     ),
 ]
