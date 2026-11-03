@@ -32,7 +32,10 @@ DEBUG = env.bool("DEBUG", default=False)
 
 ALLOWED_HOSTS = ["*"]
 
-
+CSRF_TRUSTED_ORIGINS = [
+    "https://api.karboard.fpna.ir",
+    "https://karboard.fpna.ir",
+]
 # ---------------------------------------------------------------------
 # Application definition
 # ---------------------------------------------------------------------
