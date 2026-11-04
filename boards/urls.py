@@ -6,6 +6,7 @@ from boards.views.board_views import (
     create_board,
     delete_board,
     list_boards,
+    list_board_members,
     retrieve_board,
     update_board,
 )
@@ -20,13 +21,16 @@ from boards.views.invitation_views import (
     list_notifications,
     mark_notification_read,
     reject_invitation,
+    update_board_member_role,
 )
-from boards.views.workspace_view import workspace_list_api
+from boards.views.workspace_view import workspace_list_api, workspace_update_api
+from boards.views.recent_view import recent_api
 
 
 app_name = "boards"
 
 urlpatterns = [
+    path("recent/", recent_api, name="recent"),
     # Notifications
     path(
         "notifications/",
@@ -65,6 +69,16 @@ urlpatterns = [
         create_invite_link,
         name="board-invite-link-create",
     ),
+    path(
+        "<int:board_id>/members/<int:member_id>/role/",
+        update_board_member_role,
+        name="board-member-role-update",
+    ),
+    path(
+        "<int:board_id>/members/",
+        list_board_members,
+        name="board-member-list",
+    ),
 
     # Board collection and creation
     path(
@@ -89,6 +103,7 @@ urlpatterns = [
         workspace_list_api,
         name="workspace-list-api",
     ),
+    path("workspaces/<int:workspace_id>/", workspace_update_api, name="workspace-update"),
     path(
         "workspaces/<int:workspace_id>/sidebar/",
         board_workspace_sidebar_api,

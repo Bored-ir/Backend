@@ -1,11 +1,7 @@
 
 from django.db.models import Count, Q
-from django.contrib.auth import get_user_model
 
 from boards.models import Workspace
-
-
-User = get_user_model()
 
 
 class WorkspaceService:
@@ -13,8 +9,23 @@ class WorkspaceService:
     def get_workspaces(user, search="", sort="recent"):
         workspaces = (
             Workspace.objects
-            .filter(owner=user)
-            .annotate(board_count=Count("boards"))
+            .filter(
+                Q(owner=user)
+                | Q(boards__owner=user)
+                | Q(boards__memberships__user=user)
+            )
+            .annotate(
+                board_count=Count(
+                    "boards",
+                    filter=(
+                        Q(owner=user)
+                        | Q(boards__owner=user)
+                        | Q(boards__memberships__user=user)
+                    ),
+                    distinct=True,
+                )
+            )
+            .distinct()
         )
 
         search = search.strip()

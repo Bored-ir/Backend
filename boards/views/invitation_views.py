@@ -14,7 +14,8 @@ from rest_framework.response import Response
 
 from boards.models import Board, BoardInvitation, BoardMember, Notification
 from boards.serializers.invitation_serializers import (
-    NotificationSerializer, PhoneInvitationCreateSerializer,
+    BoardMemberRoleUpdateSerializer, NotificationSerializer,
+    PhoneInvitationCreateSerializer,
 )
 
 
@@ -32,6 +33,40 @@ def _get_managed_board(request, board_id):
     if not _can_manage_board(request.user, board):
         return None, Response({"detail": "You cannot manage invitations for this board."}, status=403)
     return board, None
+
+
+@extend_schema(
+    tags=["Board Members"],
+    summary="Update a board member's role",
+    request=BoardMemberRoleUpdateSerializer,
+    responses={200: OpenApiResponse(description="Member role updated.")},
+)
+@api_view(["PATCH"])
+@permission_classes([IsAuthenticated])
+def update_board_member_role(request, board_id, member_id):
+    board, error = _get_managed_board(request, board_id)
+    if error:
+        return error
+    if board.owner_id == member_id:
+        return Response({"detail": "The board owner's role cannot be changed."}, status=400)
+
+    serializer = BoardMemberRoleUpdateSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    try:
+        member = BoardMember.objects.select_related("user").get(
+            board=board, user_id=member_id,
+        )
+    except BoardMember.DoesNotExist:
+        return Response({"detail": "Board member not found."}, status=404)
+
+    member.role = serializer.validated_data["role"]
+    member.save(update_fields=["role"])
+    return Response({
+        "board_id": board.pk,
+        "member_id": member.user_id,
+        "role": member.role,
+        "role_display": member.get_role_display(),
+    })
 
 
 @extend_schema(
@@ -84,6 +119,7 @@ def invite_by_phone(request, board_id):
     return Response({"invitation_id": invitation.id, "status": invitation.status}, status=201)
 
 
+@extend_schema(tags=["Invitations"])
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def create_invite_link(request, board_id):
@@ -103,6 +139,7 @@ def create_invite_link(request, board_id):
     }, status=201)
 
 
+@extend_schema(tags=["Invitations"])
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def accept_invitation(request, invitation_id):
@@ -128,6 +165,7 @@ def accept_invitation(request, invitation_id):
     return Response({"detail": "Invitation accepted."})
 
 
+@extend_schema(tags=["Invitations"])
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def reject_invitation(request, invitation_id):
@@ -140,6 +178,7 @@ def reject_invitation(request, invitation_id):
     return Response({"detail": "Invitation rejected."})
 
 
+@extend_schema(tags=["Invitations"])
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def list_notifications(request):
@@ -147,6 +186,7 @@ def list_notifications(request):
     return Response(NotificationSerializer(qs, many=True).data)
 
 
+@extend_schema(tags=["Invitations"])
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def mark_notification_read(request, notification_id):
@@ -156,6 +196,7 @@ def mark_notification_read(request, notification_id):
     return Response({"detail": "Notification marked as read."})
 
 
+@extend_schema(tags=["Invitations"])
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def accept_invite_link(request, token):

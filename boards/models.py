@@ -5,6 +5,7 @@ from django.utils import timezone
 
 
 class Workspace(models.Model):
+    ICON_CHOICES = [(value, f"Icon {value}") for value in range(1, 21)]
     name = models.CharField(max_length=150)
     description = models.TextField(blank=True)
     owner = models.ForeignKey(
@@ -15,6 +16,7 @@ class Workspace(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     is_archived = models.BooleanField(default=False)
+    icon_id = models.PositiveSmallIntegerField(default=1, choices=ICON_CHOICES)
 
     def __str__(self):
         return self.name

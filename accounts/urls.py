@@ -13,6 +13,7 @@ from accounts.views.otp import SendOTPView
 from accounts.views.logout import LogoutView
 from accounts.views.login import LoginView
 from accounts.views.token import CustomTokenRefreshView
+from accounts.views.member_profile_views import member_avatar, member_profile, member_resume
 
 from accounts.views.password_forgot import ForgotPasswordView
 from accounts.views.verify_reset_otp import VerifyResetOTPView
@@ -51,6 +52,9 @@ urlpatterns = [
         get_profile,
         name="get-profile",
     ),
+    path("profile/members/<int:user_id>/", member_profile, name="member-profile"),
+    path("profile/members/<int:user_id>/resume/", member_resume, name="member-resume"),
+    path("profile/members/<int:user_id>/avatar/", member_avatar, name="member-avatar"),
     path(
         "profile/update/",
         update_profile,
