@@ -11,13 +11,14 @@ from rest_framework.decorators import (
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from boards.models import Board, Workspace
+from boards.models import Board, BoardMember, Workspace
 from boards.serializers.board_serializer import (
     BoardCreateSerializer,
     BoardSerializer,
     BoardUpdateSerializer,
 )
 from boards.services.board_service import BoardService
+from boards.services.recent_service import RecentService
 
 
 def board_not_found_response():
@@ -120,10 +121,10 @@ def create_board(request):
 
 @extend_schema(
     tags=["Boards"],
-    summary="Get my board",
+    summary="Get a board I can access",
     description=(
-        "Returns a single board by ID if it is owned by "
-        "the authenticated user."
+        "Returns a board by ID if the authenticated user owns it or "
+        "is a member. Successful reads update the user's recent boards."
     ),
     responses={
         200: BoardSerializer,
@@ -139,7 +140,7 @@ def create_board(request):
 @permission_classes([IsAuthenticated])
 def retrieve_board(request, board_id):
     try:
-        board = BoardService.get_board(
+        board = BoardService.get_accessible_board(
             user=request.user,
             board_id=board_id,
         )
@@ -149,6 +150,8 @@ def retrieve_board(request, board_id):
 
     serializer = BoardSerializer(board)
 
+    RecentService.touch(request.user.pk, "boards", board.pk)
+
     return Response(
         serializer.data,
         status=status.HTTP_200_OK,
@@ -156,14 +159,52 @@ def retrieve_board(request, board_id):
 
 
 @extend_schema(
+    tags=["Board Members"],
+    summary="List members of a board",
+    responses={200: OpenApiResponse(description="Board owner and members.")},
+)
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def list_board_members(request, board_id):
+    try:
+        board = BoardService.get_accessible_board(user=request.user, board_id=board_id)
+    except Board.DoesNotExist:
+        return board_not_found_response()
+
+    members = [{
+        "member_id": board.owner_id,
+        "username": board.owner.get_username(),
+        "first_name": board.owner.first_name,
+        "last_name": board.owner.last_name,
+        "role": "owner",
+        "role_display": "Owner",
+        "joined_at": board.created_at,
+    }]
+    memberships = BoardMember.objects.filter(board=board).exclude(
+        user_id=board.owner_id,
+    ).select_related("user").order_by("joined_at", "user_id")
+    members.extend({
+        "member_id": membership.user_id,
+        "username": membership.user.get_username(),
+        "first_name": membership.user.first_name,
+        "last_name": membership.user.last_name,
+        "role": membership.role,
+        "role_display": membership.get_role_display(),
+        "joined_at": membership.joined_at,
+    } for membership in memberships)
+    return Response(members)
+
+
+@extend_schema(
     tags=["Boards"],
     summary="Update my board",
     description=(
-        "Updates a board owned by the authenticated user. "
-        "All six editable fields are required. Only the name, "
+        "Partially updates a board owned by the authenticated user or "
+        "managed by them as a board admin. "
+        "Only the supplied editable fields change. The name, "
         "description, sprint duration, category, background color, "
         "and archive status may be changed. The workspace and "
-        "current sprint number cannot be changed. PATCH is not supported."
+        "current sprint number cannot be changed."
     ),
     request=BoardUpdateSerializer,
     responses={
@@ -174,12 +215,15 @@ def retrieve_board(request, board_id):
         401: OpenApiResponse(
             description="Authentication required."
         ),
+        403: OpenApiResponse(
+            description="Only the board owner or a board admin can update it."
+        ),
         404: OpenApiResponse(
             description="Board not found."
         ),
     },
 )
-@api_view(["PUT"])
+@api_view(["PATCH"])
 @permission_classes([IsAuthenticated])
 def update_board(request, board_id):
     serializer = BoardUpdateSerializer(

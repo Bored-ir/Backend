@@ -29,10 +29,11 @@ class ProfileService:
         return Profile.objects.get(user=user)
 
     @staticmethod
+    @transaction.atomic
     def update_profile(user, data):
-        """Update only bio and skills."""
+        """Update only fields explicitly provided by the user."""
 
-        allowed_fields = {"bio", "skills"}
+        allowed_fields = {"display_name", "bio", "skills"}
         unexpected_fields = set(data.keys()) - allowed_fields
 
         if unexpected_fields:
@@ -42,6 +43,9 @@ class ProfileService:
             )
 
         profile = Profile.objects.get(user=user)
+        if "display_name" in data:
+            user.display_name = data["display_name"]
+            user.save(update_fields=["display_name"])
         update_fields = [
             field
             for field in ("bio", "skills")

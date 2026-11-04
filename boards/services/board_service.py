@@ -1,12 +1,14 @@
 
 from django.db import transaction
+from django.db.models import Q
+from rest_framework.exceptions import PermissionDenied
 
-from boards.models import Board, Workspace
+from boards.models import Board, BoardMember, Workspace
 
 
 class BoardService:
     """
-    Business logic for boards owned by the authenticated user.
+    Board access and business logic for board operations.
     """
 
     UPDATE_ALLOWED_FIELDS = frozenset(
@@ -49,6 +51,39 @@ class BoardService:
         )
 
     @staticmethod
+    def get_accessible_board(user, board_id):
+        """Return a board owned by the user or shared with them as a member."""
+        return (
+            Board.objects
+            .filter(Q(owner=user) | Q(memberships__user=user))
+            .select_related("workspace", "owner")
+            .get(id=board_id)
+        )
+
+    @staticmethod
+    def get_editable_board(user, board_id):
+        """Return a board if the user owns it or is a board admin."""
+        board = (
+            Board.objects
+            .select_related("workspace", "owner")
+            .filter(id=board_id)
+            .first()
+        )
+        if board is None:
+            raise Board.DoesNotExist
+        if board.owner_id == user.pk:
+            return board
+        if BoardMember.objects.filter(
+            board_id=board_id,
+            user_id=user.pk,
+            role=BoardMember.Role.ADMIN,
+        ).exists():
+            return board
+        if BoardMember.objects.filter(board_id=board_id, user_id=user.pk).exists():
+            raise PermissionDenied("Board members cannot edit board settings.")
+        raise Board.DoesNotExist
+
+    @staticmethod
     @transaction.atomic
     def create_board(user, validated_data):
         """
@@ -83,7 +118,7 @@ class BoardService:
     @transaction.atomic
     def update_board(user, board_id, validated_data):
         """
-        Update an existing board owned by the user.
+        Update an existing board owned by the user or managed by a board admin.
 
         Workspace, owner, current sprint number, and other
         non-editable fields cannot be modified.
@@ -102,7 +137,7 @@ class BoardService:
                 + ", ".join(sorted(disallowed_fields))
             )
 
-        board = BoardService.get_board(
+        board = BoardService.get_editable_board(
             user=user,
             board_id=board_id,
         )

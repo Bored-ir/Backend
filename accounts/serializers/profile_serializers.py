@@ -4,6 +4,10 @@ from accounts.models import Profile
 
 
 class ProfileSerializer(serializers.ModelSerializer):
+    display_name = serializers.CharField(
+        source="user.display_name",
+        read_only=True,
+    )
     user_display_name = serializers.CharField(
         source="user.display_name",
         read_only=True,
@@ -12,14 +16,20 @@ class ProfileSerializer(serializers.ModelSerializer):
         source="user.phone_number",
         read_only=True,
     )
+    member_since = serializers.DateTimeField(
+        source="user.created_at",
+        read_only=True,
+    )
     avatar = serializers.SerializerMethodField()
     resume = serializers.SerializerMethodField()
 
     class Meta:
         model = Profile
         fields = [
+            "display_name",
             "user_display_name",
             "user_phone_number",
+            "member_since",
             "avatar",
             "bio",
             "skills",
@@ -53,21 +63,23 @@ class ProfileSerializer(serializers.ModelSerializer):
 
 
 class ProfileUpdateSerializer(serializers.Serializer):
-    """Allow updating only the bio and skills fields."""
+    """Allow partial updates to editable profile fields."""
+
+    display_name = serializers.CharField(required=False, max_length=50, trim_whitespace=True)
 
     bio = serializers.CharField(
-        required=True,
+        required=False,
         allow_blank=True,
         max_length=10000,
     )
     skills = serializers.CharField(
-        required=True,
+        required=False,
         allow_blank=True,
         max_length=10000,
     )
 
     def to_internal_value(self, data):
-        allowed_fields = {"bio", "skills"}
+        allowed_fields = {"display_name", "bio", "skills"}
         unexpected_fields = set(data.keys()) - allowed_fields
 
         if unexpected_fields:
@@ -77,3 +89,13 @@ class ProfileUpdateSerializer(serializers.Serializer):
             })
 
         return super().to_internal_value(data)
+
+    def validate_display_name(self, value):
+        if not value:
+            raise serializers.ValidationError("Name cannot be empty.")
+        return value
+
+    def validate(self, attrs):
+        if not attrs:
+            raise serializers.ValidationError("Provide at least one field to update.")
+        return attrs

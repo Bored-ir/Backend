@@ -9,6 +9,10 @@ class PhoneInvitationCreateSerializer(serializers.Serializer):
     )
 
 
+class BoardMemberRoleUpdateSerializer(serializers.Serializer):
+    role = serializers.ChoiceField(choices=("admin", "observer"))
+
+
 class NotificationSerializer(serializers.Serializer):
     id = serializers.IntegerField(read_only=True)
     notification_type = serializers.CharField(read_only=True)

@@ -48,7 +48,7 @@ def get_profile(request):
 @extend_schema(
     tags=["Profile"],
     summary="Update current user profile",
-    description="Update only the bio and skills fields.",
+    description="Partially update the display name, bio, and/or skills.",
     request=ProfileUpdateSerializer,
     responses={
         200: ProfileSerializer,
@@ -57,7 +57,7 @@ def get_profile(request):
         404: OpenApiResponse(description="Profile not found."),
     },
 )
-@api_view(["PUT"])
+@api_view(["PATCH"])
 @permission_classes([IsAuthenticated])
 def update_profile(request):
     serializer = ProfileUpdateSerializer(data=request.data)

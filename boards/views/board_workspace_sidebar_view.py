@@ -19,9 +19,8 @@ from boards.services.board_workspace_sidebar_service import (
     summary="Get workspace boards for sidebar",
     description=(
         "Returns all boards belonging to the specified workspace, "
-        "including archived boards and all fields defined on the "
-        "Board model. Only the authenticated owner of the workspace "
-        "is allowed to access this data."
+        "including archived boards. Workspace owners see every board; "
+        "other users see only boards they own or belong to."
     ),
     responses={
         200: BoardWorkspaceSidebarSerializer(many=True),
@@ -30,8 +29,7 @@ from boards.services.board_workspace_sidebar_service import (
         ),
         404: OpenApiResponse(
             description=(
-                "Workspace not found or not owned by the "
-                "authenticated user."
+                "Workspace not found or no accessible boards are in it."
             )
         ),
     },

@@ -51,6 +51,15 @@ class BoardSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class RecentBoardSerializer(serializers.ModelSerializer):
+    visited_at = serializers.DateTimeField(read_only=True)
+
+    class Meta:
+        model = Board
+        fields = ["id", "workspace_id", "name", "description", "is_archived", "updated_at", "visited_at"]
+        read_only_fields = fields
+
+
 class BoardCreateSerializer(
     StrictInputMixin,
     serializers.ModelSerializer,
@@ -134,39 +143,39 @@ class BoardUpdateSerializer(
     serializers.ModelSerializer,
 ):
     """
-    Serializer for PUT updates.
+    Serializer for partial updates.
 
-    All editable fields must be supplied. Workspace, owner,
+    Only supplied editable fields are changed. Workspace, owner,
     current sprint number, and timestamps cannot be changed.
     """
 
     name = serializers.CharField(
         max_length=255,
-        required=True,
+        required=False,
         trim_whitespace=True,
     )
 
     description = serializers.CharField(
-        required=True,
+        required=False,
         allow_blank=True,
     )
 
     sprint_duration_days = serializers.IntegerField(
         min_value=1,
         max_value=365,
-        required=True,
+        required=False,
     )
 
     category = serializers.CharField(
         max_length=100,
-        required=True,
+        required=False,
         allow_blank=True,
         trim_whitespace=True,
     )
 
     background_color = serializers.RegexField(
         regex=r"^#[0-9A-Fa-f]{6}$",
-        required=True,
+        required=False,
         error_messages={
             "invalid": (
                 "Enter a valid hexadecimal color, e.g. #FFFFFF."
@@ -175,7 +184,7 @@ class BoardUpdateSerializer(
     )
 
     is_archived = serializers.BooleanField(
-        required=True,
+        required=False,
     )
 
     class Meta:
