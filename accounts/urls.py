@@ -19,6 +19,9 @@ from accounts.views.verify_reset_otp import VerifyResetOTPView
 from accounts.views.reset_password import ResetPasswordView
 from accounts.views.change_password_init import ChangePasswordRequestOTPView
 
+from accounts.views.captcha import CaptchaView
+
+
 app_name = "accounts"
 
 urlpatterns = [
@@ -88,4 +91,5 @@ urlpatterns = [
         ChangePasswordRequestOTPView.as_view(),
         name="change_password_request_otp",
     ),
+    path("captcha/", CaptchaView.as_view(), name="captcha"),
 ]
