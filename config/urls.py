@@ -1,4 +1,3 @@
-
 from django.contrib import admin
 from django.urls import include, path
 
@@ -13,7 +12,6 @@ from drf_spectacular.views import (
 urlpatterns = [
     # Django admin
     path("admin/", admin.site.urls),
-
     # Account endpoints: registration, login, refresh, profile, avatar, resume
     path(
         "api/accounts/",
@@ -23,38 +21,37 @@ urlpatterns = [
         "api/boards/",
         include("boards.urls"),
     ),
-
     # Health checks
     path(
         "api/health/",
         include("core.urls"),
     ),
-
     # JWT token verification
     path(
         "api/token/verify/",
         TokenVerifyView.as_view(),
         name="token-verify",
     ),
-
     # API schema
     path(
         "api/schema/",
         SpectacularAPIView.as_view(),
         name="schema",
     ),
-
     # Swagger UI
     path(
         "api/docs/",
         SpectacularSwaggerView.as_view(url_name="schema"),
         name="swagger-ui",
     ),
-
     # ReDoc
     path(
         "api/redoc/",
         SpectacularRedocView.as_view(url_name="schema"),
         name="redoc",
+    ),
+    path(
+        "captcha/",
+        include("captcha.urls"),
     ),
 ]

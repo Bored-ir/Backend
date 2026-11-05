@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     "burndown",
     "retrospectives",
     "core",
+    "captcha",
 ]
 
 MIDDLEWARE = [
@@ -259,3 +260,31 @@ SPECTACULAR_SETTINGS = {
         "persistAuthorization": True,
     },
 }
+
+
+# ---------------------------------------------------------------------
+# CAPTCHA configuration
+# ---------------------------------------------------------------------
+
+CAPTCHA_LENGTH = 5
+
+CAPTCHA_TIMEOUT = 5
+
+CAPTCHA_FONT_SIZE = 30
+
+CAPTCHA_IMAGE_SIZE = (180, 60)
+
+CAPTCHA_BACKGROUND_COLOR = "#F8F3EF"
+
+CAPTCHA_FOREGROUND_COLOR = "#302A35"
+
+CAPTCHA_LETTER_ROTATION = (-25, 25)
+
+CAPTCHA_NOISE_FUNCTIONS = (
+    "captcha.helpers.noise_arcs",
+    "captcha.helpers.noise_dots",
+)
+
+CAPTCHA_FILTER_FUNCTIONS = ("captcha.helpers.post_smooth",)
+
+CAPTCHA_TEST_MODE = False

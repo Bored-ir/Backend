@@ -8,6 +8,10 @@ from drf_spectacular.utils import extend_schema
 from accounts.serializers.otp import SendOTPSerializer
 from accounts.services.otp_service import OTPService, send_otp_sms
 
+from rest_framework.exceptions import ValidationError
+
+from accounts.services.captcha_service import CaptchaService
+
 logger = logging.getLogger(__name__)
 
 
@@ -19,6 +23,15 @@ class SendOTPView(CreateAPIView):
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        captcha_valid = CaptchaService.verify_and_consume(
+            captcha_key=serializer.validated_data["captcha_key"],
+            captcha_value=serializer.validated_data["captcha_value"],
+        )
+
+        if not captcha_valid:
+            raise ValidationError({
+                "captcha_value": "The security code is incorrect, or it has expired."
+            })
 
         phone = serializer.validated_data["phone"]
 

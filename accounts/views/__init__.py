@@ -21,9 +21,11 @@ from accounts.views.password_forgot import ForgotPasswordView
 from accounts.views.verify_reset_otp import VerifyResetOTPView
 from accounts.views.reset_password import ResetPasswordView
 from accounts.views.change_password_init import ChangePasswordRequestOTPView
+from accounts.views.captcha import CaptchaView
 
 
 __all__ = [
+    "CaptchaView",
     "ForgotPasswordView",
     "VerifyResetOTPView",
     "ResetPasswordView",

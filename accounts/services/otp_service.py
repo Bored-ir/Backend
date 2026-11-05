@@ -10,7 +10,7 @@ class OTPService:
     @staticmethod
     def generate_and_store_otp(phone: str, purpose: str) -> str:
         code = str(random.randint(100000, 999999))
-        expires_at = timezone.now() + timedelta(minutes=6)
+        expires_at = timezone.now() + timedelta(minutes=5)
 
         OTP.objects.create(
             destination=phone,
