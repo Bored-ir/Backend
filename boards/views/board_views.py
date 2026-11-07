@@ -11,6 +11,7 @@ from rest_framework.decorators import (
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from accounts.models import Profile
 from boards.models import Board, BoardMember, Workspace
 from boards.serializers.board_serializer import (
     BoardCreateSerializer,
@@ -19,6 +20,32 @@ from boards.serializers.board_serializer import (
 )
 from boards.services.board_service import BoardService
 from boards.services.recent_service import RecentService
+
+
+def _board_member_data(request, user, *, member_id, role, role_display, joined_at):
+    """Return the identity and board role fields used by the member list."""
+    from django.urls import reverse
+
+    try:
+        profile = user.profile
+    except Profile.DoesNotExist:
+        profile = None
+
+    avatar = None
+    if profile and profile.avatar:
+        avatar = request.build_absolute_uri(
+            reverse("accounts:member-avatar", args=[user.pk])
+        )
+    return {
+        "member_id": member_id,
+        "display_name": user.display_name,
+        "avatar": avatar,
+        "bio": profile.bio if profile else "",
+        "skills": profile.skills if profile else "",
+        "role": role,
+        "role_display": role_display,
+        "joined_at": joined_at,
+    }
 
 
 def board_not_found_response():
@@ -161,7 +188,16 @@ def retrieve_board(request, board_id):
 @extend_schema(
     tags=["Board Members"],
     summary="List members of a board",
-    responses={200: OpenApiResponse(description="Board owner and members.")},
+    responses={
+        200: OpenApiResponse(
+            description=(
+                "Board owner and members. Each item includes member_id, "
+                "display_name, avatar, bio, skills, role, role_display, "
+                "and joined_at. Use the member profile endpoint for resume "
+                "and the rest of the profile."
+            )
+        )
+    },
 )
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
@@ -171,27 +207,25 @@ def list_board_members(request, board_id):
     except Board.DoesNotExist:
         return board_not_found_response()
 
-    members = [{
-        "member_id": board.owner_id,
-        "username": board.owner.get_username(),
-        "first_name": board.owner.first_name,
-        "last_name": board.owner.last_name,
-        "role": "owner",
-        "role_display": "Owner",
-        "joined_at": board.created_at,
-    }]
+    members = [_board_member_data(
+        request,
+        board.owner,
+        member_id=board.owner_id,
+        role="owner",
+        role_display="Owner",
+        joined_at=board.created_at,
+    )]
     memberships = BoardMember.objects.filter(board=board).exclude(
         user_id=board.owner_id,
-    ).select_related("user").order_by("joined_at", "user_id")
-    members.extend({
-        "member_id": membership.user_id,
-        "username": membership.user.get_username(),
-        "first_name": membership.user.first_name,
-        "last_name": membership.user.last_name,
-        "role": membership.role,
-        "role_display": membership.get_role_display(),
-        "joined_at": membership.joined_at,
-    } for membership in memberships)
+    ).select_related("user", "user__profile").order_by("joined_at", "user_id")
+    members.extend(_board_member_data(
+        request,
+        membership.user,
+        member_id=membership.user_id,
+        role=membership.role,
+        role_display=membership.get_role_display(),
+        joined_at=membership.joined_at,
+    ) for membership in memberships)
     return Response(members)
 
 
