@@ -145,6 +145,12 @@ class BoardInvitation(models.Model):
 class Notification(models.Model):
     class Type(models.TextChoices):
         BOARD_INVITATION = "board_invitation", "Board invitation"
+        BOARD_INVITATION_ACCEPTED = "invitation_accepted", "Board invitation accepted"
+        BOARD_INVITATION_REJECTED = "invitation_rejected", "Board invitation rejected"
+        BOARD_MEMBER_ROLE_CHANGED = "member_role_changed", "Board member role changed"
+        CARD_ASSIGNED = "card_assigned", "Card assigned"
+        CARD_COMMENT = "card_comment", "New comment on assigned card"
+        CARD_REMINDER = "card_reminder", "Card deadline reminder"
         GENERAL = "general", "General"
 
     recipient = models.ForeignKey(
@@ -164,11 +170,33 @@ class Notification(models.Model):
         BoardInvitation, null=True, blank=True, on_delete=models.CASCADE,
         related_name="notifications",
     )
+    card = models.ForeignKey(
+        "Card", null=True, blank=True, on_delete=models.CASCADE,
+        related_name="notifications",
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="triggered_notifications",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     read_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at", "-id"]
+
+
+class NotificationPreference(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="notification_preferences",
+    )
+    card_reminder_days_before = models.PositiveSmallIntegerField(default=1)
+    card_reminders_enabled = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Notification preferences for {self.user}"
 
 
 
@@ -413,6 +441,9 @@ class CardReminder(models.Model):
         related_name="card_reminders",
     )
     remind_at = models.DateTimeField()
+    days_before_due = models.PositiveSmallIntegerField(null=True, blank=True)
+    is_default = models.BooleanField(default=False)
+    is_enabled = models.BooleanField(default=True)
     status = models.CharField(
         max_length=10,
         choices=Status.choices,

@@ -15,6 +15,7 @@ from .models import (
     CardActivity,
     BoardActivity,
     CardReminder,
+    NotificationPreference,
 )
 
 
@@ -74,8 +75,8 @@ class BoardInvitationAdmin(admin.ModelAdmin):
 
 @admin.register(Notification)
 class NotificationAdmin(admin.ModelAdmin):
-    list_display = ("id", "recipient", "notification_type", "title", "board", "created_at", "read_at")
-    search_fields = ("recipient__phone_number", "title", "message", "board__name")
+    list_display = ("id", "recipient", "notification_type", "title", "board", "card", "actor", "created_at", "read_at")
+    search_fields = ("recipient__phone_number", "title", "message", "board__name", "card__title", "actor__phone_number")
     list_filter = ("notification_type", "read_at", "created_at")
     ordering = ("-created_at",)
 
@@ -198,6 +199,8 @@ class CardReminderAdmin(admin.ModelAdmin):
         "card",
         "user",
         "remind_at",
+        "days_before_due",
+        "is_default",
         "status",
         "sent_at",
         "created_at",
@@ -205,3 +208,9 @@ class CardReminderAdmin(admin.ModelAdmin):
     search_fields = ("card__title", "user__phone_number", "user__email")
     list_filter = ("status", "remind_at")
     ordering = ("remind_at",)
+
+
+@admin.register(NotificationPreference)
+class NotificationPreferenceAdmin(admin.ModelAdmin):
+    list_display = ("user", "card_reminder_days_before", "updated_at")
+    search_fields = ("user__phone_number", "user__display_name")

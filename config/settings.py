@@ -51,7 +51,7 @@ INSTALLED_APPS = [
     "rest_framework_simplejwt",
     "rest_framework_simplejwt.token_blacklist",
     "drf_spectacular",
-    "boards",
+    "boards.apps.BoardsConfig",
     "accounts",
     "burndown",
     "retrospectives",
@@ -208,6 +208,17 @@ CELERY_TIMEZONE = TIME_ZONE
 CELERY_ENABLE_UTC = True
 
 CELERY_TASK_TRACK_STARTED = True
+
+CELERY_BEAT_SCHEDULE = {
+    "send-due-card-reminders-every-minute": {
+        "task": "boards.tasks.send_due_card_reminders",
+        "schedule": 60.0,
+    },
+    "purge-expired-notifications-daily": {
+        "task": "boards.tasks.purge_expired_notifications",
+        "schedule": 86400.0,
+    },
+}
 
 
 # ---------------------------------------------------------------------
