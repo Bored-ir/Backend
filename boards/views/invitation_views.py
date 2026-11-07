@@ -17,6 +17,7 @@ from boards.serializers.invitation_serializers import (
     BoardMemberRoleUpdateSerializer, NotificationSerializer,
     PhoneInvitationCreateSerializer,
 )
+from boards.services.notification_service import notify_user
 
 
 def _can_manage_board(user, board):
@@ -59,8 +60,26 @@ def update_board_member_role(request, board_id, member_id):
     except BoardMember.DoesNotExist:
         return Response({"detail": "Board member not found."}, status=404)
 
-    member.role = serializer.validated_data["role"]
-    member.save(update_fields=["role"])
+    new_role = serializer.validated_data["role"]
+    role_changed = member.role != new_role
+    if role_changed:
+        member.role = new_role
+        member.save(update_fields=["role"])
+    else:
+        return Response({
+            "board_id": board.pk,
+            "member_id": member.user_id,
+            "role": member.role,
+            "role_display": member.get_role_display(),
+        })
+    notify_user(
+        recipient=member.user,
+        notification_type=Notification.Type.BOARD_MEMBER_ROLE_CHANGED,
+        title="Your board role changed",
+        message=f"Your role in {board.name} changed to {member.get_role_display()}.",
+        actor=request.user,
+        board=board,
+    )
     return Response({
         "board_id": board.pk,
         "member_id": member.user_id,
@@ -114,7 +133,7 @@ def invite_by_phone(request, board_id):
         Notification.objects.create(
             recipient=invitee, notification_type=Notification.Type.BOARD_INVITATION,
             title="Board invitation", message=f"{request.user} invited you to {board.name}.",
-            board=board, invitation=invitation,
+            board=board, invitation=invitation, actor=request.user,
         )
     return Response({"invitation_id": invitation.id, "status": invitation.status}, status=201)
 
@@ -162,6 +181,15 @@ def accept_invitation(request, invitation_id):
         invitation.status = BoardInvitation.Status.ACCEPTED
         invitation.responded_at = timezone.now()
         invitation.save(update_fields=["status", "responded_at"])
+        notify_user(
+            recipient=invitation.invited_by,
+            notification_type=Notification.Type.BOARD_INVITATION_ACCEPTED,
+            title="Board invitation accepted",
+            message=f"{request.user} accepted the invitation to {invitation.board.name}.",
+            actor=request.user,
+            board=invitation.board,
+            invitation=invitation,
+        )
     return Response({"detail": "Invitation accepted."})
 
 
@@ -169,30 +197,62 @@ def accept_invitation(request, invitation_id):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def reject_invitation(request, invitation_id):
-    updated = BoardInvitation.objects.filter(
-        pk=invitation_id, invited_user=request.user,
-        token_hash__isnull=True, status=BoardInvitation.Status.PENDING,
-    ).update(status=BoardInvitation.Status.REJECTED, responded_at=timezone.now())
-    if not updated:
-        return Response({"detail": "Invitation not found or no longer pending."}, status=404)
+    with transaction.atomic():
+        try:
+            invitation = BoardInvitation.objects.select_for_update().get(
+                pk=invitation_id, invited_user=request.user,
+                token_hash__isnull=True, status=BoardInvitation.Status.PENDING,
+            )
+        except BoardInvitation.DoesNotExist:
+            return Response({"detail": "Invitation not found or no longer pending."}, status=404)
+        if invitation.expires_at and invitation.expires_at <= timezone.now():
+            invitation.status = BoardInvitation.Status.EXPIRED
+            invitation.save(update_fields=["status"])
+            return Response({"detail": "Invitation has expired."}, status=410)
+        invitation.status = BoardInvitation.Status.REJECTED
+        invitation.responded_at = timezone.now()
+        invitation.save(update_fields=["status", "responded_at"])
+        notify_user(
+            recipient=invitation.invited_by,
+            notification_type=Notification.Type.BOARD_INVITATION_REJECTED,
+            title="Board invitation declined",
+            message=f"{request.user} declined the invitation to {invitation.board.name}.",
+            actor=request.user,
+            board=invitation.board,
+            invitation=invitation,
+        )
     return Response({"detail": "Invitation rejected."})
 
 
-@extend_schema(tags=["Invitations"])
+@extend_schema(tags=["Notifications"])
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def list_notifications(request):
-    qs = Notification.objects.filter(recipient=request.user).select_related("board", "invitation")
+    qs = Notification.objects.filter(recipient=request.user).select_related(
+        "board", "invitation", "actor", "card",
+    )
+    notification_type = request.query_params.get("type")
+    valid_types = {choice for choice, _ in Notification.Type.choices}
+    if notification_type:
+        if notification_type not in valid_types:
+            return Response({"detail": "Invalid notification type."}, status=400)
+        qs = qs.filter(notification_type=notification_type)
     return Response(NotificationSerializer(qs, many=True).data)
 
 
-@extend_schema(tags=["Invitations"])
+@extend_schema(tags=["Notifications"])
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def mark_notification_read(request, notification_id):
-    updated = Notification.objects.filter(pk=notification_id, recipient=request.user, read_at__isnull=True).update(read_at=timezone.now())
-    if not updated and not Notification.objects.filter(pk=notification_id, recipient=request.user).exists():
+    notification = Notification.objects.filter(
+        pk=notification_id,
+        recipient=request.user,
+    ).first()
+    if notification is None:
         return Response({"detail": "Notification not found."}, status=404)
+    if notification.read_at is None:
+        notification.read_at = timezone.now()
+        notification.save(update_fields=["read_at"])
     return Response({"detail": "Notification marked as read."})
 
 
@@ -220,4 +280,13 @@ def accept_invite_link(request, token):
         invitation.invited_user = request.user
         invitation.responded_at = timezone.now()
         invitation.save(update_fields=["status", "invited_user", "responded_at"])
+        notify_user(
+            recipient=invitation.invited_by,
+            notification_type=Notification.Type.BOARD_INVITATION_ACCEPTED,
+            title="Board invitation accepted",
+            message=f"{request.user} accepted the invitation to {invitation.board.name}.",
+            actor=request.user,
+            board=invitation.board,
+            invitation=invitation,
+        )
     return Response({"detail": "Invitation accepted.", "board_id": invitation.board_id})

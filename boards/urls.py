@@ -21,7 +21,10 @@ from boards.views.board_views import (
 from boards.views.board_workspace_sidebar_view import (
     board_workspace_sidebar_api,
 )
-
+from boards.views.card_reminder_views import (
+    card_reminder_preference,
+    card_reminder_settings,
+)
 from boards.views.invitation_views import (
     accept_invitation,
     accept_invite_link,
@@ -45,20 +48,10 @@ app_name = "boards"
 
 
 urlpatterns = [
-    # =====================================================
-    # RECENT
-    # =====================================================
-
-    path(
-        "recent/",
-        recent_api,
-        name="recent",
-    ),
-
-    # =====================================================
-    # NOTIFICATIONS
-    # =====================================================
-
+    path("recent/", recent_api, name="recent"),
+    path("notification-preferences/", card_reminder_preference, name="notification-preferences"),
+    path("cards/<int:card_id>/reminder/", card_reminder_settings, name="card-reminder-settings"),
+    # Notifications
     path(
         "notifications/",
         list_notifications,
