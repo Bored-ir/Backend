@@ -214,6 +214,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "boards.tasks.send_due_card_reminders",
         "schedule": 60.0,
     },
+    "purge-expired-notifications-daily": {
+        "task": "boards.tasks.purge_expired_notifications",
+        "schedule": 86400.0,
+    },
 }
 
 

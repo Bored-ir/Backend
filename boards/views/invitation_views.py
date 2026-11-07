@@ -250,8 +250,10 @@ def mark_notification_read(request, notification_id):
     ).first()
     if notification is None:
         return Response({"detail": "Notification not found."}, status=404)
-    notification.delete()
-    return Response({"detail": "Notification marked as read and deleted."})
+    if notification.read_at is None:
+        notification.read_at = timezone.now()
+        notification.save(update_fields=["read_at"])
+    return Response({"detail": "Notification marked as read."})
 
 
 @extend_schema(tags=["Invitations"])
