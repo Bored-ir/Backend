@@ -192,6 +192,7 @@ class NotificationPreference(models.Model):
         related_name="notification_preferences",
     )
     card_reminder_days_before = models.PositiveSmallIntegerField(default=1)
+    card_reminders_enabled = models.BooleanField(default=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
@@ -442,6 +443,7 @@ class CardReminder(models.Model):
     remind_at = models.DateTimeField()
     days_before_due = models.PositiveSmallIntegerField(null=True, blank=True)
     is_default = models.BooleanField(default=False)
+    is_enabled = models.BooleanField(default=True)
     status = models.CharField(
         max_length=10,
         choices=Status.choices,

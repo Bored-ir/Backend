@@ -4,8 +4,8 @@ from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 from django.utils import timezone
 
-from boards.models import Card, CardReminder, Comment, Notification
-from boards.services.notification_service import get_card_reminder_days, notify_user
+from boards.models import Card, CardReminder, Comment, Notification, NotificationPreference
+from boards.services.notification_service import notify_user
 
 
 def _schedule_time(due_date, days_before_due):
@@ -55,6 +55,16 @@ def notify_card_assignment_and_sync_reminders(sender, instance, created, raw=Fal
             status=CardReminder.Status.CANCELLED
         )
         return
+    preference, _ = NotificationPreference.objects.get_or_create(user_id=instance.assignee_id)
+    custom_reminder = reminders.filter(
+        user_id=instance.assignee_id, is_default=False,
+    ).order_by("-created_at").first()
+    if custom_reminder and not custom_reminder.is_enabled:
+        reminders.filter(
+            user_id=instance.assignee_id, is_default=True,
+            status=CardReminder.Status.PENDING,
+        ).update(status=CardReminder.Status.CANCELLED)
+        return
     if instance.due_date <= timezone.now():
         reminders.filter(status=CardReminder.Status.PENDING).update(
             status=CardReminder.Status.CANCELLED
@@ -78,6 +88,7 @@ def notify_card_assignment_and_sync_reminders(sender, instance, created, raw=Fal
         user_id=instance.assignee_id,
         status=CardReminder.Status.PENDING,
         days_before_due__isnull=False,
+        is_enabled=True,
     ).order_by("-is_default", "-created_at"))
     if configured:
         for reminder in configured:
@@ -93,17 +104,25 @@ def notify_card_assignment_and_sync_reminders(sender, instance, created, raw=Fal
             ).update(status=CardReminder.Status.CANCELLED)
         return
 
+    if not preference.card_reminders_enabled:
+        reminders.filter(user_id=instance.assignee_id, is_default=True,
+                         status=CardReminder.Status.PENDING).update(
+            status=CardReminder.Status.CANCELLED, is_enabled=False,
+        )
+        return
+
     if instance.due_date <= timezone.now():
         return
 
     default_reminder = reminders.filter(
         user_id=instance.assignee_id, is_default=True,
     ).order_by("-created_at").first()
-    days_before_due = get_card_reminder_days(instance.assignee_id)
+    days_before_due = preference.card_reminder_days_before
     defaults = {
         "remind_at": _schedule_time(instance.due_date, days_before_due),
         "days_before_due": days_before_due,
         "status": CardReminder.Status.PENDING,
+        "is_enabled": True,
         "sent_at": None,
     }
     if default_reminder:

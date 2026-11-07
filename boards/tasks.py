@@ -14,7 +14,7 @@ def send_due_card_reminders():
     with transaction.atomic():
         reminders = (
             CardReminder.objects.select_for_update()
-            .filter(status=CardReminder.Status.PENDING, remind_at__lte=now)
+            .filter(status=CardReminder.Status.PENDING, is_enabled=True, remind_at__lte=now)
             .select_related("user", "card__board_list__board")
             .order_by("remind_at", "id")
             [:500]
