@@ -1,7 +1,14 @@
-
 from django.urls import path
 
 from boards.views.board_dashboard_view import board_dashboard_api
+
+from boards.views.board_list_view import (
+    board_filter_options_api,
+    board_status_api,
+    board_lists_api,
+    board_list_detail_api,
+)
+
 from boards.views.board_views import (
     create_board,
     delete_board,
@@ -10,6 +17,7 @@ from boards.views.board_views import (
     retrieve_board,
     update_board,
 )
+
 from boards.views.board_workspace_sidebar_view import (
     board_workspace_sidebar_api,
 )
@@ -27,11 +35,17 @@ from boards.views.invitation_views import (
     reject_invitation,
     update_board_member_role,
 )
-from boards.views.workspace_view import workspace_list_api, workspace_update_api
+
+from boards.views.workspace_view import (
+    workspace_list_api,
+    workspace_update_api,
+)
+
 from boards.views.recent_view import recent_api
 
 
 app_name = "boards"
+
 
 urlpatterns = [
     path("recent/", recent_api, name="recent"),
@@ -49,7 +63,10 @@ urlpatterns = [
         name="notification-read",
     ),
 
-    # Invitations
+    # =====================================================
+    # INVITATIONS
+    # =====================================================
+
     path(
         "invitations/<int:invitation_id>/accept/",
         accept_invitation,
@@ -86,7 +103,10 @@ urlpatterns = [
         name="board-member-list",
     ),
 
-    # Board collection and creation
+    # =====================================================
+    # BOARD COLLECTION AND CREATION
+    # =====================================================
+
     path(
         "",
         list_boards,
@@ -103,20 +123,70 @@ urlpatterns = [
         name="board-dashboard",
     ),
 
-    # Workspace endpoints
+    # =====================================================
+    # BOARD FILTER OPTIONS
+    # =====================================================
+
+    path(
+        "<int:board_id>/filters/",
+        board_filter_options_api,
+        name="board-filter-options",
+    ),
+
+    # =====================================================
+    # BOARD STATUS
+    # =====================================================
+
+    path(
+        "<int:board_id>/status/",
+        board_status_api,
+        name="board-status",
+    ),
+
+    # =====================================================
+    # BOARD LISTS AND CARDS
+    # =====================================================
+
+    # GET: Retrieve board lists and their cards.
+    # POST: Create a board list, optionally with cards.
+    path(
+        "<int:board_id>/lists/",
+        board_lists_api,
+        name="board-list-collection",
+    ),
+
+    # PUT / PATCH: Update a board list and optionally its cards.
+    # DELETE: Delete a board list and its dependent cards.
+    path(
+        "<int:board_id>/lists/<int:list_id>/",
+        board_list_detail_api,
+        name="board-list-detail",
+    ),
+
+    # =====================================================
+    # WORKSPACES
+    # =====================================================
+
     path(
         "workspaces/",
         workspace_list_api,
         name="workspace-list-api",
     ),
-    path("workspaces/<int:workspace_id>/", workspace_update_api, name="workspace-update"),
+    path(
+        "workspaces/<int:workspace_id>/",
+        workspace_update_api,
+        name="workspace-update",
+    ),
     path(
         "workspaces/<int:workspace_id>/sidebar/",
         board_workspace_sidebar_api,
         name="board-workspace-sidebar",
     ),
 
-    # Board update and deletion
+    # =====================================================
+    # BOARD UPDATE AND DELETION
+    # =====================================================
+
     path(
         "<int:board_id>/update/",
         update_board,
@@ -128,7 +198,11 @@ urlpatterns = [
         name="board-delete",
     ),
 
-    # Board detail (keep the generic route last)
+    # =====================================================
+    # BOARD DETAIL
+    # Keep the generic route last.
+    # =====================================================
+
     path(
         "<int:board_id>/",
         retrieve_board,

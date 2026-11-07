@@ -1,3 +1,4 @@
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -42,8 +43,14 @@ class Board(models.Model):
     )
     current_sprint_number = models.PositiveIntegerField(default=1)
     sprint_duration_days = models.PositiveSmallIntegerField(default=14)
+    sprint_capacity = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text="Maximum number of cards allowed in one sprint. Null means unlimited.",
+    )
     category = models.CharField(max_length=100, blank=True,)
     background_color = models.CharField(max_length=7, default="#FFFFFF")
+    is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     is_archived = models.BooleanField(default=False)
@@ -233,7 +240,37 @@ class BoardList(models.Model):
         return f"{self.board.name} - {self.name}"
 
 
+class DoneLabel(models.Model):
+    board = models.ForeignKey(
+        Board,
+        on_delete=models.CASCADE,
+        related_name="done_labels",
+    )
+    name = models.CharField(max_length=100)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["board", "name"],
+                name="unique_done_label_per_board",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.board.name} - {self.name}"
+
+
 class Card(models.Model):
+    class Priority(models.TextChoices):
+        CRITICAL = "critical", "Critical"
+        VERY_HIGH = "very_high", "Very High"
+        HIGH = "high", "High"
+        MEDIUM = "medium", "Medium"
+        LOW = "low", "Low"
+        VERY_LOW = "very_low", "Very Low"
+
     board_list = models.ForeignKey(
         BoardList,
         on_delete=models.CASCADE,
@@ -241,6 +278,18 @@ class Card(models.Model):
     )
     title = models.CharField(max_length=255)
     description = models.TextField(blank=True)
+    priority = models.CharField(
+        max_length=10,
+        choices=Priority.choices,
+        default=Priority.MEDIUM,
+    )
+    label_of_done = models.ForeignKey(
+        DoneLabel,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="cards",
+    )
     created_by_user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -284,6 +333,25 @@ class Card(models.Model):
             if self.board_list.list_type != BoardList.ListType.DONE:
                 raise ValidationError(
                     {"completed_at": "Only cards in a Done list can be completed."}
+                )
+
+        if self.label_of_done_id and self.board_list_id:
+            if self.board_list.list_type != BoardList.ListType.DONE:
+                raise ValidationError(
+                    {
+                        "label_of_done": (
+                            "A done label can only be assigned to cards in a Done list."
+                        )
+                    }
+                )
+
+            if self.label_of_done.board_id != self.board_list.board_id:
+                raise ValidationError(
+                    {
+                        "label_of_done": (
+                            "The done label must belong to the same board."
+                        )
+                    }
                 )
 
     def __str__(self):
@@ -395,7 +463,6 @@ class CardActivity(models.Model):
         return f"{self.card}: {self.action}"
 
 
-
 class BoardActivity(models.Model):
     board = models.ForeignKey(
         Board,
@@ -421,7 +488,6 @@ class BoardActivity(models.Model):
 
     def __str__(self):
         return f"{self.board}: {self.action}"
-
 
 
 class CardReminder(models.Model):

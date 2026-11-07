@@ -1,4 +1,3 @@
-
 from django.contrib import admin
 
 from .models import (
@@ -8,6 +7,7 @@ from .models import (
     BoardInvitation,
     Notification,
     BoardList,
+    DoneLabel,
     Card,
     CardChecklist,
     ChecklistItem,
@@ -36,10 +36,12 @@ class BoardAdmin(admin.ModelAdmin):
         "owner",
         "current_sprint_number",
         "sprint_duration_days",
+        "sprint_capacity",
+        "is_active",
         "is_archived",
     )
     search_fields = ("name", "workspace__name", "owner__phone_number")
-    list_filter = ("is_archived", "category")
+    list_filter = ("is_archived", "is_active", "category")
     ordering = ("-created_at",)
 
 
@@ -97,6 +99,13 @@ class BoardListAdmin(admin.ModelAdmin):
     ordering = ("board", "position", "id")
 
 
+@admin.register(DoneLabel)
+class DoneLabelAdmin(admin.ModelAdmin):
+    list_display = ("id", "name", "board", "created_at")
+    search_fields = ("name", "board__name")
+    ordering = ("board", "name", "id")
+
+
 @admin.register(Card)
 class CardAdmin(admin.ModelAdmin):
     list_display = (
@@ -107,6 +116,8 @@ class CardAdmin(admin.ModelAdmin):
         "assignee",
         "sprint_number",
         "story_point",
+        "priority",
+        "label_of_done",
         "due_date",
         "completed_at",
         "is_archived",
@@ -116,8 +127,13 @@ class CardAdmin(admin.ModelAdmin):
         "description",
         "created_by_user__phone_number",
         "assignee__phone_number",
+        "label_of_done__name",
     )
-    list_filter = ("sprint_number", "is_archived")
+    list_filter = (
+        "sprint_number",
+        "priority",
+        "is_archived",
+    )
     ordering = ("board_list", "position", "id")
 
 
