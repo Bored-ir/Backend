@@ -26,8 +26,8 @@ from boards.services.board_list_service import BoardListService
     tags=["Board Lists"],
     summary="Get board filter options",
     description=(
-        "Returns the filter values already used by cards in this board: "
-        "priorities, card categories, and story points. Also returns "
+        "Returns the filter values available for cards in this board: "
+        "priorities, labels, and story points. Also returns "
         "the board's own category. The authenticated user must own "
         "the board or be a member of it."
     ),
@@ -67,10 +67,10 @@ def board_filter_options_api(request, board_id):
     summary="Get board status",
     description=(
         "Returns whole-board progress, current sprint progress, sprint "
-        "capacity usage, and elapsed sprint time. The sprint used for "
-        "these calculations is the highest sprint number assigned to "
-        "a non-archived card. Its start time is the creation time of "
-        "the earliest card in that sprint."
+        "capacity usage, and elapsed time for the board's active sprint. "
+        "The sprint number and start time are tracked on the board, so "
+        "this response remains correct even when the sprint has no cards. "
+        "A scheduled task advances the sprint after its configured duration."
     ),
     responses={
         200: BoardStatusResponseSerializer,
@@ -110,7 +110,7 @@ def board_status_api(request, board_id):
     description=(
         "Returns the board's active lists and their non-archived cards. "
         "Supports searching card titles and descriptions and filtering "
-        "by priority, category, and story point."
+        "by priority, label, and story point."
     ),
     parameters=[
         BoardListQuerySerializer,

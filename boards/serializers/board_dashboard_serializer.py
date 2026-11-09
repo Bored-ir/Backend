@@ -34,6 +34,7 @@ class BoardDashboardItemSerializer(serializers.ModelSerializer):
             "id",
             "name",
             "description",
+            "icon_id",
             "updated_at",
             "current_sprint_number",
             "access_label",

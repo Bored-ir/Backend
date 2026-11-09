@@ -237,8 +237,8 @@ def list_board_members(request, board_id):
         "managed by them as a board admin. "
         "Only the supplied editable fields change. The name, "
         "description, sprint duration, category, background color, "
-        "and archive status may be changed. The workspace and "
-        "current sprint number cannot be changed."
+        "icon ID from 1 through 20 and archive status may be changed. "
+        "The workspace and current sprint number cannot be changed."
     ),
     request=BoardUpdateSerializer,
     responses={

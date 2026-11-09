@@ -9,6 +9,7 @@ from .models import (
     BoardList,
     DoneLabel,
     Card,
+    CardLabel,
     CardChecklist,
     ChecklistItem,
     Comment,
@@ -110,7 +111,9 @@ class DoneLabelAdmin(admin.ModelAdmin):
 class CardAdmin(admin.ModelAdmin):
     list_display = (
         "id",
+        "card_number",
         "title",
+        "board",
         "board_list",
         "created_by_user",
         "assignee",
@@ -137,11 +140,18 @@ class CardAdmin(admin.ModelAdmin):
     ordering = ("board_list", "position", "id")
 
 
+@admin.register(CardLabel)
+class CardLabelAdmin(admin.ModelAdmin):
+    list_display = ("id", "name", "board", "created_at")
+    search_fields = ("name", "board__name")
+    ordering = ("board", "name", "id")
+
+
 @admin.register(CardChecklist)
 class CardChecklistAdmin(admin.ModelAdmin):
-    list_display = ("id", "title", "card", "created_by_user", "position")
+    list_display = ("id", "title", "card", "created_by_user")
     search_fields = ("title", "card__title")
-    ordering = ("card", "position", "id")
+    ordering = ("card", "id")
 
 
 @admin.register(ChecklistItem)

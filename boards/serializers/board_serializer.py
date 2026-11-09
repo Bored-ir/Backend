@@ -41,9 +41,10 @@ class BoardSerializer(serializers.ModelSerializer):
             "description",
             "owner",
             "current_sprint_number",
+            "sprint_started_at",
             "sprint_duration_days",
             "category",
-            "background_color",
+            "icon_id",
             "created_at",
             "updated_at",
             "is_archived",
@@ -56,7 +57,7 @@ class RecentBoardSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Board
-        fields = ["id", "workspace_id", "name", "description", "is_archived", "updated_at", "visited_at"]
+        fields = ["id", "workspace_id", "name", "description", "icon_id", "is_archived", "updated_at", "visited_at"]
         read_only_fields = fields
 
 
@@ -105,16 +106,7 @@ class BoardCreateSerializer(
         trim_whitespace=True,
     )
 
-    background_color = serializers.RegexField(
-        regex=r"^#[0-9A-Fa-f]{6}$",
-        required=False,
-        default="#FFFFFF",
-        error_messages={
-            "invalid": (
-                "Enter a valid hexadecimal color, e.g. #FFFFFF."
-            ),
-        },
-    )
+    icon_id = serializers.IntegerField(required=False, min_value=1, max_value=20, default=1)
 
     class Meta:
         model = Board
@@ -124,7 +116,7 @@ class BoardCreateSerializer(
             "description",
             "sprint_duration_days",
             "category",
-            "background_color",
+            "icon_id",
         ]
 
     def validate_name(self, value):
@@ -173,15 +165,7 @@ class BoardUpdateSerializer(
         trim_whitespace=True,
     )
 
-    background_color = serializers.RegexField(
-        regex=r"^#[0-9A-Fa-f]{6}$",
-        required=False,
-        error_messages={
-            "invalid": (
-                "Enter a valid hexadecimal color, e.g. #FFFFFF."
-            ),
-        },
-    )
+    icon_id = serializers.IntegerField(required=False, min_value=1, max_value=20)
 
     is_archived = serializers.BooleanField(
         required=False,
@@ -194,7 +178,7 @@ class BoardUpdateSerializer(
             "description",
             "sprint_duration_days",
             "category",
-            "background_color",
+            "icon_id",
             "is_archived",
         ]
 

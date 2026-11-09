@@ -14,6 +14,7 @@ from boards.models import (
     BoardMember,
     BoardList,
     Card,
+    CardLabel,
 )
 
 
@@ -37,9 +38,7 @@ class BoardListService:
         ).first()
 
         if board is None:
-            raise NotFound(
-                "Board not found or you do not have access to it."
-            )
+            raise NotFound("Board not found.")
 
         is_owner = board.owner_id == user.id
 
@@ -49,9 +48,7 @@ class BoardListService:
         ).exists()
 
         if not is_owner and not is_member:
-            raise NotFound(
-                "Board not found or you do not have access to it."
-            )
+            raise PermissionDenied("You do not have access to this board.")
 
         return (
             Board.objects
@@ -127,7 +124,8 @@ class BoardListService:
                 "label_of_done",
             )
             .prefetch_related(
-                "checklists__items",
+                "checklist__items",
+                "labels",
             )
             .order_by("position", "id")
         )
@@ -207,17 +205,7 @@ class BoardListService:
         # CATEGORIES
         # -------------------------------------------------
 
-        categories = list(
-            cards
-            .exclude(category__isnull=True)
-            .exclude(category="")
-            .values_list(
-                "category",
-                flat=True,
-            )
-            .distinct()
-            .order_by("category")
-        )
+        labels = list(CardLabel.objects.filter(board=board).values_list("name", flat=True))
 
         # -------------------------------------------------
         # STORY POINTS
@@ -239,7 +227,7 @@ class BoardListService:
             "board_name": board.name,
             "board_category": board.category or None,
             "priorities": priorities,
-            "categories": categories,
+            "labels": labels,
             "story_points": story_points,
         }
 
@@ -280,12 +268,7 @@ class BoardListService:
         # FIND THE HIGHEST SPRINT NUMBER
         # -------------------------------------------------
 
-        highest_sprint_number = cards.aggregate(
-            highest=Max("sprint_number"),
-        )["highest"]
-
-        if highest_sprint_number is None:
-            highest_sprint_number = board.current_sprint_number
+        highest_sprint_number = board.current_sprint_number
 
         sprint_cards = cards.filter(
             sprint_number=highest_sprint_number,
@@ -307,18 +290,8 @@ class BoardListService:
         }
 
         # -------------------------------------------------
-        # SPRINT START DATE
-        #
-        # Earliest created_at among cards in the highest
-        # sprint number is used as the sprint start date.
-        # -------------------------------------------------
-
-        sprint_start_at = (
-            sprint_cards
-            .order_by("created_at")
-            .values_list("created_at", flat=True)
-            .first()
-        )
+        # Sprint timing is owned by the board, including empty sprints.
+        sprint_start_at = board.sprint_started_at
 
         now = timezone.now()
 
@@ -464,12 +437,10 @@ class BoardListService:
         # CATEGORY FILTER
         # -------------------------------------------------
 
-        category = filters.get("category")
+        label = filters.get("label")
 
-        if category:
-            cards = cards.filter(
-                category__iexact=category,
-            )
+        if label:
+            cards = cards.filter(labels__name__iexact=label).distinct()
 
         # -------------------------------------------------
         # STORY POINT FILTER
