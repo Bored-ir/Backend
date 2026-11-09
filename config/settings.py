@@ -65,6 +65,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "core.middleware.request_logging_middleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -299,3 +300,48 @@ CAPTCHA_NOISE_FUNCTIONS = (
 CAPTCHA_FILTER_FUNCTIONS = ("captcha.helpers.post_smooth",)
 
 CAPTCHA_TEST_MODE = False
+
+# ---------------------------------------------------------------------
+# Logging configuration
+# ---------------------------------------------------------------------
+
+
+# ---------------------------------------------------------------------
+# Logging configuration
+# ---------------------------------------------------------------------
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+
+    "filters": {
+        "request_context": {
+            "()": "core.logging.RequestContextFilter",
+        },
+    },
+
+    "formatters": {
+        "standard": {
+            "format": (
+                "%(asctime)s | %(levelname)s | "
+                "%(name)s | "
+                "request_id=%(request_id)s | "
+                "user_id=%(user_id)s | "
+                "%(message)s"
+            ),
+        },
+    },
+
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "standard",
+            "filters": ["request_context"],
+        },
+    },
+
+    "root": {
+        "handlers": ["console"],
+        "level": env("DJANGO_LOG_LEVEL", default="INFO").upper(),
+    },
+}
