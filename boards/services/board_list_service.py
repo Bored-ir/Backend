@@ -14,6 +14,7 @@ from boards.models import (
     BoardMember,
     BoardList,
     Card,
+    CardLabel,
 )
 
 
@@ -127,7 +128,8 @@ class BoardListService:
                 "label_of_done",
             )
             .prefetch_related(
-                "checklists__items",
+                "checklist__items",
+                "labels",
             )
             .order_by("position", "id")
         )
@@ -207,17 +209,7 @@ class BoardListService:
         # CATEGORIES
         # -------------------------------------------------
 
-        categories = list(
-            cards
-            .exclude(category__isnull=True)
-            .exclude(category="")
-            .values_list(
-                "category",
-                flat=True,
-            )
-            .distinct()
-            .order_by("category")
-        )
+        labels = list(CardLabel.objects.filter(board=board).values_list("name", flat=True))
 
         # -------------------------------------------------
         # STORY POINTS
@@ -239,7 +231,7 @@ class BoardListService:
             "board_name": board.name,
             "board_category": board.category or None,
             "priorities": priorities,
-            "categories": categories,
+            "labels": labels,
             "story_points": story_points,
         }
 
@@ -464,12 +456,10 @@ class BoardListService:
         # CATEGORY FILTER
         # -------------------------------------------------
 
-        category = filters.get("category")
+        label = filters.get("label")
 
-        if category:
-            cards = cards.filter(
-                category__iexact=category,
-            )
+        if label:
+            cards = cards.filter(labels__name__iexact=label).distinct()
 
         # -------------------------------------------------
         # STORY POINT FILTER

@@ -25,6 +25,11 @@ from boards.views.card_reminder_views import (
     card_reminder_preference,
     card_reminder_settings,
 )
+from boards.views.card_views import (
+    board_cards, card_detail, card_comments, board_card_labels,
+    board_card_label_detail, card_checklist, card_checklist_detail,
+    checklist_items, checklist_item_detail,
+)
 from boards.views.invitation_views import (
     accept_invitation,
     accept_invite_link,
@@ -48,6 +53,15 @@ app_name = "boards"
 
 
 urlpatterns = [
+    path("<int:board_id>/card-labels/", board_card_labels, name="board-card-labels"),
+    path("<int:board_id>/card-labels/<int:label_id>/", board_card_label_detail, name="board-card-label-detail"),
+    path("<int:board_id>/cards/", board_cards, name="board-cards"),
+    path("cards/<int:card_id>/", card_detail, name="card-detail"),
+    path("cards/<int:card_id>/comments/", card_comments, name="card-comments"),
+    path("cards/<int:card_id>/checklist/", card_checklist, name="card-checklist"),
+    path("checklists/<int:checklist_id>/", card_checklist_detail, name="card-checklist-detail"),
+    path("checklists/<int:checklist_id>/items/", checklist_items, name="checklist-items"),
+    path("checklist-items/<int:item_id>/", checklist_item_detail, name="checklist-item-detail"),
     path("recent/", recent_api, name="recent"),
     path("notification-preferences/", card_reminder_preference, name="notification-preferences"),
     path("cards/<int:card_id>/reminder/", card_reminder_settings, name="card-reminder-settings"),

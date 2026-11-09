@@ -9,6 +9,8 @@ from boards.models import (
     Board,
     BoardList,
     Card,
+    CardChecklist,
+    CardLabel,
     DoneLabel,
 )
 
@@ -67,6 +69,13 @@ class DoneLabelSummarySerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class CardLabelSummarySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CardLabel
+        fields = ("id", "name")
+        read_only_fields = fields
+
+
 # =========================================================
 # FILTER QUERY PARAMETERS
 # =========================================================
@@ -84,7 +93,7 @@ class BoardListQuerySerializer(serializers.Serializer):
         required=False,
     )
 
-    category = serializers.CharField(
+    label = serializers.CharField(
         required=False,
         allow_blank=False,
         trim_whitespace=True,
@@ -118,7 +127,7 @@ class BoardFilterOptionsResponseSerializer(serializers.Serializer):
 
     priorities = PriorityOptionSerializer(many=True)
 
-    categories = serializers.ListField(
+    labels = serializers.ListField(
         child=serializers.CharField(),
     )
 
@@ -212,6 +221,7 @@ class BoardCardSerializer(serializers.ModelSerializer):
     priority_display = serializers.SerializerMethodField()
     is_completed = serializers.SerializerMethodField()
     done_label = serializers.SerializerMethodField()
+    labels = serializers.SerializerMethodField()
 
     checklist_count = serializers.SerializerMethodField()
     checklist_items_total = serializers.SerializerMethodField()
@@ -228,11 +238,12 @@ class BoardCardSerializer(serializers.ModelSerializer):
 
         fields = (
             "id",
+            "card_number",
             "title",
             "description",
             "created_by_user",
             "assignee",
-            "category",
+            "labels",
             "priority",
             "priority_display",
             "story_point",
@@ -282,12 +293,18 @@ class BoardCardSerializer(serializers.ModelSerializer):
             obj.label_of_done
         ).data
 
+    def get_labels(self, obj):
+        return CardLabelSummarySerializer(obj.labels.all(), many=True).data
+
     # -----------------------------------------------------
     # CHECKLIST COUNTS
     # -----------------------------------------------------
 
     def _get_checklists(self, obj):
-        return list(obj.checklists.all())
+        try:
+            return [obj.checklist]
+        except CardChecklist.DoesNotExist:
+            return []
 
     def _get_checklist_items(self, obj):
         items = []

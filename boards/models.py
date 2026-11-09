@@ -42,6 +42,7 @@ class Board(models.Model):
         related_name="owned_boards",
     )
     current_sprint_number = models.PositiveIntegerField(default=1)
+    next_card_number = models.PositiveIntegerField(default=1)
     sprint_duration_days = models.PositiveSmallIntegerField(default=14)
     sprint_capacity = models.PositiveIntegerField(
         null=True,
@@ -142,6 +143,7 @@ class BoardInvitation(models.Model):
 
     def clean(self):
         super().clean()
+
         if not self.invited_user_id and not self.phone_number and not self.token_hash:
             raise ValidationError("An invitation must have a user, phone number, or invite token.")
 
@@ -264,18 +266,17 @@ class DoneLabel(models.Model):
 
 class Card(models.Model):
     class Priority(models.TextChoices):
-        CRITICAL = "critical", "Critical"
-        VERY_HIGH = "very_high", "Very High"
         HIGH = "high", "High"
         MEDIUM = "medium", "Medium"
         LOW = "low", "Low"
-        VERY_LOW = "very_low", "Very Low"
 
     board_list = models.ForeignKey(
         BoardList,
         on_delete=models.CASCADE,
         related_name="cards",
     )
+    board = models.ForeignKey(Board, on_delete=models.CASCADE, related_name="cards")
+    card_number = models.PositiveIntegerField()
     title = models.CharField(max_length=255)
     description = models.TextField(blank=True)
     priority = models.CharField(
@@ -302,7 +303,7 @@ class Card(models.Model):
         blank=True,
         related_name="assigned_cards",
     )
-    category = models.CharField(max_length=100, blank=True)
+    labels = models.ManyToManyField("CardLabel", related_name="cards", blank=True)
     sprint_number = models.PositiveIntegerField(null=True, blank=True)
     story_point = models.PositiveIntegerField(null=True, blank=True)
     position = models.PositiveIntegerField(default=0)
@@ -315,9 +316,15 @@ class Card(models.Model):
 
     class Meta:
         ordering = ["position", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["board", "card_number"], name="unique_card_number_per_board"),
+        ]
 
     def clean(self):
         super().clean()
+
+        if self.board_id and self.board_list_id and self.board_id != self.board_list.board_id:
+            raise ValidationError({"board_list": "The list must belong to the card's board."})
 
         if self.assignee_id and self.board_list_id:
             if not BoardMember.objects.filter(
@@ -359,10 +366,10 @@ class Card(models.Model):
 
 
 class CardChecklist(models.Model):
-    card = models.ForeignKey(
+    card = models.OneToOneField(
         Card,
         on_delete=models.CASCADE,
-        related_name="checklists",
+        related_name="checklist",
     )
     title = models.CharField(max_length=255)
     position = models.PositiveIntegerField(default=0)
@@ -387,6 +394,7 @@ class ChecklistItem(models.Model):
         related_name="items",
     )
     content = models.CharField(max_length=500)
+    story_point = models.PositiveIntegerField(null=True, blank=True)
     is_completed = models.BooleanField(default=False)
     position = models.PositiveIntegerField(default=0)
     created_by_user = models.ForeignKey(
@@ -434,6 +442,21 @@ class Comment(models.Model):
 
     def __str__(self):
         return f"Comment by {self.user} on {self.card}"
+
+
+class CardLabel(models.Model):
+    board = models.ForeignKey(Board, on_delete=models.CASCADE, related_name="card_labels")
+    name = models.CharField(max_length=100)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["board", "name"], name="unique_card_label_per_board"),
+        ]
+
+    def __str__(self):
+        return f"{self.board.name} - {self.name}"
 
 
 class CardActivity(models.Model):

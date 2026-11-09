@@ -26,8 +26,8 @@ from boards.services.board_list_service import BoardListService
     tags=["Board Lists"],
     summary="Get board filter options",
     description=(
-        "Returns the filter values already used by cards in this board: "
-        "priorities, card categories, and story points. Also returns "
+        "Returns the filter values available for cards in this board: "
+        "priorities, labels, and story points. Also returns "
         "the board's own category. The authenticated user must own "
         "the board or be a member of it."
     ),
@@ -110,7 +110,7 @@ def board_status_api(request, board_id):
     description=(
         "Returns the board's active lists and their non-archived cards. "
         "Supports searching card titles and descriptions and filtering "
-        "by priority, category, and story point."
+        "by priority, label, and story point."
     ),
     parameters=[
         BoardListQuerySerializer,
