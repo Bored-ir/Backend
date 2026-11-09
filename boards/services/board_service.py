@@ -1,6 +1,6 @@
 
 from django.db import transaction
-from django.db.models import Q
+from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
 from boards.models import Board, BoardMember, Workspace
@@ -17,7 +17,7 @@ class BoardService:
             "description",
             "sprint_duration_days",
             "category",
-            "background_color",
+            "icon_id",
             "is_archived",
         }
     )
@@ -53,12 +53,12 @@ class BoardService:
     @staticmethod
     def get_accessible_board(user, board_id):
         """Return a board owned by the user or shared with them as a member."""
-        return (
-            Board.objects
-            .filter(Q(owner=user) | Q(memberships__user=user))
-            .select_related("workspace", "owner")
-            .get(id=board_id)
-        )
+        board = Board.objects.filter(id=board_id).first()
+        if board is None:
+            raise Board.DoesNotExist
+        if board.owner_id != user.pk and not BoardMember.objects.filter(board=board, user=user).exists():
+            raise PermissionDenied("You do not have access to this board.")
+        return Board.objects.select_related("workspace", "owner").get(pk=board_id)
 
     @staticmethod
     def get_editable_board(user, board_id):
@@ -81,7 +81,7 @@ class BoardService:
             return board
         if BoardMember.objects.filter(board_id=board_id, user_id=user.pk).exists():
             raise PermissionDenied("Board members cannot edit board settings.")
-        raise Board.DoesNotExist
+        raise PermissionDenied("You do not have permission to manage this board.")
 
     @staticmethod
     @transaction.atomic
@@ -110,6 +110,7 @@ class BoardService:
             workspace=workspace,
             owner=user,
             current_sprint_number=1,
+            sprint_started_at=timezone.now(),
             is_archived=False,
             **data,
         )

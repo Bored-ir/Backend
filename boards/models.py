@@ -24,6 +24,7 @@ class Workspace(models.Model):
 
 
 class Board(models.Model):
+    ICON_CHOICES = [(value, f"Icon {value}") for value in range(1, 21)]
     workspace = models.ForeignKey(
         Workspace,
         on_delete=models.CASCADE,
@@ -42,6 +43,7 @@ class Board(models.Model):
         related_name="owned_boards",
     )
     current_sprint_number = models.PositiveIntegerField(default=1)
+    sprint_started_at = models.DateTimeField(default=timezone.now)
     next_card_number = models.PositiveIntegerField(default=1)
     sprint_duration_days = models.PositiveSmallIntegerField(default=14)
     sprint_capacity = models.PositiveIntegerField(
@@ -50,7 +52,7 @@ class Board(models.Model):
         help_text="Maximum number of cards allowed in one sprint. Null means unlimited.",
     )
     category = models.CharField(max_length=100, blank=True,)
-    background_color = models.CharField(max_length=7, default="#FFFFFF")
+    icon_id = models.PositiveSmallIntegerField(default=1, choices=ICON_CHOICES)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -372,16 +374,12 @@ class CardChecklist(models.Model):
         related_name="checklist",
     )
     title = models.CharField(max_length=255)
-    position = models.PositiveIntegerField(default=0)
     created_by_user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="created_checklists",
     )
     created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ["position", "id"]
 
     def __str__(self):
         return self.title

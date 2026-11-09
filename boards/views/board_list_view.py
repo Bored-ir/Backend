@@ -67,10 +67,10 @@ def board_filter_options_api(request, board_id):
     summary="Get board status",
     description=(
         "Returns whole-board progress, current sprint progress, sprint "
-        "capacity usage, and elapsed sprint time. The sprint used for "
-        "these calculations is the highest sprint number assigned to "
-        "a non-archived card. Its start time is the creation time of "
-        "the earliest card in that sprint."
+        "capacity usage, and elapsed time for the board's active sprint. "
+        "The sprint number and start time are tracked on the board, so "
+        "this response remains correct even when the sprint has no cards. "
+        "A scheduled task advances the sprint after its configured duration."
     ),
     responses={
         200: BoardStatusResponseSerializer,

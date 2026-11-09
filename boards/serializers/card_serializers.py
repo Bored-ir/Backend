@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from drf_spectacular.utils import extend_schema_field
 
 from boards.models import BoardList, Card, CardLabel, CardChecklist, ChecklistItem, Comment
 from accounts.models import User
@@ -24,7 +25,9 @@ class CardLabelSerializer(serializers.ModelSerializer):
 
 
 class ChecklistItemSerializer(serializers.ModelSerializer):
-    story_point = serializers.IntegerField(min_value=1, required=False, allow_null=True)
+    story_point = serializers.IntegerField(min_value=1, required=False, allow_null=True, default=None)
+    is_completed = serializers.BooleanField(required=False, default=False)
+    position = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = ChecklistItem
@@ -37,7 +40,7 @@ class CardChecklistSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = CardChecklist
-        fields = ["id", "title", "position", "items", "created_at"]
+        fields = ["id", "title", "items", "created_at"]
         read_only_fields = ["id", "created_at"]
 
 
@@ -51,19 +54,39 @@ class CommentSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "user_id", "display_name", "created_at", "updated_at"]
 
 
+class CommentUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Comment
+        fields = ["content"]
+
+    def validate_content(self, value):
+        if not value.strip():
+            raise serializers.ValidationError("Comment cannot be empty.")
+        return value
+
+
 class CardSerializer(serializers.ModelSerializer):
     board_id = serializers.IntegerField(read_only=True)
     card_number = serializers.IntegerField(read_only=True)
     board_list_id = serializers.PrimaryKeyRelatedField(source="board_list", queryset=BoardList.objects.all())
     assignee_id = serializers.PrimaryKeyRelatedField(
-        source="assignee", queryset=User.objects.all(), required=False, allow_null=True, write_only=True,
+        source="assignee", queryset=User.objects.all(), required=False, allow_null=True,
+        default=None, write_only=True,
     )
     assignee = serializers.IntegerField(source="assignee_id", read_only=True)
     labels = CardLabelSerializer(many=True, read_only=True)
     label_ids = serializers.PrimaryKeyRelatedField(
-        many=True, queryset=CardLabel.objects.all(), required=False, write_only=True,
+        many=True, queryset=CardLabel.objects.all(), required=False, default=list, write_only=True,
     )
-    story_point = serializers.IntegerField(min_value=1, required=False, allow_null=True)
+    story_point = serializers.IntegerField(min_value=1, required=False, allow_null=True, default=None)
+    priority = serializers.ChoiceField(choices=Card.Priority.choices, required=False, default=Card.Priority.MEDIUM)
+    description = serializers.CharField(required=False, allow_blank=True, default="")
+    is_archived = serializers.BooleanField(required=False, default=False)
+    due_date = serializers.DateTimeField(required=False, allow_null=True, default=None)
+    position = serializers.IntegerField(read_only=True)
+    sprint_number = serializers.IntegerField(
+        min_value=1, required=False, help_text="Defaults to this board's current sprint number."
+    )
     checklist = serializers.SerializerMethodField()
 
     class Meta:
@@ -75,6 +98,7 @@ class CardSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "board_id", "card_number", "assignee", "completed_at", "created_at", "updated_at"]
 
+    @extend_schema_field(CardChecklistSerializer)
     def get_checklist(self, obj):
         try:
             return CardChecklistSerializer(obj.checklist).data
@@ -83,6 +107,8 @@ class CardSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         board = self.context["board"]
+        if self.instance is None and "sprint_number" not in attrs:
+            attrs["sprint_number"] = board.current_sprint_number
         board_list = attrs.get("board_list", getattr(self.instance, "board_list", None))
         if board_list is None or board_list.board_id != board.pk:
             raise serializers.ValidationError({"board_list_id": "Choose a list from this board."})

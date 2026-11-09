@@ -6,7 +6,7 @@ from django.utils import timezone
 
 from celery import shared_task
 
-from boards.models import CardReminder, Notification
+from boards.models import Board, CardReminder, Notification
 from boards.services.notification_service import notify_user
 
 
@@ -63,3 +63,24 @@ def purge_expired_notifications():
         | Q(read_at__isnull=True, created_at__lte=unread_cutoff)
     ).delete()
     return deleted_count
+
+
+@shared_task
+def advance_expired_board_sprints():
+    """Advance each board by every full sprint duration that has elapsed."""
+    now = timezone.now()
+    advanced = 0
+    for board in Board.objects.filter(is_archived=False).only(
+        "id", "sprint_duration_days", "sprint_started_at", "current_sprint_number"
+    ).iterator():
+        duration = timedelta(days=board.sprint_duration_days)
+        elapsed = now - board.sprint_started_at
+        completed_sprints = int(elapsed.total_seconds() // duration.total_seconds())
+        if completed_sprints < 1:
+            continue
+        Board.objects.filter(pk=board.pk, sprint_started_at=board.sprint_started_at).update(
+            current_sprint_number=board.current_sprint_number + completed_sprints,
+            sprint_started_at=board.sprint_started_at + duration * completed_sprints,
+        )
+        advanced += completed_sprints
+    return advanced

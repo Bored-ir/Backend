@@ -149,9 +149,9 @@ class CardLabelAdmin(admin.ModelAdmin):
 
 @admin.register(CardChecklist)
 class CardChecklistAdmin(admin.ModelAdmin):
-    list_display = ("id", "title", "card", "created_by_user", "position")
+    list_display = ("id", "title", "card", "created_by_user")
     search_fields = ("title", "card__title")
-    ordering = ("card", "position", "id")
+    ordering = ("card", "id")
 
 
 @admin.register(ChecklistItem)

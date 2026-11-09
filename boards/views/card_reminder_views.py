@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from django.db import transaction
 from django.utils import timezone
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiExample, OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
@@ -70,16 +70,22 @@ def _ensure_default_reminder(card, user):
 
 @extend_schema(
     methods=["GET"], tags=["Card Reminders"], summary="Get your card reminder settings",
-    responses={200: CardReminderSettingsSerializer(many=True), 400: None, 403: None, 404: None},
+    description="GET /api/boards/cards/{card_id}/reminder/ — no request body. Requires an assigned, active card with a future due date.",
+    responses={200: CardReminderSettingsSerializer(many=True), 400: OpenApiResponse(description="Card has no future due date or is completed/archived."), 403: OpenApiResponse(description="Only the assigned user can manage this reminder."), 404: OpenApiResponse(description="Card not found or inaccessible.")},
+    examples=[OpenApiExample("Reminder settings", value=[{"id": 2, "days_before_due": 1, "is_enabled": True, "remind_at": "2026-11-12T09:00:00Z", "status": "pending", "is_default": False}], response_only=True, status_codes=["200"]), OpenApiExample("Card cannot have reminder", value={"detail": "A reminder requires a future due date."}, response_only=True, status_codes=["400"])],
 )
 @extend_schema(
     methods=["PUT"], tags=["Card Reminders"], summary="Set days before the deadline for a reminder",
+    description="PUT /api/boards/cards/{card_id}/reminder/ — send days_before_due (1–365), is_enabled, or both.",
     request=CardReminderUpdateSerializer,
-    responses={200: CardReminderSettingsSerializer(many=True), 400: None, 403: None, 404: None},
+    responses={200: CardReminderSettingsSerializer(many=True), 400: OpenApiResponse(description="Invalid settings or card cannot have a reminder."), 403: OpenApiResponse(description="Only the assigned user can manage this reminder."), 404: OpenApiResponse(description="Card not found or inaccessible.")},
+    examples=[OpenApiExample("Set reminder", value={"days_before_due": 2, "is_enabled": True}, request_only=True), OpenApiExample("Reminder updated", value=[{"id": 3, "days_before_due": 2, "is_enabled": True, "remind_at": "2026-11-11T09:00:00Z", "status": "pending", "is_default": False}], response_only=True, status_codes=["200"]), OpenApiExample("Invalid reminder days", value={"days_before_due": ["Ensure this value is less than or equal to 365."]}, response_only=True, status_codes=["400"])],
 )
 @extend_schema(
     methods=["DELETE"], tags=["Card Reminders"], summary="Reset to the default one-day reminder",
-    responses={200: CardReminderSettingsSerializer(many=True), 400: None, 403: None, 404: None},
+    description="DELETE /api/boards/cards/{card_id}/reminder/ — no request body; resets the card to the user's default reminder settings.",
+    responses={200: CardReminderSettingsSerializer(many=True), 400: OpenApiResponse(description="Card cannot have a reminder."), 403: OpenApiResponse(description="Only the assigned user can manage this reminder."), 404: OpenApiResponse(description="Card not found or inaccessible.")},
+    examples=[OpenApiExample("Reset reminder response", value=[{"id": 4, "days_before_due": 1, "is_enabled": True, "remind_at": "2026-11-12T09:00:00Z", "status": "pending", "is_default": True}], response_only=True, status_codes=["200"]), OpenApiExample("Card cannot have reminder", value={"detail": "A reminder requires a future due date."}, response_only=True, status_codes=["400"])],
 )
 @api_view(["GET", "PUT", "DELETE"])
 @permission_classes([IsAuthenticated])
@@ -168,12 +174,16 @@ def card_reminder_settings(request, card_id):
 
 @extend_schema(
     methods=["GET"], tags=["Card Reminders"], summary="Get your default card reminder preference",
+    description="GET /api/boards/notification-preferences/ — no request body.",
     responses={200: NotificationPreferenceSerializer},
+    examples=[OpenApiExample("Reminder preferences", value={"card_reminder_days_before": 1, "card_reminders_enabled": True, "updated_at": "2026-11-09T10:00:00Z"}, response_only=True, status_codes=["200"])],
 )
 @extend_schema(
     methods=["PUT"], tags=["Card Reminders"], summary="Set your default reminder lead time",
+    description="PUT /api/boards/notification-preferences/ — provide at least one of card_reminder_days_before (1–365) or card_reminders_enabled.",
     request=NotificationPreferenceSerializer,
-    responses={200: NotificationPreferenceSerializer, 400: None},
+    responses={200: NotificationPreferenceSerializer, 400: OpenApiResponse(description="No preference provided or a value is outside its allowed range.")},
+    examples=[OpenApiExample("Update default reminder preferences", value={"card_reminder_days_before": 2, "card_reminders_enabled": True}, request_only=True), OpenApiExample("Updated preferences", value={"card_reminder_days_before": 2, "card_reminders_enabled": True, "updated_at": "2026-11-09T10:30:00Z"}, response_only=True, status_codes=["200"]), OpenApiExample("Invalid preference", value={"card_reminder_days_before": ["Choose between 1 and 365 days."]}, response_only=True, status_codes=["400"])],
 )
 @api_view(["GET", "PUT"])
 @permission_classes([IsAuthenticated])

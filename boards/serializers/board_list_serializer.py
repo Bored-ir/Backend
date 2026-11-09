@@ -4,6 +4,7 @@ from django.contrib.auth import get_user_model
 from django.utils import timezone
 
 from rest_framework import serializers
+from drf_spectacular.utils import extend_schema_field
 
 from boards.models import (
     Board,
@@ -196,6 +197,7 @@ class BoardSummarySerializer(serializers.ModelSerializer):
             "id",
             "name",
             "category",
+            "icon_id",
             "created_at",
             "current_sprint_number",
             "sprint_duration_days",
@@ -293,6 +295,7 @@ class BoardCardSerializer(serializers.ModelSerializer):
             obj.label_of_done
         ).data
 
+    @extend_schema_field(CardLabelSummarySerializer(many=True))
     def get_labels(self, obj):
         return CardLabelSummarySerializer(obj.labels.all(), many=True).data
 
