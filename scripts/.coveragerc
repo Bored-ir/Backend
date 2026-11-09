@@ -1,0 +1,19 @@
+
+[run]
+branch = True
+source =
+    accounts
+    boards
+    burndown
+    retrospectives
+    core
+
+omit =
+    */migrations/*
+    */tests/*
+    */apps.py
+    */admin.py
+
+[report]
+show_missing = True
+skip_covered = True
