@@ -83,7 +83,7 @@ class CardSerializer(serializers.ModelSerializer):
     description = serializers.CharField(required=False, allow_blank=True, default="")
     is_archived = serializers.BooleanField(required=False, default=False)
     due_date = serializers.DateTimeField(required=False, allow_null=True, default=None)
-    position = serializers.IntegerField(read_only=True)
+    position = serializers.IntegerField(min_value=0, required=False)
     sprint_number = serializers.IntegerField(
         min_value=1, required=False, help_text="Defaults to this board's current sprint number."
     )

@@ -41,8 +41,86 @@ def _card_access(request, card_id, editable=False):
     return card, board, None
 
 
+def _persist_card_order(cards):
+    """Store zero-based positions for an already ordered list of cards."""
+    now = timezone.now()
+    for position, card in enumerate(cards):
+        card.position = position
+        card.updated_at = now
+    if cards:
+        Card.objects.bulk_update(cards, ["position", "updated_at"])
+
+
 @extend_schema(methods=["GET"], tags=["Cards"], summary="List cards in a board", description="GET /api/boards/{board_id}/cards/ — returns cards the user can access. No request body.", parameters=[OpenApiParameter("list_id", int, required=False, location=OpenApiParameter.QUERY, description="Optional board-list ID to filter cards.")], responses={200: CardSerializer(many=True), 400: OpenApiResponse(description="list_id must be a valid list ID in this board."), 403: OpenApiResponse(description="User is not a board member."), 404: OpenApiResponse(description="Board not found.")}, examples=[OpenApiExample("Card list response", value=[{"id": 18, "board_id": 3, "card_number": 4, "board_list_id": 7, "title": "Implement retries", "description": "", "priority": "medium", "assignee": None, "labels": [], "sprint_number": 1, "story_point": None, "position": 0, "due_date": None, "completed_at": None, "is_archived": False, "checklist": None}], response_only=True, status_codes=["200"]), OpenApiExample("Invalid list filter", value={"list_id": ["Choose a list from this board."]}, response_only=True, status_codes=["400"])])
-@extend_schema(methods=["POST"], tags=["Cards"], summary="Create a card in a board", description="POST /api/boards/{board_id}/cards/ — creates a card in a list belonging to this board. Required request fields: board_list_id, title. Optional: description, priority, assignee_id, label_ids, sprint_number, story_point, due_date. Card number, position, creator and default sprint are assigned by the server.", request=CardSerializer, responses={201: CardSerializer, 400: OpenApiResponse(description="Invalid fields or list/label from another board."), 403: OpenApiResponse(description="User is not a board member."), 404: OpenApiResponse(description="Board not found.")}, examples=[OpenApiExample("Create card request", value={"board_list_id": 7, "title": "Implement retries", "description": "", "priority": "medium", "label_ids": [], "story_point": 3}, request_only=True), OpenApiExample("Card created", value={"id": 18, "board_id": 3, "card_number": 4, "board_list_id": 7, "title": "Implement retries", "description": "", "priority": "medium", "assignee": None, "labels": [], "sprint_number": 1, "story_point": 3, "position": 0, "due_date": None, "completed_at": None, "is_archived": False, "checklist": None}, response_only=True, status_codes=["201"]), OpenApiExample("Invalid request", value={"title": ["This field is required."]}, response_only=True, status_codes=["400"])])
+@extend_schema(
+    methods=["POST"],
+    tags=["Cards"],
+    summary="Create a card in a board",
+    description=(
+        "POST /api/boards/{board_id}/cards/. Required: board_list_id and title. "
+        "All writable card fields are accepted: description, priority, assignee_id, "
+        "label_ids, sprint_number, story_point, position, due_date, and is_archived. "
+        "position is a zero-based insertion index; if omitted, the card is appended. "
+        "Omitted optional values use their defaults; omitted sprint_number uses "
+        "the board's current sprint. Card number, creator, and completed_at are "
+        "managed by the server. Create a checklist separately."
+    ),
+    request=CardSerializer,
+    responses={
+        201: CardSerializer,
+        400: OpenApiResponse(description="Invalid card data or a related object from another board."),
+        403: OpenApiResponse(description="User is not a board member."),
+        404: OpenApiResponse(description="Board not found."),
+    },
+    examples=[
+        OpenApiExample(
+            "Create card with all writable fields",
+            value={
+                "board_list_id": 7,
+                "title": "Implement retries",
+                "description": "Add exponential backoff for failed webhook deliveries.",
+                "priority": "high",
+                "assignee_id": 5,
+                "label_ids": [2],
+                "sprint_number": 2,
+                "story_point": 5,
+                "position": 0,
+                "due_date": "2026-11-18T17:00:00Z",
+                "is_archived": False,
+            },
+            request_only=True,
+        ),
+        OpenApiExample(
+            "Card created",
+            value={
+                "id": 18,
+                "board_id": 3,
+                "card_number": 4,
+                "board_list_id": 7,
+                "title": "Implement retries",
+                "description": "Add exponential backoff for failed webhook deliveries.",
+                "priority": "high",
+                "assignee": 5,
+                "labels": [{"id": 2, "name": "Backend"}],
+                "sprint_number": 2,
+                "story_point": 5,
+                "position": 0,
+                "due_date": "2026-11-18T17:00:00Z",
+                "completed_at": None,
+                "is_archived": False,
+                "checklist": None,
+            },
+            response_only=True,
+            status_codes=["201"],
+        ),
+        OpenApiExample(
+            "Invalid card data",
+            value={"board_list_id": ["Choose a list from this board."]},
+            response_only=True,
+            status_codes=["400"],
+        ),
+    ],
+)
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated])
 def board_cards(request, board_id):
@@ -66,16 +144,32 @@ def board_cards(request, board_id):
     serializer.is_valid(raise_exception=True)
     with transaction.atomic():
         locked_board = Board.objects.select_for_update().get(pk=board.pk)
-        board_list = serializer.validated_data["board_list"]
-        position = Card.objects.filter(board_list=board_list).aggregate(value=Max("position"))["value"]
+        board_list = BoardList.objects.select_for_update().get(
+            pk=serializer.validated_data["board_list"].pk,
+            board=locked_board,
+        )
+        ordered_cards = list(
+            Card.objects.select_for_update()
+            .filter(board_list=board_list)
+            .order_by("position", "id")
+        )
+        position = serializer.validated_data.get("position", len(ordered_cards))
+        if position > len(ordered_cards):
+            return Response(
+                {"position": [f"Choose a position from 0 to {len(ordered_cards)}."]},
+                status=400,
+            )
         card = serializer.save(
             board=locked_board,
+            board_list=board_list,
             card_number=locked_board.next_card_number,
             created_by_user=request.user,
-            position=(position + 1) if position is not None else 0,
+            position=position,
             sprint_number=serializer.validated_data.get("sprint_number") or locked_board.current_sprint_number,
             completed_at=timezone.now() if board_list.list_type == BoardList.ListType.DONE else None,
         )
+        ordered_cards.insert(position, card)
+        _persist_card_order(ordered_cards)
         ActivityService.log_card_event(
             card=card,
             actor=request.user,
@@ -128,7 +222,16 @@ def board_cards(request, board_id):
     methods=["PATCH", "PUT"],
     tags=["Cards"],
     summary="Update a card by ID",
-    description="PATCH or PUT /api/boards/cards/{card_id}/. Request body uses writable card fields; PUT requires required fields, while PATCH updates supplied fields only. Success is 200; invalid fields return 400.",
+    description=(
+        "PATCH or PUT /api/boards/cards/{card_id}/. Writable fields: board_list_id, "
+        "title, description, priority, assignee_id, label_ids, sprint_number, "
+        "story_point, position, due_date, and is_archived. position is a zero-based "
+        "index in the destination list. When moving to another list without a "
+        "position, the card is appended; PATCH updates only supplied fields. "
+        "PUT accepts the complete writable representation. Card number, creator, "
+        "and completed_at are managed by the server. Checklist is managed through "
+        "its separate endpoint."
+    ),
     request=CardSerializer,
     responses={
         200: CardSerializer,
@@ -138,22 +241,35 @@ def board_cards(request, board_id):
     },
     examples=[
         OpenApiExample(
-            "Patch card request",
-            value={"title": "Updated task title", "priority": "high", "story_point": 5},
+            "Update all writable card fields",
+            value={
+                "board_list_id": 7,
+                "title": "Implement retries",
+                "description": "Add exponential backoff for failed webhook deliveries.",
+                "priority": "high",
+                "assignee_id": 5,
+                "label_ids": [2],
+                "sprint_number": 2,
+                "story_point": 5,
+                "position": 0,
+                "due_date": "2026-11-18T17:00:00Z",
+                "is_archived": False,
+            },
             request_only=True,
         ),
         OpenApiExample(
             "Put card request",
             value={
                 "board_list_id": 7,
-                "title": "Updated task title",
-                "description": "",
+                "title": "Implement retries",
+                "description": "Add exponential backoff for failed webhook deliveries.",
                 "priority": "high",
-                "assignee_id": None,
-                "label_ids": [],
-                "sprint_number": 1,
+                "assignee_id": 5,
+                "label_ids": [2],
+                "sprint_number": 2,
                 "story_point": 5,
-                "due_date": None,
+                "position": 0,
+                "due_date": "2026-11-18T17:00:00Z",
                 "is_archived": False,
             },
             request_only=True,
@@ -165,15 +281,15 @@ def board_cards(request, board_id):
                 "board_id": 3,
                 "card_number": 4,
                 "board_list_id": 7,
-                "title": "Updated task title",
-                "description": "",
+                "title": "Implement retries",
+                "description": "Add exponential backoff for failed webhook deliveries.",
                 "priority": "high",
-                "assignee": None,
-                "labels": [],
-                "sprint_number": 1,
+                "assignee": 5,
+                "labels": [{"id": 2, "name": "Backend"}],
+                "sprint_number": 2,
                 "story_point": 5,
                 "position": 0,
-                "due_date": None,
+                "due_date": "2026-11-18T17:00:00Z",
                 "completed_at": None,
                 "is_archived": False,
                 "checklist": None,
@@ -227,20 +343,6 @@ def card_detail(request, card_id):
         return Response(status=204)
 
     # UPDATE
-
-    old_values = {
-        "title": card.title,
-        "description": card.description,
-        "priority": card.priority,
-        "assignee": (card.assignee.display_name if card.assignee else None),
-        "board_list": card.board_list.name,
-        "sprint_number": card.sprint_number,
-        "story_point": card.story_point,
-        "due_date": (card.due_date.isoformat() if card.due_date else None),
-        "is_archived": card.is_archived,
-        "labels": sorted(card.labels.values_list("name", flat=True)),
-    }
-
     serializer = CardSerializer(
         card,
         data=request.data,
@@ -251,8 +353,89 @@ def card_detail(request, card_id):
     serializer.is_valid(raise_exception=True)
 
     with transaction.atomic():
+        Board.objects.select_for_update().get(pk=board.pk)
+        locked_card = Card.objects.select_for_update().select_related(
+            "assignee", "board_list",
+        ).get(pk=card.pk)
+        serializer.instance = locked_card
 
-        updated = serializer.save()
+        source_list_id = locked_card.board_list_id
+        requested_list = serializer.validated_data.get("board_list", locked_card.board_list)
+        list_ids = sorted({source_list_id, requested_list.pk})
+        locked_lists = {
+            item.pk: item
+            for item in BoardList.objects.select_for_update()
+            .filter(pk__in=list_ids, board=board)
+            .order_by("pk")
+        }
+        if len(locked_lists) != len(list_ids):
+            return Response(
+                {"board_list_id": ["Choose a list from this board."]},
+                status=400,
+            )
+        source_list = locked_lists[source_list_id]
+        destination_list = locked_lists[requested_list.pk]
+        source_cards = list(
+            Card.objects.select_for_update()
+            .filter(board_list=source_list)
+            .order_by("position", "id")
+        )
+        source_remaining = [item for item in source_cards if item.pk != locked_card.pk]
+        is_moving_lists = source_list.pk != destination_list.pk
+        requested_position = serializer.validated_data.get("position")
+        should_reorder = is_moving_lists or requested_position is not None
+
+        if is_moving_lists:
+            destination_cards = list(
+                Card.objects.select_for_update()
+                .filter(board_list=destination_list)
+                .order_by("position", "id")
+            )
+            target_position = (
+                len(destination_cards)
+                if requested_position is None
+                else requested_position
+            )
+            if target_position > len(destination_cards):
+                return Response(
+                    {"position": [f"Choose a position from 0 to {len(destination_cards)}."]},
+                    status=400,
+                )
+            destination_cards.insert(target_position, locked_card)
+        elif should_reorder:
+            target_position = requested_position
+            if target_position > len(source_remaining):
+                return Response(
+                    {"position": [f"Choose a position from 0 to {len(source_remaining)}."]},
+                    status=400,
+                )
+            source_remaining.insert(target_position, locked_card)
+            destination_cards = source_remaining
+
+        old_values = {
+            "title": locked_card.title,
+            "description": locked_card.description,
+            "priority": locked_card.priority,
+            "assignee": (locked_card.assignee.display_name if locked_card.assignee else None),
+            "board_list": locked_card.board_list.name,
+            "position": locked_card.position,
+            "sprint_number": locked_card.sprint_number,
+            "story_point": locked_card.story_point,
+            "due_date": (locked_card.due_date.isoformat() if locked_card.due_date else None),
+            "is_archived": locked_card.is_archived,
+            "labels": sorted(locked_card.labels.values_list("name", flat=True)),
+        }
+
+        if should_reorder:
+            updated = serializer.save(
+                board_list=destination_list,
+                position=target_position,
+            )
+            _persist_card_order(source_remaining)
+            if is_moving_lists:
+                _persist_card_order(destination_cards)
+        else:
+            updated = serializer.save()
 
         if (
             updated.board_list.list_type == BoardList.ListType.DONE
@@ -267,6 +450,7 @@ def card_detail(request, card_id):
             "priority": updated.priority,
             "assignee": (updated.assignee.display_name if updated.assignee else None),
             "board_list": updated.board_list.name,
+            "position": updated.position,
             "sprint_number": updated.sprint_number,
             "story_point": updated.story_point,
             "due_date": (updated.due_date.isoformat() if updated.due_date else None),
@@ -639,7 +823,67 @@ def checklist_items(request, checklist_id):
     )
 
 @extend_schema(methods=["GET"], tags=["Card Checklists"], summary="Get a checklist item", description="GET /api/boards/checklist-items/{item_id}/ — no request body; invalid or inaccessible IDs return 404/403.", responses={200: ChecklistItemSerializer, 403: OpenApiResponse(description="User is not a board member."), 404: OpenApiResponse(description="Item not found.")}, examples=[OpenApiExample("Checklist item", value={"id": 21, "content": "Run retry tests", "story_point": 1, "is_completed": False, "position": 0, "completed_by_user": None, "completed_at": None, "created_at": "2026-11-09T10:00:00Z"}, response_only=True, status_codes=["200"])])
-@extend_schema(methods=["PATCH"], tags=["Card Checklists"], summary="Update a checklist item", description="PATCH /api/boards/checklist-items/{item_id}/. Owner/admin can edit item details; a board member may send only is_completed to mark it done or reopen it. Invalid values return 400.", request=ChecklistItemSerializer, responses={200: ChecklistItemSerializer, 400: OpenApiResponse(description="Invalid checklist item data."), 403: OpenApiResponse(description="User cannot edit item details."), 404: OpenApiResponse(description="Item not found.")}, examples=[OpenApiExample("Complete an item", value={"is_completed": True}, request_only=True), OpenApiExample("Updated checklist item", value={"id": 21, "content": "Run retry tests", "story_point": 1, "is_completed": True, "position": 0, "completed_by_user": 3, "completed_at": "2026-11-09T10:30:00Z", "created_at": "2026-11-09T10:00:00Z"}, response_only=True, status_codes=["200"]), OpenApiExample("Invalid story points", value={"story_point": ["Ensure this value is greater than or equal to 1."]}, response_only=True, status_codes=["400"])])
+@extend_schema(
+    methods=["PATCH"],
+    tags=["Card Checklists"],
+    summary="Update a checklist item",
+    description=(
+        "PATCH /api/boards/checklist-items/{item_id}/. Board owners/admins can "
+        "edit content, story_point, and is_completed. Other board members can "
+        "send only is_completed to complete or reopen the item; sending content "
+        "or story_point as a regular member returns 403. Invalid values return 400."
+    ),
+    request=ChecklistItemSerializer,
+    responses={
+        200: ChecklistItemSerializer,
+        400: OpenApiResponse(description="Invalid checklist item data."),
+        403: OpenApiResponse(description="User cannot edit item details."),
+        404: OpenApiResponse(description="Item not found."),
+    },
+    examples=[
+        OpenApiExample(
+            "Owner or admin edits item details",
+            value={
+                "content": "Run retry and failure recovery tests",
+                "story_point": 2,
+                "is_completed": False,
+            },
+            request_only=True,
+        ),
+        OpenApiExample(
+            "Board member completes item",
+            value={"is_completed": True},
+            request_only=True,
+        ),
+        OpenApiExample(
+            "Updated checklist item",
+            value={
+                "id": 21,
+                "content": "Run retry and failure recovery tests",
+                "story_point": 2,
+                "is_completed": True,
+                "position": 0,
+                "completed_by_user": 3,
+                "completed_at": "2026-11-09T10:30:00Z",
+                "created_at": "2026-11-09T10:00:00Z",
+            },
+            response_only=True,
+            status_codes=["200"],
+        ),
+        OpenApiExample(
+            "Invalid story points",
+            value={"story_point": ["Ensure this value is greater than or equal to 1."]},
+            response_only=True,
+            status_codes=["400"],
+        ),
+        OpenApiExample(
+            "Member cannot edit item details",
+            value={"detail": "Board members cannot edit board settings."},
+            response_only=True,
+            status_codes=["403"],
+        ),
+    ],
+)
 @extend_schema(methods=["DELETE"], tags=["Card Checklists"], summary="Delete a checklist item", description="DELETE /api/boards/checklist-items/{item_id}/ — no request body; returns an empty 204 response.", responses={204: OpenApiResponse(description="Item deleted; empty response body."), 403: OpenApiResponse(description="Only owner/admin can delete items."), 404: OpenApiResponse(description="Item not found.")})
 @api_view(["GET", "PATCH", "DELETE"])
 @permission_classes([IsAuthenticated])

@@ -97,6 +97,7 @@ class ActivityService:
             "priority": "priority",
             "assignee": "assignee",
             "board_list": "list",
+            "position": "position",
             "sprint_number": "sprint",
             "story_point": "story point",
             "due_date": "due date",
