@@ -104,6 +104,115 @@ def update_board_member_role(request, board_id, member_id):
 
 
 @extend_schema(
+    tags=["Board Members"],
+    summary="Remove a member from a board",
+    responses={
+        204: OpenApiResponse(description="Member removed."),
+        403: OpenApiResponse(description="Permission denied."),
+        404: OpenApiResponse(description="Member not found."),
+    },
+)
+@api_view(["DELETE"])
+@permission_classes([IsAuthenticated])
+def remove_board_member(request, board_id, member_id):
+
+    board, error = _get_managed_board(request, board_id)
+    if error:
+        return error
+
+    if member_id == board.owner_id:
+        return Response(
+            {"detail": "The board owner cannot be removed."},
+            status=400,
+        )
+
+    with transaction.atomic():
+
+        member = (
+            BoardMember.objects.select_for_update()
+            .select_related("user")
+            .filter(board=board, user_id=member_id)
+            .first()
+        )
+
+        if member is None:
+            return Response(
+                {"detail": "Board member not found."},
+                status=404,
+            )
+
+        member_name = member.user.display_name
+
+        ActivityService.log_board(
+            board=board,
+            actor=request.user,
+            action="board.member_removed",
+            description=f"Removed {member_name} from the board.",
+            field_name="member",
+            old_value=member_name,
+        )
+
+        member.delete()
+
+    return Response(status=204)
+
+
+@extend_schema(
+    tags=["Board Members"],
+    summary="Leave a board",
+    responses={
+        204: OpenApiResponse(description="Successfully left the board."),
+        400: OpenApiResponse(description="Board owner cannot leave."),
+        404: OpenApiResponse(description="Membership not found."),
+    },
+)
+@api_view(["DELETE"])
+@permission_classes([IsAuthenticated])
+def leave_board(request, board_id):
+
+    board = Board.objects.filter(pk=board_id).first()
+
+    if board is None:
+        return Response(
+            {"detail": "Board not found."},
+            status=404,
+        )
+
+    if board.owner_id == request.user.id:
+        return Response(
+            {"detail": "The board owner cannot leave their own board."},
+            status=400,
+        )
+
+    with transaction.atomic():
+
+        membership = (
+            BoardMember.objects.select_for_update()
+            .filter(board=board, user=request.user)
+            .first()
+        )
+
+        if membership is None:
+            return Response(
+                {"detail": "You are not a member of this board."},
+                status=404,
+            )
+
+        ActivityService.log_board(
+            board=board,
+            actor=request.user,
+            action="board.member_left",
+            description=f"{request.user.display_name} left the board.",
+            field_name="member",
+            old_value=request.user.display_name,
+        )
+
+        membership.delete()
+
+    return Response(status=204)
+
+
+@extend_schema(
     tags=["Invitations"],
     summary="Invite an existing user to a board by phone number",
     description=(

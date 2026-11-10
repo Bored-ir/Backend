@@ -105,7 +105,7 @@ class BoardService:
                 "Workspace not found."
             )
 
-        return Board.objects.create(
+        board = Board.objects.create(
             workspace=workspace,
             owner=user,
             current_sprint_number=1,
@@ -113,6 +113,16 @@ class BoardService:
             is_archived=False,
             **data,
         )
+
+        ActivityService.log_board(
+            board=board,
+            actor=user,
+            action="board.created",
+            description=f"Created board '{board.name}'.",
+            new_value=board.name,
+        )
+
+        return board
 
     @staticmethod
     @transaction.atomic

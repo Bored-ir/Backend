@@ -39,6 +39,8 @@ from boards.views.invitation_views import (
     mark_notification_read,
     reject_invitation,
     update_board_member_role,
+    remove_board_member,
+    leave_board,
 )
 
 from boards.views.workspace_view import (
@@ -53,6 +55,16 @@ app_name = "boards"
 
 
 urlpatterns = [
+    path(
+        "<int:board_id>/members/<int:member_id>/",
+        remove_board_member,
+        name="board-member-remove",
+    ),
+    path(
+        "<int:board_id>/members/leave/",
+        leave_board,
+        name="board-member-leave",
+    ),
     path(
         "<int:board_id>/",
         retrieve_board,

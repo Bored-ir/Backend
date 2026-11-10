@@ -296,11 +296,79 @@ def card_comments(request, card_id):
         return Response(CommentSerializer(card.comments.filter(deleted_at__isnull=True).select_related("user"), many=True).data)
     serializer = CommentSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
-    return Response(CommentSerializer(serializer.save(card=card, user=request.user)).data, status=201)
+
+    with transaction.atomic():
+        comment = serializer.save(
+            card=card,
+            user=request.user,
+        )
+
+        ActivityService.log_card_event(
+            card=card,
+            actor=request.user,
+            action="card.comment.created",
+            description=f"Added a comment to card '{card.title}'.",
+            field_name="comment",
+            new_value=comment.content,
+        )
+
+    return Response(
+        CommentSerializer(comment).data,
+        status=201,
+    )
 
 
-@extend_schema(tags=["Card Comments"], summary="Edit your comment", description="PATCH /api/boards/comments/{comment_id}/. Request body contains only content. The author can edit their comment; board owner/admin can moderate comments. Blank content returns 400.", request=CommentUpdateSerializer, responses={200: CommentSerializer, 400: OpenApiResponse(description="Comment text is required and cannot be blank."), 403: OpenApiResponse(description="User cannot edit this comment."), 404: OpenApiResponse(description="Comment not found.")}, examples=[OpenApiExample("Edit comment request", value={"content": "Corrected comment text."}, request_only=True), OpenApiExample("Edited comment response", value={"id": 9, "user_id": 3, "display_name": "Aria", "content": "Corrected comment text.", "created_at": "2026-11-09T10:00:00Z", "updated_at": "2026-11-09T10:30:00Z"}, response_only=True, status_codes=["200"]), OpenApiExample("Blank comment", value={"content": ["Comment cannot be empty."]}, response_only=True, status_codes=["400"])])
-@api_view(["PATCH"])
+@extend_schema(
+    tags=["Card Comments"],
+    summary="Edit your comment",
+    description="PATCH /api/boards/comments/{comment_id}/. Request body contains only content. The author can edit their comment; board owner/admin can moderate comments. Blank content returns 400.",
+    request=CommentUpdateSerializer,
+    responses={
+        200: CommentSerializer,
+        400: OpenApiResponse(
+            description="Comment text is required and cannot be blank."
+        ),
+        403: OpenApiResponse(description="User cannot edit this comment."),
+        404: OpenApiResponse(description="Comment not found."),
+    },
+    examples=[
+        OpenApiExample(
+            "Edit comment request",
+            value={"content": "Corrected comment text."},
+            request_only=True,
+        ),
+        OpenApiExample(
+            "Edited comment response",
+            value={
+                "id": 9,
+                "user_id": 3,
+                "display_name": "Aria",
+                "content": "Corrected comment text.",
+                "created_at": "2026-11-09T10:00:00Z",
+                "updated_at": "2026-11-09T10:30:00Z",
+            },
+            response_only=True,
+            status_codes=["200"],
+        ),
+        OpenApiExample(
+            "Blank comment",
+            value={"content": ["Comment cannot be empty."]},
+            response_only=True,
+            status_codes=["400"],
+        ),
+    ],
+)
+@extend_schema(
+    methods=["DELETE"],
+    tags=["Card Comments"],
+    summary="Delete your comment",
+    responses={
+        204: OpenApiResponse(description="Comment deleted."),
+        403: OpenApiResponse(description="User cannot delete this comment."),
+        404: OpenApiResponse(description="Comment not found."),
+    },
+)
+@api_view(["PATCH", "DELETE"])
 @permission_classes([IsAuthenticated])
 def comment_detail(request, comment_id):
     from boards.models import Comment, BoardMember
@@ -318,9 +386,45 @@ def comment_detail(request, comment_id):
     ).exists()
     if comment.user_id != request.user.pk and not is_admin:
         return Response({"detail": "You cannot edit this comment."}, status=403)
-    serializer = CommentUpdateSerializer(comment, data=request.data)
+    if request.method == "DELETE":
+
+        with transaction.atomic():
+
+            ActivityService.log_card_event(
+                card=comment.card,
+                actor=request.user,
+                action="card.comment.deleted",
+                description=f"Deleted a comment from card '{comment.card.title}'.",
+                field_name="comment",
+                old_value=comment.content,
+            )
+
+            comment.deleted_at = timezone.now()
+            comment.save(update_fields=["deleted_at"])
+
+        return Response(status=204)
+    old_content = comment.content
+
+    serializer = CommentUpdateSerializer(
+        comment,
+        data=request.data,
+    )
     serializer.is_valid(raise_exception=True)
-    serializer.save()
+
+    with transaction.atomic():
+        comment = serializer.save()
+
+        if old_content != comment.content:
+            ActivityService.log_card_event(
+                card=comment.card,
+                actor=request.user,
+                action="card.comment.updated",
+                description=f"Edited a comment on card '{comment.card.title}'.",
+                field_name="comment",
+                old_value=old_content,
+                new_value=comment.content,
+            )
+
     return Response(CommentSerializer(comment).data)
 
 
@@ -336,7 +440,20 @@ def board_card_labels(request, board_id):
         return Response(CardLabelSerializer(board.card_labels.all(), many=True).data)
     serializer = CardLabelSerializer(data=request.data, context={"board": board})
     serializer.is_valid(raise_exception=True)
-    return Response(CardLabelSerializer(serializer.save(board=board)).data, status=201)
+    with transaction.atomic():
+
+        label = serializer.save(board=board)
+
+        ActivityService.log_board(
+            board=board,
+            actor=request.user,
+            action="board.label.created",
+            description=f"Created label '{label.name}'.",
+            field_name="label",
+            new_value=label.name,
+        )
+
+    return Response(CardLabelSerializer(label).data, status=201)
 
 
 @extend_schema(methods=["PATCH"], tags=["Card Labels"], summary="Rename a board label", description="PATCH /api/boards/{board_id}/card-labels/{label_id}/. Send the new label name; duplicate or blank names return 400.", request=CardLabelSerializer, responses={200: CardLabelSerializer, 400: OpenApiResponse(description="Invalid or duplicated label name."), 403: OpenApiResponse(description="Only owner/admin can manage labels."), 404: OpenApiResponse(description="Label not found." )}, examples=[OpenApiExample("Rename label", value={"name": "Backend"}, request_only=True), OpenApiExample("Renamed label", value={"id": 2, "name": "Backend"}, response_only=True, status_codes=["200"]), OpenApiExample("Invalid label name", value={"name": ["This label already exists on the board."]}, response_only=True, status_codes=["400"])])
@@ -351,11 +468,46 @@ def board_card_label_detail(request, board_id, label_id):
     if label is None:
         return Response({"detail": "Label not found."}, status=404)
     if request.method == "DELETE":
-        label.delete()
+
+        with transaction.atomic():
+
+            ActivityService.log_board(
+                board=board,
+                actor=request.user,
+                action="board.label.deleted",
+                description=f"Deleted label '{label.name}'.",
+                field_name="label",
+                old_value=label.name,
+            )
+
+            label.delete()
+
         return Response(status=204)
-    serializer = CardLabelSerializer(label, data=request.data, partial=True, context={"board": board})
+    old_name = label.name
+    serializer = CardLabelSerializer(
+        label,
+        data=request.data,
+        partial=True,
+        context={"board": board},
+    )
     serializer.is_valid(raise_exception=True)
-    return Response(CardLabelSerializer(serializer.save()).data)
+
+    with transaction.atomic():
+
+        label = serializer.save()
+
+        if old_name != label.name:
+            ActivityService.log_board(
+                board=board,
+                actor=request.user,
+                action="board.label.updated",
+                description=f"Renamed label from '{old_name}' to '{label.name}'.",
+                field_name="label_name",
+                old_value=old_name,
+                new_value=label.name,
+            )
+
+    return Response(CardLabelSerializer(label).data)
 
 
 @extend_schema(methods=["GET"], tags=["Card Checklists"], summary="Get a card checklist", description="GET /api/boards/cards/{card_id}/checklist/ — no request body; returns null when the card has no checklist.", responses={200: CardChecklistSerializer, 403: OpenApiResponse(description="User is not a board member."), 404: OpenApiResponse(description="Card not found.")}, examples=[OpenApiExample("Checklist response", value={"id": 15, "title": "Verification", "items": [{"id": 21, "content": "Run retry tests", "story_point": 1, "is_completed": False, "position": 0, "completed_by_user": None, "completed_at": None, "created_at": "2026-11-09T10:00:00Z"}], "created_at": "2026-11-09T10:00:00Z"}, response_only=True, status_codes=["200"]), OpenApiExample("No checklist", value=None, response_only=True, status_codes=["200"])])
@@ -373,7 +525,21 @@ def card_checklist(request, card_id):
         return Response({"detail": "This card already has a checklist."}, status=409)
     serializer = CardChecklistSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
-    checklist = serializer.save(card=card, created_by_user=request.user)
+    with transaction.atomic():
+
+        checklist = serializer.save(
+            card=card,
+            created_by_user=request.user,
+        )
+
+        ActivityService.log_card_event(
+            card=card,
+            actor=request.user,
+            action="card.checklist.created",
+            description=f"Created checklist '{checklist.title}' on card '{card.title}'.",
+            field_name="checklist",
+            new_value=checklist.title,
+        )
     return Response(CardChecklistSerializer(checklist).data, status=201)
 
 
@@ -390,11 +556,46 @@ def card_checklist_detail(request, checklist_id):
     if error:
         return error
     if request.method == "DELETE":
-        checklist.delete()
+
+        with transaction.atomic():
+
+            ActivityService.log_card_event(
+                card=checklist.card,
+                actor=request.user,
+                action="card.checklist.deleted",
+                description=f"Deleted checklist '{checklist.title}' from card '{checklist.card.title}'.",
+                field_name="checklist",
+                old_value=checklist.title,
+            )
+
+            checklist.delete()
+
         return Response(status=204)
-    serializer = CardChecklistSerializer(checklist, data=request.data, partial=True)
+    old_title = checklist.title
+
+    serializer = CardChecklistSerializer(
+        checklist,
+        data=request.data,
+        partial=True,
+    )
     serializer.is_valid(raise_exception=True)
-    return Response(CardChecklistSerializer(serializer.save()).data)
+
+    with transaction.atomic():
+
+        checklist = serializer.save()
+
+        if old_title != checklist.title:
+            ActivityService.log_card_event(
+                card=checklist.card,
+                actor=request.user,
+                action="card.checklist.updated",
+                description=f"Renamed checklist from '{old_title}' to '{checklist.title}'.",
+                field_name="checklist_title",
+                old_value=old_title,
+                new_value=checklist.title,
+            )
+
+    return Response(CardChecklistSerializer(checklist).data)
 
 
 @extend_schema(methods=["GET"], tags=["Card Checklists"], summary="List checklist items", description="GET /api/boards/checklists/{checklist_id}/items/ — no request body.", responses={200: ChecklistItemSerializer(many=True), 403: OpenApiResponse(description="User is not a board member."), 404: OpenApiResponse(description="Checklist not found.")}, examples=[OpenApiExample("Checklist items", value=[{"id": 21, "content": "Run retry tests", "story_point": 1, "is_completed": False, "position": 0}], response_only=True, status_codes=["200"])])
@@ -416,8 +617,26 @@ def checklist_items(request, checklist_id):
     if "position" not in serializer.validated_data:
         last = checklist.items.aggregate(value=Max("position"))["value"]
         serializer.validated_data["position"] = last + 1 if last is not None else 0
-    return Response(ChecklistItemSerializer(serializer.save(checklist=checklist, created_by_user=request.user)).data, status=201)
+    with transaction.atomic():
 
+        item = serializer.save(
+            checklist=checklist,
+            created_by_user=request.user,
+        )
+
+        ActivityService.log_card_event(
+            card=checklist.card,
+            actor=request.user,
+            action="card.checklist.item.created",
+            description=f"Added checklist item '{item.content}' to '{checklist.title}'.",
+            field_name="checklist_item",
+            new_value=item.content,
+        )
+
+    return Response(
+        ChecklistItemSerializer(item).data,
+        status=201,
+    )
 
 @extend_schema(methods=["GET"], tags=["Card Checklists"], summary="Get a checklist item", description="GET /api/boards/checklist-items/{item_id}/ — no request body; invalid or inaccessible IDs return 404/403.", responses={200: ChecklistItemSerializer, 403: OpenApiResponse(description="User is not a board member."), 404: OpenApiResponse(description="Item not found.")}, examples=[OpenApiExample("Checklist item", value={"id": 21, "content": "Run retry tests", "story_point": 1, "is_completed": False, "position": 0, "completed_by_user": None, "completed_at": None, "created_at": "2026-11-09T10:00:00Z"}, response_only=True, status_codes=["200"])])
 @extend_schema(methods=["PATCH"], tags=["Card Checklists"], summary="Update a checklist item", description="PATCH /api/boards/checklist-items/{item_id}/. Owner/admin can edit item details; a board member may send only is_completed to mark it done or reopen it. Invalid values return 400.", request=ChecklistItemSerializer, responses={200: ChecklistItemSerializer, 400: OpenApiResponse(description="Invalid checklist item data."), 403: OpenApiResponse(description="User cannot edit item details."), 404: OpenApiResponse(description="Item not found.")}, examples=[OpenApiExample("Complete an item", value={"is_completed": True}, request_only=True), OpenApiExample("Updated checklist item", value={"id": 21, "content": "Run retry tests", "story_point": 1, "is_completed": True, "position": 0, "completed_by_user": 3, "completed_at": "2026-11-09T10:30:00Z", "created_at": "2026-11-09T10:00:00Z"}, response_only=True, status_codes=["200"]), OpenApiExample("Invalid story points", value={"story_point": ["Ensure this value is greater than or equal to 1."]}, response_only=True, status_codes=["400"])])
@@ -437,17 +656,96 @@ def checklist_item_detail(request, item_id):
     if request.method == "GET":
         return Response(ChecklistItemSerializer(item).data)
     if request.method == "DELETE":
-        item.delete()
+
+        with transaction.atomic():
+
+            ActivityService.log_card_event(
+                card=item.checklist.card,
+                actor=request.user,
+                action="card.checklist.item.deleted",
+                description=f"Deleted checklist item '{item.content}'.",
+                field_name="checklist_item",
+                old_value=item.content,
+            )
+
+            item.delete()
+
         return Response(status=204)
-    was_completed = item.is_completed
-    serializer = ChecklistItemSerializer(item, data=request.data, partial=True)
+    old_values = {
+        "content": item.content,
+        "story_point": item.story_point,
+        "is_completed": item.is_completed,
+        "position": item.position,
+    }
+    serializer = ChecklistItemSerializer(
+        item,
+        data=request.data,
+        partial=True,
+    )
     serializer.is_valid(raise_exception=True)
-    item = serializer.save()
-    if item.is_completed and not was_completed:
-        item.completed_by_user = request.user
-        item.completed_at = timezone.now()
-    elif not item.is_completed:
-        item.completed_by_user = None
-        item.completed_at = None
-    item.save(update_fields=["completed_by_user", "completed_at", "updated_at"])
+
+    with transaction.atomic():
+
+        item = serializer.save()
+
+        if item.is_completed and not old_values["is_completed"]:
+            item.completed_by_user = request.user
+            item.completed_at = timezone.now()
+
+        elif not item.is_completed:
+            item.completed_by_user = None
+            item.completed_at = None
+
+        item.save(
+            update_fields=[
+                "completed_by_user",
+                "completed_at",
+                "updated_at",
+            ]
+        )
+
+        new_values = {
+            "content": item.content,
+            "story_point": item.story_point,
+            "is_completed": item.is_completed,
+            "position": item.position,
+        }
+
+        for field, old_value in old_values.items():
+
+            new_value = new_values[field]
+
+            if old_value == new_value:
+                continue
+
+            if field == "is_completed":
+                action = (
+                    "card.checklist.item.completed"
+                    if new_value
+                    else "card.checklist.item.reopened"
+                )
+
+                description = (
+                    f"{'Completed' if new_value else 'Reopened'} "
+                    f"checklist item '{item.content}'."
+                )
+
+            else:
+                action = f"card.checklist.item.updated.{field}"
+
+                description = (
+                    f"Updated {field} of checklist item "
+                    f"'{item.content}'."
+                )
+
+            ActivityService.log_card_event(
+                card=item.checklist.card,
+                actor=request.user,
+                action=action,
+                description=description,
+                field_name=field,
+                old_value=old_value,
+                new_value=new_value,
+            )
+
     return Response(ChecklistItemSerializer(item).data)
