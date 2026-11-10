@@ -18,7 +18,7 @@ from boards.serializers.invitation_serializers import (
     PhoneInvitationCreateSerializer,
 )
 from boards.services.notification_service import notify_user
-
+from boards.services.activity_service import ActivityService
 
 def _can_manage_board(user, board):
     return board.owner_id == user.id or BoardMember.objects.filter(
@@ -63,15 +63,30 @@ def update_board_member_role(request, board_id, member_id):
     new_role = serializer.validated_data["role"]
     role_changed = member.role != new_role
     if role_changed:
+        old_role = member.role
         member.role = new_role
         member.save(update_fields=["role"])
+        ActivityService.log_board(
+            board=board,
+            actor=request.user,
+            action="board.member_role_changed",
+            description=(
+                f"Changed {member.user.display_name}'s role "
+                f"from '{old_role}' to '{new_role}'."
+            ),
+            field_name="role",
+            old_value=old_role,
+            new_value=new_role,
+        )
     else:
-        return Response({
-            "board_id": board.pk,
-            "member_id": member.user_id,
-            "role": member.role,
-            "role_display": member.get_role_display(),
-        })
+        return Response(
+            {
+                "board_id": board.pk,
+                "member_id": member.user_id,
+                "role": member.role,
+                "role_display": member.get_role_display(),
+            }
+        )
     notify_user(
         recipient=member.user,
         notification_type=Notification.Type.BOARD_MEMBER_ROLE_CHANGED,
@@ -174,9 +189,24 @@ def accept_invitation(request, invitation_id):
             invitation.status = BoardInvitation.Status.EXPIRED
             invitation.save(update_fields=["status"])
             return Response({"detail": "Invitation has expired."}, status=410)
-        BoardMember.objects.get_or_create(
-            board=invitation.board, user=request.user,
-            defaults={"role": BoardMember.Role.OBSERVER, "invited_by_user": invitation.invited_by},
+        membership, created = BoardMember.objects.get_or_create(
+        board=invitation.board,
+        user=request.user,
+        defaults={
+            "role": BoardMember.Role.OBSERVER,
+            "invited_by_user": invitation.invited_by,
+        },
+    )
+
+    if created:
+        ActivityService.log_board(
+            board=invitation.board,
+            actor=request.user,
+            action="board.member_joined",
+            description=(
+                f"{request.user.display_name} joined the board."
+            ),
+            new_value=request.user.display_name,
         )
         invitation.status = BoardInvitation.Status.ACCEPTED
         invitation.responded_at = timezone.now()
@@ -272,9 +302,22 @@ def accept_invite_link(request, token):
             invitation.status = BoardInvitation.Status.EXPIRED
             invitation.save(update_fields=["status"])
             return Response({"detail": "Invite link has expired."}, status=410)
-        BoardMember.objects.get_or_create(
-            board=invitation.board, user=request.user,
-            defaults={"role": BoardMember.Role.OBSERVER, "invited_by_user": invitation.invited_by},
+        membership, created = BoardMember.objects.get_or_create(
+        board=invitation.board,
+        user=request.user,
+        defaults={
+            "role": BoardMember.Role.OBSERVER,
+            "invited_by_user": invitation.invited_by,
+        },
+    )
+
+    if created:
+        ActivityService.log_board(
+            board=invitation.board,
+            actor=request.user,
+            action="board.member_joined",
+            description=f"{request.user.display_name} joined the board.",
+            new_value=request.user.display_name,
         )
         invitation.status = BoardInvitation.Status.ACCEPTED
         invitation.invited_user = request.user

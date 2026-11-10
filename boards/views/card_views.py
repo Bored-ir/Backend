@@ -16,6 +16,8 @@ from boards.serializers.card_serializers import (
 from boards.services.board_service import BoardService
 
 
+from boards.services.activity_service import ActivityService
+
 def _board_access(request, board_id, editable=False):
     try:
         board = (BoardService.get_editable_board if editable else BoardService.get_accessible_board)(request.user, board_id)
@@ -74,32 +76,211 @@ def board_cards(request, board_id):
             sprint_number=serializer.validated_data.get("sprint_number") or locked_board.current_sprint_number,
             completed_at=timezone.now() if board_list.list_type == BoardList.ListType.DONE else None,
         )
+        ActivityService.log_card_event(
+            card=card,
+            actor=request.user,
+            action="card.created",
+            description=f"Created card '{card.title}'.",
+            new_value=card.title,
+        )
         locked_board.next_card_number += 1
         locked_board.save(update_fields=["next_card_number"])
     return Response(CardSerializer(card, context={"board": board}).data, status=201)
 
 
-@extend_schema(methods=["GET"], tags=["Cards"], summary="Get a card by ID", description="GET /api/boards/cards/{card_id}/ — no request body; invalid or inaccessible IDs return 404/403.", responses={200: CardSerializer, 403: OpenApiResponse(description="User is not a board member."), 404: OpenApiResponse(description="Card not found.")}, examples=[OpenApiExample("Card response", value={"id": 18, "board_id": 3, "card_number": 4, "board_list_id": 7, "title": "Implement retries", "description": "", "priority": "medium", "assignee": None, "labels": [], "sprint_number": 1, "story_point": None, "position": 0, "due_date": None, "completed_at": None, "is_archived": False, "checklist": None}, response_only=True, status_codes=["200"])])
-@extend_schema(methods=["PATCH", "PUT"], tags=["Cards"], summary="Update a card by ID", description="PATCH or PUT /api/boards/cards/{card_id}/. Request body uses writable card fields; PUT requires required fields, while PATCH updates supplied fields only. Success is 200; invalid fields return 400.", request=CardSerializer, responses={200: CardSerializer, 400: OpenApiResponse(description="Invalid card data."), 403: OpenApiResponse(description="User is not a board member."), 404: OpenApiResponse(description="Card not found.")}, examples=[OpenApiExample("Patch card request", value={"title": "Updated task title", "priority": "high", "story_point": 5}, request_only=True), OpenApiExample("Put card request", value={"board_list_id": 7, "title": "Updated task title", "description": "", "priority": "high", "assignee_id": None, "label_ids": [], "sprint_number": 1, "story_point": 5, "due_date": None, "is_archived": False}, request_only=True), OpenApiExample("Updated card", value={"id": 18, "board_id": 3, "card_number": 4, "board_list_id": 7, "title": "Updated task title", "description": "", "priority": "high", "assignee": None, "labels": [], "sprint_number": 1, "story_point": 5, "position": 0, "due_date": None, "completed_at": None, "is_archived": False, "checklist": None}, response_only=True, status_codes=["200"]), OpenApiExample("Invalid card data", value={"priority": ["Select a valid choice."]}, response_only=True, status_codes=["400"])])
-@extend_schema(methods=["DELETE"], tags=["Cards"], summary="Delete a card", description="DELETE /api/boards/cards/{card_id}/ — no request body; returns an empty 204 response. Invalid or inaccessible IDs return 404/403.", responses={204: OpenApiResponse(description="Card deleted; empty response body."), 403: OpenApiResponse(description="User is not a board member."), 404: OpenApiResponse(description="Card not found.")})
+@extend_schema(
+    methods=["GET"],
+    tags=["Cards"],
+    summary="Get a card by ID",
+    description="GET /api/boards/cards/{card_id}/ — no request body; invalid or inaccessible IDs return 404/403.",
+    responses={
+        200: CardSerializer,
+        403: OpenApiResponse(description="User is not a board member."),
+        404: OpenApiResponse(description="Card not found."),
+    },
+    examples=[
+        OpenApiExample(
+            "Card response",
+            value={
+                "id": 18,
+                "board_id": 3,
+                "card_number": 4,
+                "board_list_id": 7,
+                "title": "Implement retries",
+                "description": "",
+                "priority": "medium",
+                "assignee": None,
+                "labels": [],
+                "sprint_number": 1,
+                "story_point": None,
+                "position": 0,
+                "due_date": None,
+                "completed_at": None,
+                "is_archived": False,
+                "checklist": None,
+            },
+            response_only=True,
+            status_codes=["200"],
+        )
+    ],
+)
+@extend_schema(
+    methods=["PATCH", "PUT"],
+    tags=["Cards"],
+    summary="Update a card by ID",
+    description="PATCH or PUT /api/boards/cards/{card_id}/. Request body uses writable card fields; PUT requires required fields, while PATCH updates supplied fields only. Success is 200; invalid fields return 400.",
+    request=CardSerializer,
+    responses={
+        200: CardSerializer,
+        400: OpenApiResponse(description="Invalid card data."),
+        403: OpenApiResponse(description="User is not a board member."),
+        404: OpenApiResponse(description="Card not found."),
+    },
+    examples=[
+        OpenApiExample(
+            "Patch card request",
+            value={"title": "Updated task title", "priority": "high", "story_point": 5},
+            request_only=True,
+        ),
+        OpenApiExample(
+            "Put card request",
+            value={
+                "board_list_id": 7,
+                "title": "Updated task title",
+                "description": "",
+                "priority": "high",
+                "assignee_id": None,
+                "label_ids": [],
+                "sprint_number": 1,
+                "story_point": 5,
+                "due_date": None,
+                "is_archived": False,
+            },
+            request_only=True,
+        ),
+        OpenApiExample(
+            "Updated card",
+            value={
+                "id": 18,
+                "board_id": 3,
+                "card_number": 4,
+                "board_list_id": 7,
+                "title": "Updated task title",
+                "description": "",
+                "priority": "high",
+                "assignee": None,
+                "labels": [],
+                "sprint_number": 1,
+                "story_point": 5,
+                "position": 0,
+                "due_date": None,
+                "completed_at": None,
+                "is_archived": False,
+                "checklist": None,
+            },
+            response_only=True,
+            status_codes=["200"],
+        ),
+        OpenApiExample(
+            "Invalid card data",
+            value={"priority": ["Select a valid choice."]},
+            response_only=True,
+            status_codes=["400"],
+        ),
+    ],
+)
+@extend_schema(
+    methods=["DELETE"],
+    tags=["Cards"],
+    summary="Delete a card",
+    description="DELETE /api/boards/cards/{card_id}/ — no request body; returns an empty 204 response. Invalid or inaccessible IDs return 404/403.",
+    responses={
+        204: OpenApiResponse(description="Card deleted; empty response body."),
+        403: OpenApiResponse(description="User is not a board member."),
+        404: OpenApiResponse(description="Card not found."),
+    },
+)
 @api_view(["GET", "PATCH", "PUT", "DELETE"])
 @permission_classes([IsAuthenticated])
 def card_detail(request, card_id):
     card, board, error = _card_access(request, card_id)
+
     if error:
         return error
+
     if request.method == "GET":
         return Response(CardSerializer(card, context={"board": board}).data)
+
+    # DELETE
     if request.method == "DELETE":
+
+        ActivityService.log_board(
+            board=board,
+            actor=request.user,
+            action="card.deleted",
+            description=(f"Deleted card '{card.title}' " f"(#{card.card_number})."),
+            old_value=card.title,
+        )
+
         card.delete()
+
         return Response(status=204)
-    serializer = CardSerializer(card, data=request.data, partial=request.method == "PATCH", context={"board": board})
+
+    # UPDATE
+
+    old_values = {
+        "title": card.title,
+        "description": card.description,
+        "priority": card.priority,
+        "assignee": (card.assignee.display_name if card.assignee else None),
+        "board_list": card.board_list.name,
+        "sprint_number": card.sprint_number,
+        "story_point": card.story_point,
+        "due_date": (card.due_date.isoformat() if card.due_date else None),
+        "is_archived": card.is_archived,
+        "labels": sorted(card.labels.values_list("name", flat=True)),
+    }
+
+    serializer = CardSerializer(
+        card,
+        data=request.data,
+        partial=request.method == "PATCH",
+        context={"board": board},
+    )
+
     serializer.is_valid(raise_exception=True)
+
     with transaction.atomic():
+
         updated = serializer.save()
-        if updated.board_list.list_type == BoardList.ListType.DONE and updated.completed_at is None:
+
+        if (
+            updated.board_list.list_type == BoardList.ListType.DONE
+            and updated.completed_at is None
+        ):
             updated.completed_at = timezone.now()
             updated.save(update_fields=["completed_at", "updated_at"])
+
+        new_values = {
+            "title": updated.title,
+            "description": updated.description,
+            "priority": updated.priority,
+            "assignee": (updated.assignee.display_name if updated.assignee else None),
+            "board_list": updated.board_list.name,
+            "sprint_number": updated.sprint_number,
+            "story_point": updated.story_point,
+            "due_date": (updated.due_date.isoformat() if updated.due_date else None),
+            "is_archived": updated.is_archived,
+            "labels": sorted(updated.labels.values_list("name", flat=True)),
+        }
+
+        ActivityService.log_card_update(
+            card=updated,
+            actor=request.user,
+            old_values=old_values,
+            new_values=new_values,
+        )
+
     return Response(CardSerializer(updated, context={"board": board}).data)
 
 
