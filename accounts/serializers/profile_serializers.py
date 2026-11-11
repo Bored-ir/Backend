@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from drf_spectacular.utils import extend_schema_field
 
 from accounts.models import Profile
 
@@ -47,6 +48,7 @@ class ProfileSerializer(serializers.ModelSerializer):
 
         return request.build_absolute_uri(reverse(route_name))
 
+    @extend_schema_field(serializers.URLField(allow_null=True))
     def get_avatar(self, obj):
         return self._get_file_url(
             obj,
@@ -54,6 +56,7 @@ class ProfileSerializer(serializers.ModelSerializer):
             "accounts:get-avatar-file",
         )
 
+    @extend_schema_field(serializers.URLField(allow_null=True))
     def get_resume(self, obj):
         return self._get_file_url(
             obj,

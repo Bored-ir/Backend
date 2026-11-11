@@ -116,7 +116,7 @@ class CardAdmin(admin.ModelAdmin):
         "board",
         "board_list",
         "created_by_user",
-        "assignee",
+        "assignee_names",
         "sprint_number",
         "story_point",
         "priority",
@@ -129,7 +129,7 @@ class CardAdmin(admin.ModelAdmin):
         "title",
         "description",
         "created_by_user__phone_number",
-        "assignee__phone_number",
+        "assignees__phone_number",
         "label_of_done__name",
     )
     list_filter = (
@@ -138,6 +138,10 @@ class CardAdmin(admin.ModelAdmin):
         "is_archived",
     )
     ordering = ("board_list", "position", "id")
+
+    @admin.display(description="assignees")
+    def assignee_names(self, obj):
+        return ", ".join(obj.assignees.values_list("display_name", flat=True))
 
 
 @admin.register(CardLabel)

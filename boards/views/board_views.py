@@ -3,7 +3,7 @@ from drf_spectacular.utils import (
     OpenApiResponse,
     extend_schema,
 )
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.decorators import (
     api_view,
     permission_classes,
@@ -20,6 +20,17 @@ from boards.serializers.board_serializer import (
 )
 from boards.services.board_service import BoardService
 from boards.services.recent_service import RecentService
+
+
+class BoardMemberListItemSerializer(serializers.Serializer):
+    member_id = serializers.IntegerField()
+    display_name = serializers.CharField()
+    avatar = serializers.URLField(allow_null=True)
+    bio = serializers.CharField(allow_blank=True)
+    skills = serializers.CharField(allow_blank=True)
+    role = serializers.CharField()
+    role_display = serializers.CharField()
+    joined_at = serializers.DateTimeField()
 
 
 def _board_member_data(request, user, *, member_id, role, role_display, joined_at):
@@ -188,15 +199,12 @@ def retrieve_board(request, board_id):
 @extend_schema(
     tags=["Board Members"],
     summary="List members of a board",
+    description="Returns the board owner and members with their profile basics and role. This response can populate the card assignee picker; card updates accept the selected user IDs as assignee_ids.",
     responses={
-        200: OpenApiResponse(
-            description=(
-                "Board owner and members. Each item includes member_id, "
-                "display_name, avatar, bio, skills, role, role_display, "
-                "and joined_at. Use the member profile endpoint for resume "
-                "and the rest of the profile."
-            )
-        )
+        200: BoardMemberListItemSerializer(many=True),
+        401: OpenApiResponse(description="Authentication required."),
+        403: OpenApiResponse(description="The user cannot access this board."),
+        404: OpenApiResponse(description="Board not found."),
     },
 )
 @api_view(["GET"])

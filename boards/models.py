@@ -298,10 +298,8 @@ class Card(models.Model):
         on_delete=models.PROTECT,
         related_name="created_cards",
     )
-    assignee = models.ForeignKey(
+    assignees = models.ManyToManyField(
         settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
-        null=True,
         blank=True,
         related_name="assigned_cards",
     )
@@ -327,16 +325,6 @@ class Card(models.Model):
 
         if self.board_id and self.board_list_id and self.board_id != self.board_list.board_id:
             raise ValidationError({"board_list": "The list must belong to the card's board."})
-
-        if self.assignee_id and self.board_list_id:
-            if not BoardMember.objects.filter(
-                board_id=self.board_list.board_id,
-                user_id=self.assignee_id,
-            ).exists():
-                if self.board_list.board.owner_id != self.assignee_id:
-                    raise ValidationError(
-                        {"assignee": "The assignee must belong to this board."}
-                    )
 
         if self.completed_at and self.board_list_id:
             if self.board_list.list_type != BoardList.ListType.DONE:

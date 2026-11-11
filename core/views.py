@@ -8,6 +8,23 @@ from django.db import DatabaseError, connection
 from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
+from drf_spectacular.utils import OpenApiResponse, extend_schema
+from rest_framework import serializers
+
+
+class ComponentHealthSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(choices=("healthy", "unhealthy"))
+    connected = serializers.BooleanField(required=False)
+    database = serializers.CharField(required=False)
+    worker_responding = serializers.BooleanField(required=False)
+    workers = serializers.ListField(child=serializers.CharField(), required=False)
+    detail = serializers.CharField(required=False)
+
+
+class HealthReportSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(choices=("healthy", "unhealthy"))
+    timestamp = serializers.DateTimeField()
+    checks = serializers.DictField(child=serializers.JSONField())
 
 
 def check_django():
@@ -134,6 +151,15 @@ def build_health_report():
     }
 
 
+@extend_schema(
+    tags=["Health"],
+    summary="Check service health",
+    description="Checks Django, database, Redis, and Celery worker health. Returns 503 if any component is unhealthy.",
+    responses={
+        200: HealthReportSerializer,
+        503: OpenApiResponse(response=HealthReportSerializer, description="One or more components are unhealthy."),
+    },
+)
 @api_view(["GET"])
 def health_check(request):
     report = build_health_report()
@@ -147,6 +173,12 @@ def health_check(request):
     return Response(report, status=response_status)
 
 
+@extend_schema(
+    tags=["Health"],
+    summary="Check Django health",
+    description="Confirms that the Django application is responding.",
+    responses={200: ComponentHealthSerializer},
+)
 @api_view(["GET"])
 def django_health(request):
     return Response({
@@ -155,6 +187,15 @@ def django_health(request):
     })
 
 
+@extend_schema(
+    tags=["Health"],
+    summary="Check database health",
+    description="Runs a lightweight query to verify database connectivity.",
+    responses={
+        200: ComponentHealthSerializer,
+        503: OpenApiResponse(response=ComponentHealthSerializer, description="Database is unavailable."),
+    },
+)
 @api_view(["GET"])
 def database_health(request):
     result = check_database()
@@ -169,6 +210,15 @@ def database_health(request):
     )
 
 
+@extend_schema(
+    tags=["Health"],
+    summary="Check Redis health",
+    description="Pings the configured Redis service.",
+    responses={
+        200: ComponentHealthSerializer,
+        503: OpenApiResponse(response=ComponentHealthSerializer, description="Redis is unavailable or not configured."),
+    },
+)
 @api_view(["GET"])
 def redis_health(request):
     result = check_redis()
@@ -183,6 +233,15 @@ def redis_health(request):
     )
 
 
+@extend_schema(
+    tags=["Health"],
+    summary="Check Celery worker health",
+    description="Pings Celery workers and reports the workers that respond.",
+    responses={
+        200: ComponentHealthSerializer,
+        503: OpenApiResponse(response=ComponentHealthSerializer, description="No Celery worker responded."),
+    },
+)
 @api_view(["GET"])
 def celery_health(request):
     result = check_celery()

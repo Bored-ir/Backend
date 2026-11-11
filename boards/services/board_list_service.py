@@ -121,12 +121,12 @@ class BoardListService:
             .select_related(
                 "board_list",
                 "created_by_user",
-                "assignee",
                 "label_of_done",
             )
             .prefetch_related(
                 "checklist__items",
                 "labels",
+                "assignees",
             )
             .order_by("position", "id")
         )
@@ -596,36 +596,7 @@ class BoardListService:
 
             new_value = getattr(board_list, field)
 
-            if old_value == new_value:
-                continue
-
-            if field == "position":
-                action = "list.reordered"
-                description = (
-                    f"Changed position of list '{board_list.name}' "
-                    f"from {old_value} to {new_value}."
-                )
-            else:
-                action = f"list.updated.{field}"
-                description = (
-                    f"Changed {field} of list '{board_list.name}' "
-                    f"from '{old_value}' to '{new_value}'."
-                )
-
-            ActivityService.log_board(
-                board=board,
-                actor=user,
-                action=action,
-                description=description,
-                field_name=field,
-                old_value=old_value,
-                new_value=new_value,
-            )
-        for field, old_value in old_values.items():
-
-            new_value = getattr(board_list, field)
-
-            if old_value == new_value:
+            if field == "position" or old_value == new_value:
                 continue
 
             ActivityService.log_board(

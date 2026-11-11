@@ -19,7 +19,7 @@ from boards.services.notification_service import get_card_reminder_days
 
 def _get_assigned_card(request, card_id):
     try:
-        card = Card.objects.select_related("assignee", "board_list__board").get(pk=card_id)
+        card = Card.objects.select_related("board_list__board").get(pk=card_id)
     except Card.DoesNotExist:
         return None, Response({"detail": "Card not found."}, status=status.HTTP_404_NOT_FOUND)
 
@@ -29,7 +29,7 @@ def _get_assigned_card(request, card_id):
     ).exists()
     if not can_access:
         return None, Response({"detail": "Card not found."}, status=status.HTTP_404_NOT_FOUND)
-    if card.assignee_id != request.user.pk:
+    if not card.assignees.filter(pk=request.user.pk).exists():
         return None, Response(
             {"detail": "Only the assigned user can manage this reminder."},
             status=status.HTTP_403_FORBIDDEN,
@@ -207,7 +207,7 @@ def card_reminder_preference(request):
                 is_default=True,
                 status=CardReminder.Status.PENDING,
                 days_before_due__isnull=False,
-                card__assignee=request.user,
+                card__assignees=request.user,
                 card__due_date__gt=now,
                 card__completed_at__isnull=True,
                 card__is_archived=False,
@@ -249,7 +249,7 @@ def card_reminder_preference(request):
 
         if preference.card_reminders_enabled:
             cards = Card.objects.filter(
-                assignee=request.user, due_date__gt=now, completed_at__isnull=True,
+                assignees=request.user, due_date__gt=now, completed_at__isnull=True,
                 is_archived=False,
             ).select_related("board_list")
             for card in cards:
@@ -271,7 +271,7 @@ def card_reminder_preference(request):
             is_default=True,
             status=CardReminder.Status.PENDING,
             days_before_due__isnull=False,
-            card__assignee=request.user,
+            card__assignees=request.user,
             card__due_date__gt=now,
             card__completed_at__isnull=True,
             card__is_archived=False,

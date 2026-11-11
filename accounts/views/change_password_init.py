@@ -3,28 +3,28 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
-from drf_yasg.utils import swagger_auto_schema
-from django.utils.decorators import method_decorator
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from accounts.services.otp_service import OTPService, send_otp_sms
+from accounts.serializers.api_responses import PasswordChangeOtpResponseSerializer
 
 logger = logging.getLogger(__name__)
 
 
-@method_decorator(
-    name="post",
-    decorator=swagger_auto_schema(
-        tags=["Password"],
-        operation_description="Request an OTP for password change. The phone number is automatically retrieved from the authenticated user's profile.",
-        responses={
-            200: "OTP sent successfully.",
-            400: "User does not have a valid phone number.",
-            502: "SMS sending failed.",
-        },
-    ),
-)
 class ChangePasswordRequestOTPView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        tags=["Password"],
+        summary="Request a password-change OTP",
+        description="Sends an OTP to the authenticated user's registered phone number. No request body is required.",
+        request=None,
+        responses={
+            200: PasswordChangeOtpResponseSerializer,
+            400: OpenApiResponse(description="The account has no registered phone number."),
+            401: OpenApiResponse(description="Authentication required."),
+            502: OpenApiResponse(description="OTP SMS could not be sent."),
+        },
+    )
     def post(self, request, *args, **kwargs):
         user = request.user
         phone = getattr(user, "phone", None)

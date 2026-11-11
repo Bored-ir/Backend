@@ -32,7 +32,7 @@ def _board_access(request, board_id, editable=False):
 
 def _card_access(request, card_id, editable=False):
     try:
-        card = Card.objects.select_related("board", "board_list", "assignee").get(pk=card_id)
+        card = Card.objects.select_related("board", "board_list").prefetch_related("assignees").get(pk=card_id)
     except Card.DoesNotExist:
         return None, None, Response({"detail": "Card not found."}, status=404)
     board, error = _board_access(request, card.board_id, editable=editable)
@@ -51,15 +51,17 @@ def _persist_card_order(cards):
         Card.objects.bulk_update(cards, ["position", "updated_at"])
 
 
-@extend_schema(methods=["GET"], tags=["Cards"], summary="List cards in a board", description="GET /api/boards/{board_id}/cards/ — returns cards the user can access. No request body.", parameters=[OpenApiParameter("list_id", int, required=False, location=OpenApiParameter.QUERY, description="Optional board-list ID to filter cards.")], responses={200: CardSerializer(many=True), 400: OpenApiResponse(description="list_id must be a valid list ID in this board."), 403: OpenApiResponse(description="User is not a board member."), 404: OpenApiResponse(description="Board not found.")}, examples=[OpenApiExample("Card list response", value=[{"id": 18, "board_id": 3, "card_number": 4, "board_list_id": 7, "title": "Implement retries", "description": "", "priority": "medium", "assignee": None, "labels": [], "sprint_number": 1, "story_point": None, "position": 0, "due_date": None, "completed_at": None, "is_archived": False, "checklist": None}], response_only=True, status_codes=["200"]), OpenApiExample("Invalid list filter", value={"list_id": ["Choose a list from this board."]}, response_only=True, status_codes=["400"])])
+@extend_schema(methods=["GET"], tags=["Cards"], summary="List cards in a board", description="GET /api/boards/{board_id}/cards/ — returns cards the user can access. No request body.", parameters=[OpenApiParameter("list_id", int, required=False, location=OpenApiParameter.QUERY, description="Optional board-list ID to filter cards.")], responses={200: CardSerializer(many=True), 400: OpenApiResponse(description="list_id must be a valid list ID in this board."), 403: OpenApiResponse(description="User is not a board member."), 404: OpenApiResponse(description="Board not found.")}, examples=[OpenApiExample("Card list response", value=[{"id": 18, "board_id": 3, "card_number": 4, "board_list_id": 7, "title": "Implement retries", "description": "", "priority": "medium", "assignees": [], "labels": [], "sprint_number": 1, "story_point": None, "position": 0, "due_date": None, "completed_at": None, "is_archived": False, "checklist": None}], response_only=True, status_codes=["200"]), OpenApiExample("Invalid list filter", value={"list_id": ["Choose a list from this board."]}, response_only=True, status_codes=["400"])])
 @extend_schema(
     methods=["POST"],
     tags=["Cards"],
     summary="Create a card in a board",
     description=(
         "POST /api/boards/{board_id}/cards/. Required: board_list_id and title. "
-        "All writable card fields are accepted: description, priority, assignee_id, "
+        "All writable card fields are accepted: description, priority, assignee_ids, "
         "label_ids, sprint_number, story_point, position, due_date, and is_archived. "
+        "assignee_ids is a list of the board owner's or board members' user IDs; "
+        "omit it for an unassigned card or pass an empty list. "
         "position is a zero-based insertion index; if omitted, the card is appended. "
         "Omitted optional values use their defaults; omitted sprint_number uses "
         "the board's current sprint. Card number, creator, and completed_at are "
@@ -80,7 +82,7 @@ def _persist_card_order(cards):
                 "title": "Implement retries",
                 "description": "Add exponential backoff for failed webhook deliveries.",
                 "priority": "high",
-                "assignee_id": 5,
+                "assignee_ids": [5, 8],
                 "label_ids": [2],
                 "sprint_number": 2,
                 "story_point": 5,
@@ -100,7 +102,7 @@ def _persist_card_order(cards):
                 "title": "Implement retries",
                 "description": "Add exponential backoff for failed webhook deliveries.",
                 "priority": "high",
-                "assignee": 5,
+                "assignees": [{"id": 5, "display_name": "Aria"}, {"id": 8, "display_name": "Nima"}],
                 "labels": [{"id": 2, "name": "Backend"}],
                 "sprint_number": 2,
                 "story_point": 5,
@@ -128,7 +130,7 @@ def board_cards(request, board_id):
     if error:
         return error
     if request.method == "GET":
-        cards = Card.objects.filter(board=board).select_related("board_list", "assignee").prefetch_related("labels", "checklist__items")
+        cards = Card.objects.filter(board=board).select_related("board_list").prefetch_related("assignees", "labels", "checklist__items")
         list_id = request.query_params.get("list_id")
         if list_id:
             try:
@@ -203,7 +205,7 @@ def board_cards(request, board_id):
                 "title": "Implement retries",
                 "description": "",
                 "priority": "medium",
-                "assignee": None,
+                "assignees": [],
                 "labels": [],
                 "sprint_number": 1,
                 "story_point": None,
@@ -224,8 +226,10 @@ def board_cards(request, board_id):
     summary="Update a card by ID",
     description=(
         "PATCH or PUT /api/boards/cards/{card_id}/. Writable fields: board_list_id, "
-        "title, description, priority, assignee_id, label_ids, sprint_number, "
+        "title, description, priority, assignee_ids, label_ids, sprint_number, "
         "story_point, position, due_date, and is_archived. position is a zero-based "
+        "assignee_ids is a list of owner/member user IDs; on PATCH omission preserves "
+        "the current assignees and an empty list clears them. "
         "index in the destination list. When moving to another list without a "
         "position, the card is appended; PATCH updates only supplied fields. "
         "PUT accepts the complete writable representation. Card number, creator, "
@@ -247,7 +251,7 @@ def board_cards(request, board_id):
                 "title": "Implement retries",
                 "description": "Add exponential backoff for failed webhook deliveries.",
                 "priority": "high",
-                "assignee_id": 5,
+                "assignee_ids": [5, 8],
                 "label_ids": [2],
                 "sprint_number": 2,
                 "story_point": 5,
@@ -264,7 +268,7 @@ def board_cards(request, board_id):
                 "title": "Implement retries",
                 "description": "Add exponential backoff for failed webhook deliveries.",
                 "priority": "high",
-                "assignee_id": 5,
+                "assignee_ids": [5, 8],
                 "label_ids": [2],
                 "sprint_number": 2,
                 "story_point": 5,
@@ -284,7 +288,7 @@ def board_cards(request, board_id):
                 "title": "Implement retries",
                 "description": "Add exponential backoff for failed webhook deliveries.",
                 "priority": "high",
-                "assignee": 5,
+                "assignees": [{"id": 5, "display_name": "Aria"}, {"id": 8, "display_name": "Nima"}],
                 "labels": [{"id": 2, "name": "Backend"}],
                 "sprint_number": 2,
                 "story_point": 5,
@@ -355,7 +359,7 @@ def card_detail(request, card_id):
     with transaction.atomic():
         Board.objects.select_for_update().get(pk=board.pk)
         locked_card = Card.objects.select_for_update().select_related(
-            "assignee", "board_list",
+            "board_list",
         ).get(pk=card.pk)
         serializer.instance = locked_card
 
@@ -416,7 +420,7 @@ def card_detail(request, card_id):
             "title": locked_card.title,
             "description": locked_card.description,
             "priority": locked_card.priority,
-            "assignee": (locked_card.assignee.display_name if locked_card.assignee else None),
+            "assignee": sorted(locked_card.assignees.values_list("pk", flat=True)),
             "board_list": locked_card.board_list.name,
             "position": locked_card.position,
             "sprint_number": locked_card.sprint_number,
@@ -448,7 +452,7 @@ def card_detail(request, card_id):
             "title": updated.title,
             "description": updated.description,
             "priority": updated.priority,
-            "assignee": (updated.assignee.display_name if updated.assignee else None),
+            "assignee": sorted(updated.assignees.values_list("pk", flat=True)),
             "board_list": updated.board_list.name,
             "position": updated.position,
             "sprint_number": updated.sprint_number,
@@ -808,6 +812,13 @@ def checklist_items(request, checklist_id):
             created_by_user=request.user,
         )
 
+        if item.is_completed:
+            item.completed_by_user = request.user
+            item.completed_at = timezone.now()
+            item.save(
+                update_fields=["completed_by_user", "completed_at", "updated_at"]
+            )
+
         ActivityService.log_card_event(
             card=checklist.card,
             actor=request.user,
@@ -816,6 +827,17 @@ def checklist_items(request, checklist_id):
             field_name="checklist_item",
             new_value=item.content,
         )
+
+        if item.is_completed:
+            ActivityService.log_card_event(
+                card=checklist.card,
+                actor=request.user,
+                action="card.checklist.item.completed",
+                description=f"Completed checklist item '{item.content}'.",
+                field_name="is_completed",
+                old_value=False,
+                new_value=True,
+            )
 
     return Response(
         ChecklistItemSerializer(item).data,

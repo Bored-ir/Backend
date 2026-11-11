@@ -44,6 +44,11 @@ class CardChecklistSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "created_at"]
 
 
+class AssigneeSummarySerializer(serializers.Serializer):
+    id = serializers.IntegerField(read_only=True)
+    display_name = serializers.CharField(read_only=True)
+
+
 class CommentSerializer(serializers.ModelSerializer):
     user_id = serializers.IntegerField(read_only=True)
     display_name = serializers.CharField(source="user.display_name", read_only=True)
@@ -69,11 +74,12 @@ class CardSerializer(serializers.ModelSerializer):
     board_id = serializers.IntegerField(read_only=True)
     card_number = serializers.IntegerField(read_only=True)
     board_list_id = serializers.PrimaryKeyRelatedField(source="board_list", queryset=BoardList.objects.all())
-    assignee_id = serializers.PrimaryKeyRelatedField(
-        source="assignee", queryset=User.objects.all(), required=False, allow_null=True,
-        default=None, write_only=True,
+    assignee_ids = serializers.PrimaryKeyRelatedField(
+        source="assignees", queryset=User.objects.all(), many=True,
+        required=False, default=list, write_only=True,
+        help_text="List of user IDs who belong to this board. An empty list removes all assignees.",
     )
-    assignee = serializers.IntegerField(source="assignee_id", read_only=True)
+    assignees = AssigneeSummarySerializer(many=True, read_only=True)
     labels = CardLabelSerializer(many=True, read_only=True)
     label_ids = serializers.PrimaryKeyRelatedField(
         many=True, queryset=CardLabel.objects.all(), required=False, default=list, write_only=True,
@@ -93,10 +99,10 @@ class CardSerializer(serializers.ModelSerializer):
         model = Card
         fields = [
             "id", "board_id", "card_number", "board_list_id", "title", "description", "priority",
-            "assignee", "assignee_id", "labels", "label_ids", "sprint_number", "story_point",
+            "assignees", "assignee_ids", "labels", "label_ids", "sprint_number", "story_point",
             "position", "due_date", "completed_at", "is_archived", "checklist", "created_at", "updated_at",
         ]
-        read_only_fields = ["id", "board_id", "card_number", "assignee", "completed_at", "created_at", "updated_at"]
+        read_only_fields = ["id", "board_id", "card_number", "assignees", "completed_at", "created_at", "updated_at"]
 
     @extend_schema_field(CardChecklistSerializer)
     def get_checklist(self, obj):
@@ -117,9 +123,20 @@ class CardSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"label_ids": "Choose labels from this board."})
         if len({label.pk for label in labels}) != len(labels):
             raise serializers.ValidationError({"label_ids": "Duplicate labels are not allowed."})
-        assignee = attrs.get("assignee", getattr(self.instance, "assignee", None))
-        if assignee and assignee.pk != board.owner_id and not board.memberships.filter(user=assignee).exists():
-            raise serializers.ValidationError({"assignee_id": "The assignee must belong to this board."})
+        assignees = attrs.get("assignees")
+        if assignees is not None:
+            assignee_ids = {user.pk for user in assignees}
+            if len(assignee_ids) != len(assignees):
+                raise serializers.ValidationError(
+                    {"assignee_ids": "Duplicate assignees are not allowed."}
+                )
+            allowed_ids = set(
+                board.memberships.values_list("user_id", flat=True)
+            ) | {board.owner_id}
+            if not assignee_ids.issubset(allowed_ids):
+                raise serializers.ValidationError(
+                    {"assignee_ids": "Every assignee must belong to this board."}
+                )
         sprint_number = attrs.get("sprint_number")
         if sprint_number is not None and sprint_number < 1:
             raise serializers.ValidationError({"sprint_number": "Sprint number must be positive."})
@@ -127,12 +144,15 @@ class CardSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         labels = validated_data.pop("label_ids", [])
+        assignees = validated_data.pop("assignees", [])
         card = Card.objects.create(**validated_data)
         card.labels.set(labels)
+        card.assignees.set(assignees)
         return card
 
     def update(self, instance, validated_data):
         labels = validated_data.pop("label_ids", serializers.empty)
+        assignees = validated_data.pop("assignees", serializers.empty)
         for field, value in validated_data.items():
             setattr(instance, field, value)
         if instance.board_list.list_type == BoardList.ListType.DONE:
@@ -144,4 +164,6 @@ class CardSerializer(serializers.ModelSerializer):
         instance.save()
         if labels is not serializers.empty:
             instance.labels.set(labels)
+        if assignees is not serializers.empty:
+            instance.assignees.set(assignees)
         return instance

@@ -28,3 +28,10 @@ class BoardActivitySerializer(serializers.ModelSerializer):
             "description",
             "created_at",
         ]
+
+
+class BoardActivityPageSerializer(serializers.Serializer):
+    count = serializers.IntegerField()
+    limit = serializers.IntegerField()
+    offset = serializers.IntegerField()
+    results = BoardActivitySerializer(many=True)

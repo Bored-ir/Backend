@@ -108,6 +108,9 @@ class ActivityService:
         for field, old_value in old_values.items():
             new_value = new_values.get(field)
 
+            if field == "position":
+                continue
+
             if old_value == new_value:
                 continue
 
