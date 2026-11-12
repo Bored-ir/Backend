@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.urls import include, path
 
-from rest_framework_simplejwt.views import TokenVerifyView
+from accounts.views.token import CustomTokenVerifyView
 
 from drf_spectacular.views import (
     SpectacularAPIView,
@@ -29,7 +29,7 @@ urlpatterns = [
     # JWT token verification
     path(
         "api/token/verify/",
-        TokenVerifyView.as_view(),
+        CustomTokenVerifyView.as_view(),
         name="token-verify",
     ),
     # API schema

@@ -1,10 +1,9 @@
-
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
 from boards.models import Board, BoardMember, Workspace
-
+from boards.services.activity_service import ActivityService
 
 class BoardService:
     """
@@ -106,7 +105,7 @@ class BoardService:
                 "Workspace not found."
             )
 
-        return Board.objects.create(
+        board = Board.objects.create(
             workspace=workspace,
             owner=user,
             current_sprint_number=1,
@@ -114,6 +113,16 @@ class BoardService:
             is_archived=False,
             **data,
         )
+
+        ActivityService.log_board(
+            board=board,
+            actor=user,
+            action="board.created",
+            description=f"Created board '{board.name}'.",
+            new_value=board.name,
+        )
+
+        return board
 
     @staticmethod
     @transaction.atomic
@@ -142,7 +151,7 @@ class BoardService:
             user=user,
             board_id=board_id,
         )
-
+        old_values = {field: getattr(board, field) for field in data}
         for field, value in data.items():
             setattr(board, field, value)
 
@@ -153,6 +162,23 @@ class BoardService:
                     "updated_at",
                 ]
             )
+            for field, old_value in old_values.items():
+                new_value = getattr(board, field)
+                if old_value == new_value:
+                    continue
+                ActivityService.log_board(
+                    board=board,
+                    actor=user,
+                    action=f"board.updated.{field}",
+                    description=(
+                        f"Changed board {field} "
+                        f"from '{old_value}' to '{new_value}'."
+                    ),
+                    field_name=field,
+                    old_value=old_value,
+                    new_value=new_value,
+                )
+        
 
         return board
 

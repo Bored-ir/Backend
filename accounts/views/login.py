@@ -3,16 +3,26 @@ from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import AllowAny
 from rest_framework_simplejwt.tokens import RefreshToken
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 
 from accounts.serializers.login import LoginSerializer
+from accounts.serializers.api_responses import LoginResponseSerializer
 
 class LoginView(GenericAPIView):
     permission_classes = [AllowAny]
     serializer_class = LoginSerializer
 
 
-    @extend_schema(tags=["Auth"])
+    @extend_schema(
+        tags=["Auth"],
+        summary="Log in",
+        description="Authenticates with phone number and password and returns access and refresh JWTs.",
+        request=LoginSerializer,
+        responses={
+            200: LoginResponseSerializer,
+            400: OpenApiResponse(description="Invalid credentials or disabled account."),
+        },
+    )
     def post(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
 

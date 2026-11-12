@@ -7,17 +7,40 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from boards.models import Board, BoardInvitation, BoardMember, Notification
+from boards.models import Board, BoardInvitation, BoardMember, Card, Notification
 from boards.serializers.invitation_serializers import (
-    BoardMemberRoleUpdateSerializer, NotificationSerializer,
-    PhoneInvitationCreateSerializer,
+    BoardMemberRoleUpdateSerializer, DetailResponseSerializer,
+    InvitationCreatedSerializer, InviteLinkAcceptedSerializer,
+    InviteLinkCreatedSerializer, MemberRoleResponseSerializer,
+    NotificationSerializer, PhoneInvitationCreateSerializer,
 )
 from boards.services.notification_service import notify_user
+from boards.services.activity_service import ActivityService
+
+
+def _unassign_member_from_board_cards(board, member, actor):
+    cards = Card.objects.filter(board=board, assignees=member).prefetch_related("assignees")
+    for card in cards:
+        old_names = sorted(card.assignees.values_list("display_name", flat=True))
+        card.assignees.remove(member)
+        new_names = sorted(card.assignees.values_list("display_name", flat=True))
+        ActivityService.log_card_event(
+            card=card,
+            actor=actor,
+            action="card.updated.assignee",
+            description=(
+                f"Updated assignees of card '{card.title}' because "
+                f"{member.display_name} left the board."
+            ),
+            field_name="assignee",
+            old_value=old_names,
+            new_value=new_names,
+        )
 
 
 def _can_manage_board(user, board):
@@ -39,8 +62,14 @@ def _get_managed_board(request, board_id):
 @extend_schema(
     tags=["Board Members"],
     summary="Update a board member's role",
+    description="Change a board member's role to admin or observer. The board owner cannot have their role changed. Only the owner or a board admin can perform this operation.",
     request=BoardMemberRoleUpdateSerializer,
-    responses={200: OpenApiResponse(description="Member role updated.")},
+    responses={
+        200: MemberRoleResponseSerializer,
+        400: OpenApiResponse(description="The owner role cannot be changed or the request is invalid."),
+        403: OpenApiResponse(description="Only the owner or a board admin can manage members."),
+        404: OpenApiResponse(description="Board or member not found."),
+    },
 )
 @api_view(["PATCH"])
 @permission_classes([IsAuthenticated])
@@ -63,15 +92,30 @@ def update_board_member_role(request, board_id, member_id):
     new_role = serializer.validated_data["role"]
     role_changed = member.role != new_role
     if role_changed:
+        old_role = member.role
         member.role = new_role
         member.save(update_fields=["role"])
+        ActivityService.log_board(
+            board=board,
+            actor=request.user,
+            action="board.member_role_changed",
+            description=(
+                f"Changed {member.user.display_name}'s role "
+                f"from '{old_role}' to '{new_role}'."
+            ),
+            field_name="role",
+            old_value=old_role,
+            new_value=new_role,
+        )
     else:
-        return Response({
-            "board_id": board.pk,
-            "member_id": member.user_id,
-            "role": member.role,
-            "role_display": member.get_role_display(),
-        })
+        return Response(
+            {
+                "board_id": board.pk,
+                "member_id": member.user_id,
+                "role": member.role,
+                "role_display": member.get_role_display(),
+            }
+        )
     notify_user(
         recipient=member.user,
         notification_type=Notification.Type.BOARD_MEMBER_ROLE_CHANGED,
@@ -89,6 +133,118 @@ def update_board_member_role(request, board_id, member_id):
 
 
 @extend_schema(
+    tags=["Board Members"],
+    summary="Remove a member from a board",
+    responses={
+        204: OpenApiResponse(description="Member removed."),
+        400: OpenApiResponse(description="The board owner cannot be removed."),
+        403: OpenApiResponse(description="Permission denied."),
+        404: OpenApiResponse(description="Board or member not found."),
+    },
+)
+@api_view(["DELETE"])
+@permission_classes([IsAuthenticated])
+def remove_board_member(request, board_id, member_id):
+
+    board, error = _get_managed_board(request, board_id)
+    if error:
+        return error
+
+    if member_id == board.owner_id:
+        return Response(
+            {"detail": "The board owner cannot be removed."},
+            status=400,
+        )
+
+    with transaction.atomic():
+
+        member = (
+            BoardMember.objects.select_for_update()
+            .select_related("user")
+            .filter(board=board, user_id=member_id)
+            .first()
+        )
+
+        if member is None:
+            return Response(
+                {"detail": "Board member not found."},
+                status=404,
+            )
+
+        member_name = member.user.display_name
+
+        ActivityService.log_board(
+            board=board,
+            actor=request.user,
+            action="board.member_removed",
+            description=f"Removed {member_name} from the board.",
+            field_name="member",
+            old_value=member_name,
+        )
+
+        _unassign_member_from_board_cards(board, member.user, request.user)
+        member.delete()
+
+    return Response(status=204)
+
+
+@extend_schema(
+    tags=["Board Members"],
+    summary="Leave a board",
+    responses={
+        204: OpenApiResponse(description="Successfully left the board."),
+        400: OpenApiResponse(description="Board owner cannot leave."),
+        404: OpenApiResponse(description="Board or membership not found."),
+    },
+)
+@api_view(["DELETE"])
+@permission_classes([IsAuthenticated])
+def leave_board(request, board_id):
+
+    board = Board.objects.filter(pk=board_id).first()
+
+    if board is None:
+        return Response(
+            {"detail": "Board not found."},
+            status=404,
+        )
+
+    if board.owner_id == request.user.id:
+        return Response(
+            {"detail": "The board owner cannot leave their own board."},
+            status=400,
+        )
+
+    with transaction.atomic():
+
+        membership = (
+            BoardMember.objects.select_for_update()
+            .filter(board=board, user=request.user)
+            .first()
+        )
+
+        if membership is None:
+            return Response(
+                {"detail": "You are not a member of this board."},
+                status=404,
+            )
+
+        ActivityService.log_board(
+            board=board,
+            actor=request.user,
+            action="board.member_left",
+            description=f"{request.user.display_name} left the board.",
+            field_name="member",
+            old_value=request.user.display_name,
+        )
+
+        _unassign_member_from_board_cards(board, request.user, request.user)
+        membership.delete()
+
+    return Response(status=204)
+
+
+@extend_schema(
     tags=["Invitations"],
     summary="Invite an existing user to a board by phone number",
     description=(
@@ -97,7 +253,7 @@ def update_board_member_role(request, board_id, member_id):
     ),
     request=PhoneInvitationCreateSerializer,
     responses={
-        201: OpenApiResponse(description="Invitation created."),
+        201: InvitationCreatedSerializer,
         400: OpenApiResponse(description="Invalid phone number."),
         403: OpenApiResponse(description="Not allowed to invite to this board."),
         404: OpenApiResponse(description="Board or account not found."),
@@ -138,7 +294,17 @@ def invite_by_phone(request, board_id):
     return Response({"invitation_id": invitation.id, "status": invitation.status}, status=201)
 
 
-@extend_schema(tags=["Invitations"])
+@extend_schema(
+    tags=["Invitations"],
+    summary="Create a board invite link",
+    description="Creates a seven-day invite link. Only the board owner or an admin can create a link.",
+    request=None,
+    responses={
+        201: InviteLinkCreatedSerializer,
+        403: OpenApiResponse(description="Only the board owner or an admin can manage invitations."),
+        404: OpenApiResponse(description="Board not found."),
+    },
+)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def create_invite_link(request, board_id):
@@ -158,7 +324,17 @@ def create_invite_link(request, board_id):
     }, status=201)
 
 
-@extend_schema(tags=["Invitations"])
+@extend_schema(
+    tags=["Invitations"],
+    summary="Accept a phone invitation",
+    description="Accepts a pending invitation addressed to the authenticated user. The new board role is observer.",
+    request=None,
+    responses={
+        200: DetailResponseSerializer,
+        404: OpenApiResponse(description="Invitation not found or no longer pending."),
+        410: OpenApiResponse(description="Invitation has expired."),
+    },
+)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def accept_invitation(request, invitation_id):
@@ -174,9 +350,24 @@ def accept_invitation(request, invitation_id):
             invitation.status = BoardInvitation.Status.EXPIRED
             invitation.save(update_fields=["status"])
             return Response({"detail": "Invitation has expired."}, status=410)
-        BoardMember.objects.get_or_create(
-            board=invitation.board, user=request.user,
-            defaults={"role": BoardMember.Role.OBSERVER, "invited_by_user": invitation.invited_by},
+        membership, created = BoardMember.objects.get_or_create(
+        board=invitation.board,
+        user=request.user,
+        defaults={
+            "role": BoardMember.Role.OBSERVER,
+            "invited_by_user": invitation.invited_by,
+        },
+    )
+
+    if created:
+        ActivityService.log_board(
+            board=invitation.board,
+            actor=request.user,
+            action="board.member_joined",
+            description=(
+                f"{request.user.display_name} joined the board."
+            ),
+            new_value=request.user.display_name,
         )
         invitation.status = BoardInvitation.Status.ACCEPTED
         invitation.responded_at = timezone.now()
@@ -193,7 +384,17 @@ def accept_invitation(request, invitation_id):
     return Response({"detail": "Invitation accepted."})
 
 
-@extend_schema(tags=["Invitations"])
+@extend_schema(
+    tags=["Invitations"],
+    summary="Reject a phone invitation",
+    description="Rejects a pending invitation addressed to the authenticated user.",
+    request=None,
+    responses={
+        200: DetailResponseSerializer,
+        404: OpenApiResponse(description="Invitation not found or no longer pending."),
+        410: OpenApiResponse(description="Invitation has expired."),
+    },
+)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def reject_invitation(request, invitation_id):
@@ -224,7 +425,16 @@ def reject_invitation(request, invitation_id):
     return Response({"detail": "Invitation rejected."})
 
 
-@extend_schema(tags=["Notifications"])
+@extend_schema(
+    tags=["Notifications"],
+    summary="List my notifications",
+    description="Returns notifications for the authenticated user. Optionally filter by a notification type.",
+    parameters=[OpenApiParameter("type", str, required=False, description="Notification type value.")],
+    responses={
+        200: NotificationSerializer(many=True),
+        400: OpenApiResponse(description="Unknown notification type."),
+    },
+)
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def list_notifications(request):
@@ -240,7 +450,16 @@ def list_notifications(request):
     return Response(NotificationSerializer(qs, many=True).data)
 
 
-@extend_schema(tags=["Notifications"])
+@extend_schema(
+    tags=["Notifications"],
+    summary="Mark a notification as read",
+    description="Marks one notification belonging to the authenticated user as read.",
+    request=None,
+    responses={
+        200: DetailResponseSerializer,
+        404: OpenApiResponse(description="Notification not found."),
+    },
+)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def mark_notification_read(request, notification_id):
@@ -256,7 +475,17 @@ def mark_notification_read(request, notification_id):
     return Response({"detail": "Notification marked as read."})
 
 
-@extend_schema(tags=["Invitations"])
+@extend_schema(
+    tags=["Invitations"],
+    summary="Accept a board invite link",
+    description="Accepts a valid, unexpired invite link for the authenticated user. The new board role is observer.",
+    request=None,
+    responses={
+        200: InviteLinkAcceptedSerializer,
+        404: OpenApiResponse(description="Invite link is invalid or already used."),
+        410: OpenApiResponse(description="Invite link has expired."),
+    },
+)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def accept_invite_link(request, token):
@@ -272,9 +501,22 @@ def accept_invite_link(request, token):
             invitation.status = BoardInvitation.Status.EXPIRED
             invitation.save(update_fields=["status"])
             return Response({"detail": "Invite link has expired."}, status=410)
-        BoardMember.objects.get_or_create(
-            board=invitation.board, user=request.user,
-            defaults={"role": BoardMember.Role.OBSERVER, "invited_by_user": invitation.invited_by},
+        membership, created = BoardMember.objects.get_or_create(
+        board=invitation.board,
+        user=request.user,
+        defaults={
+            "role": BoardMember.Role.OBSERVER,
+            "invited_by_user": invitation.invited_by,
+        },
+    )
+
+    if created:
+        ActivityService.log_board(
+            board=invitation.board,
+            actor=request.user,
+            action="board.member_joined",
+            description=f"{request.user.display_name} joined the board.",
+            new_value=request.user.display_name,
         )
         invitation.status = BoardInvitation.Status.ACCEPTED
         invitation.invited_user = request.user

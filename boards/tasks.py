@@ -25,7 +25,7 @@ def send_due_card_reminders():
         for reminder in reminders:
             card = reminder.card
             if (
-                card.assignee_id != reminder.user_id
+                not card.assignees.filter(pk=reminder.user_id).exists()
                 or card.due_date is None
                 or card.due_date <= now
                 or card.completed_at is not None

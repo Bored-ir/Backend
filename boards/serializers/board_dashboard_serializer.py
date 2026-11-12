@@ -1,5 +1,6 @@
 
 from rest_framework import serializers
+from drf_spectacular.utils import extend_schema_field
 
 from boards.models import Board
 
@@ -43,6 +44,7 @@ class BoardDashboardItemSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = fields
 
+    @extend_schema_field(serializers.ChoiceField(choices=("manageable", "view_only")))
     def get_access_label(self, obj):
         user = self.context["request"].user
 
@@ -54,6 +56,7 @@ class BoardDashboardItemSerializer(serializers.ModelSerializer):
 
         return "view_only"
 
+    @extend_schema_field(serializers.IntegerField())
     def get_other_people_count(self, obj):
         return max(obj.total_people_count - 1, 0)
 

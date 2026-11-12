@@ -27,3 +27,28 @@ class NotificationSerializer(serializers.Serializer):
     actor_name = serializers.CharField(source="actor.display_name", read_only=True, allow_null=True)
     created_at = serializers.DateTimeField(read_only=True)
     read_at = serializers.DateTimeField(read_only=True)
+
+
+class InvitationCreatedSerializer(serializers.Serializer):
+    invitation_id = serializers.IntegerField(read_only=True)
+    status = serializers.CharField(read_only=True)
+
+
+class InviteLinkCreatedSerializer(serializers.Serializer):
+    url = serializers.URLField(read_only=True)
+    expires_at = serializers.DateTimeField(read_only=True)
+
+
+class MemberRoleResponseSerializer(serializers.Serializer):
+    board_id = serializers.IntegerField(read_only=True)
+    member_id = serializers.IntegerField(read_only=True)
+    role = serializers.CharField(read_only=True)
+    role_display = serializers.CharField(read_only=True)
+
+
+class DetailResponseSerializer(serializers.Serializer):
+    detail = serializers.CharField(read_only=True)
+
+
+class InviteLinkAcceptedSerializer(DetailResponseSerializer):
+    board_id = serializers.IntegerField(read_only=True)

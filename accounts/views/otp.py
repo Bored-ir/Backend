@@ -3,9 +3,10 @@ from rest_framework.generics import CreateAPIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import AllowAny
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
 
 from accounts.serializers.otp import SendOTPSerializer
+from accounts.serializers.api_responses import MessageResponseSerializer
 from accounts.services.otp_service import OTPService, send_otp_sms
 
 from rest_framework.exceptions import ValidationError
@@ -15,11 +16,23 @@ from accounts.services.captcha_service import CaptchaService
 logger = logging.getLogger(__name__)
 
 
+@extend_schema_view(
+    post=extend_schema(
+        tags=["OTP"],
+        summary="Send a registration OTP",
+        description="Verifies the CAPTCHA challenge and sends a registration OTP to the supplied phone number.",
+        request=SendOTPSerializer,
+        responses={
+            200: MessageResponseSerializer,
+            400: OpenApiResponse(description="Invalid phone number or CAPTCHA challenge."),
+            502: OpenApiResponse(description="OTP SMS could not be sent."),
+        },
+    )
+)
 class SendOTPView(CreateAPIView):
     serializer_class = SendOTPSerializer
     permission_classes = [AllowAny]
 
-    @extend_schema(tags=["OTP"])
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)

@@ -215,9 +215,9 @@ class BoardCardSerializer(serializers.ModelSerializer):
 
     created_by_user = UserSummarySerializer(read_only=True)
 
-    assignee = UserSummarySerializer(
+    assignees = UserSummarySerializer(
+        many=True,
         read_only=True,
-        allow_null=True,
     )
 
     priority_display = serializers.SerializerMethodField()
@@ -244,7 +244,7 @@ class BoardCardSerializer(serializers.ModelSerializer):
             "title",
             "description",
             "created_by_user",
-            "assignee",
+            "assignees",
             "labels",
             "priority",
             "priority_display",
@@ -273,6 +273,7 @@ class BoardCardSerializer(serializers.ModelSerializer):
     # PRIORITY
     # -----------------------------------------------------
 
+    @extend_schema_field(serializers.CharField())
     def get_priority_display(self, obj):
         return obj.get_priority_display()
 
@@ -280,9 +281,11 @@ class BoardCardSerializer(serializers.ModelSerializer):
     # COMPLETION AND DONE LABEL
     # -----------------------------------------------------
 
+    @extend_schema_field(serializers.BooleanField())
     def get_is_completed(self, obj):
         return obj.board_list.list_type == BoardList.ListType.DONE
 
+    @extend_schema_field(DoneLabelSummarySerializer(allow_null=True))
     def get_done_label(self, obj):
         is_completed = (
             obj.board_list.list_type == BoardList.ListType.DONE
@@ -317,12 +320,15 @@ class BoardCardSerializer(serializers.ModelSerializer):
 
         return items
 
+    @extend_schema_field(serializers.IntegerField())
     def get_checklist_count(self, obj):
         return len(self._get_checklists(obj))
 
+    @extend_schema_field(serializers.IntegerField())
     def get_checklist_items_total(self, obj):
         return len(self._get_checklist_items(obj))
 
+    @extend_schema_field(serializers.IntegerField())
     def get_checklist_items_completed(self, obj):
         items = self._get_checklist_items(obj)
 
@@ -330,6 +336,7 @@ class BoardCardSerializer(serializers.ModelSerializer):
             1 for item in items if item.is_completed
         )
 
+    @extend_schema_field(serializers.FloatField())
     def get_checklist_progress_percentage(self, obj):
         items = self._get_checklist_items(obj)
 
@@ -349,6 +356,7 @@ class BoardCardSerializer(serializers.ModelSerializer):
     # TASK TIME INFORMATION
     # -----------------------------------------------------
 
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_task_duration_seconds(self, obj):
         """
         Planned duration:
@@ -362,6 +370,7 @@ class BoardCardSerializer(serializers.ModelSerializer):
             (obj.due_date - obj.created_at).total_seconds()
         )
 
+    @extend_schema_field(serializers.IntegerField())
     def get_elapsed_seconds(self, obj):
         """
         Time passed since card creation.
@@ -374,6 +383,7 @@ class BoardCardSerializer(serializers.ModelSerializer):
             0,
         )
 
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_time_remaining_seconds(self, obj):
         """
         Positive: time remaining.
@@ -388,6 +398,7 @@ class BoardCardSerializer(serializers.ModelSerializer):
             (obj.due_date - timezone.now()).total_seconds()
         )
 
+    @extend_schema_field(serializers.BooleanField())
     def get_is_overdue(self, obj):
         is_completed = (
             obj.board_list.list_type == BoardList.ListType.DONE
@@ -432,6 +443,7 @@ class BoardListWithCardsSerializer(serializers.ModelSerializer):
 
         read_only_fields = fields
 
+    @extend_schema_field(serializers.CharField())
     def get_list_type_display(self, obj):
         return obj.get_list_type_display()
 

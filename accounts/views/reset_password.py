@@ -4,14 +4,25 @@ from rest_framework.generics import CreateAPIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import AllowAny
-from drf_yasg.utils import swagger_auto_schema
-from django.utils.decorators import method_decorator
+from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
 
 
 from accounts.models import User, OTP
 from accounts.serializers.reset_password import ResetPasswordSerializer
+from accounts.serializers.api_responses import MessageResponseSerializer
 
-@method_decorator(name='post',decorator=swagger_auto_schema(tags=["Password"]))
+@extend_schema_view(
+    post=extend_schema(
+        tags=["Password"],
+        summary="Reset password",
+        description="Sets a new password using a recently verified OTP for the supplied phone number.",
+        request=ResetPasswordSerializer,
+        responses={
+            200: MessageResponseSerializer,
+            400: OpenApiResponse(description="No valid verified OTP exists, it expired, or password data is invalid."),
+        },
+    )
+)
 class ResetPasswordView(CreateAPIView):
     serializer_class = ResetPasswordSerializer
     permission_classes = [AllowAny]

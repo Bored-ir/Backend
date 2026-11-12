@@ -3,17 +3,29 @@ from rest_framework.generics import CreateAPIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import AllowAny
-from drf_yasg.utils import swagger_auto_schema
-from django.utils.decorators import method_decorator
+from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
 
 
 from accounts.serializers.password_forgot import ForgotPasswordSerializer
+from accounts.serializers.api_responses import MessageResponseSerializer
 from accounts.services.otp_service import OTPService, send_otp_sms
 
 logger = logging.getLogger(__name__)
 
 
-@method_decorator(name='post',decorator=swagger_auto_schema(tags=["Password"]))
+@extend_schema_view(
+    post=extend_schema(
+        tags=["Password"],
+        summary="Request a password-reset OTP",
+        description="Sends a password-reset OTP to an existing account's phone number.",
+        request=ForgotPasswordSerializer,
+        responses={
+            200: MessageResponseSerializer,
+            400: OpenApiResponse(description="Phone number is invalid or no account exists."),
+            502: OpenApiResponse(description="OTP SMS could not be sent."),
+        },
+    )
+)
 class ForgotPasswordView(CreateAPIView):
     serializer_class = ForgotPasswordSerializer
     permission_classes = [AllowAny]

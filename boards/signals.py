@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from django.db.models.signals import post_save, pre_save
+from django.db.models.signals import m2m_changed, post_save, pre_save
 from django.dispatch import receiver
 from django.utils import timezone
 
@@ -18,7 +18,7 @@ def remember_card_notification_fields(sender, instance, **kwargs):
         instance._notification_previous = None
         return
     instance._notification_previous = sender.objects.filter(pk=instance.pk).values(
-        "assignee_id", "due_date", "completed_at", "is_archived",
+        "due_date", "completed_at", "is_archived",
     ).first()
 
 
@@ -28,42 +28,15 @@ def notify_card_assignment_and_sync_reminders(sender, instance, created, raw=Fal
         return
 
     previous = getattr(instance, "_notification_previous", None)
-    old_assignee_id = previous["assignee_id"] if previous else None
-    assignment_changed = instance.assignee_id != old_assignee_id
     due_date_changed = created or (previous and instance.due_date != previous["due_date"])
-    access_or_due_changed = created or assignment_changed or due_date_changed
+    completion_changed = created or (previous and instance.completed_at != previous["completed_at"])
+    archive_changed = created or (previous and instance.is_archived != previous["is_archived"])
     reminders = CardReminder.objects.filter(card=instance)
 
-    if assignment_changed and old_assignee_id:
-        reminders.filter(user_id=old_assignee_id, status=CardReminder.Status.PENDING).update(
-            status=CardReminder.Status.CANCELLED
-        )
-
-    if instance.assignee_id and assignment_changed:
-        board = instance.board_list.board
-        notify_user(
-            recipient=instance.assignee,
-            notification_type=Notification.Type.CARD_ASSIGNED,
-            title="Card assigned to you",
-            message=f"{instance.title} was assigned to you in {board.name}.",
-            board=board,
-            card=instance,
-        )
-
-    if not instance.assignee_id or not instance.due_date or instance.completed_at or instance.is_archived:
+    if not instance.due_date or instance.completed_at or instance.is_archived:
         reminders.filter(status=CardReminder.Status.PENDING).update(
             status=CardReminder.Status.CANCELLED
         )
-        return
-    preference, _ = NotificationPreference.objects.get_or_create(user_id=instance.assignee_id)
-    custom_reminder = reminders.filter(
-        user_id=instance.assignee_id, is_default=False,
-    ).order_by("-created_at").first()
-    if custom_reminder and not custom_reminder.is_enabled:
-        reminders.filter(
-            user_id=instance.assignee_id, is_default=True,
-            status=CardReminder.Status.PENDING,
-        ).update(status=CardReminder.Status.CANCELLED)
         return
     if instance.due_date <= timezone.now():
         reminders.filter(status=CardReminder.Status.PENDING).update(
@@ -71,76 +44,119 @@ def notify_card_assignment_and_sync_reminders(sender, instance, created, raw=Fal
         )
         return
 
-    if not access_or_due_changed:
+    if not (due_date_changed or completion_changed or archive_changed):
         return
 
-    if due_date_changed or assignment_changed:
-        reminders.filter(
-            user_id=instance.assignee_id,
-            status__in=[CardReminder.Status.PENDING, CardReminder.Status.SENT],
-            days_before_due__isnull=False,
-        ).update(
-            status=CardReminder.Status.PENDING,
-            sent_at=None,
+    for user_id in instance.assignees.values_list("pk", flat=True):
+        _sync_assignee_reminder(
+            instance,
+            user_id,
+            reset_sent=bool(due_date_changed),
         )
 
+
+def _sync_assignee_reminder(card, user_id, reset_sent=False):
+    reminders = CardReminder.objects.filter(card=card, user_id=user_id)
+    if (
+        card.due_date is None
+        or card.due_date <= timezone.now()
+        or card.completed_at is not None
+        or card.is_archived
+    ):
+        reminders.filter(status=CardReminder.Status.PENDING).update(
+            status=CardReminder.Status.CANCELLED
+        )
+        return
+
+    preference, _ = NotificationPreference.objects.get_or_create(user_id=user_id)
+    custom = reminders.filter(is_default=False).order_by("-created_at").first()
+    if custom and not custom.is_enabled:
+        reminders.filter(is_default=True, status=CardReminder.Status.PENDING).update(
+            status=CardReminder.Status.CANCELLED
+        )
+        return
+
+    if reset_sent:
+        reminders.filter(
+            status__in=[CardReminder.Status.PENDING, CardReminder.Status.SENT],
+            days_before_due__isnull=False,
+        ).update(status=CardReminder.Status.PENDING, sent_at=None)
+
     configured = list(reminders.filter(
-        user_id=instance.assignee_id,
         status=CardReminder.Status.PENDING,
         days_before_due__isnull=False,
         is_enabled=True,
     ).order_by("-is_default", "-created_at"))
     if configured:
         for reminder in configured:
-            reminder.remind_at = _schedule_time(instance.due_date, reminder.days_before_due)
+            reminder.remind_at = _schedule_time(card.due_date, reminder.days_before_due)
             reminder.save(update_fields=["remind_at"])
-        # A user-configured reminder replaces the default one-day reminder.
-        custom_exists = any(not reminder.is_default for reminder in configured)
-        if custom_exists:
-            reminders.filter(
-                user_id=instance.assignee_id,
-                is_default=True,
-                status=CardReminder.Status.PENDING,
-            ).update(status=CardReminder.Status.CANCELLED)
+        if any(not reminder.is_default for reminder in configured):
+            reminders.filter(is_default=True, status=CardReminder.Status.PENDING).update(
+                status=CardReminder.Status.CANCELLED
+            )
         return
 
     if not preference.card_reminders_enabled:
-        reminders.filter(user_id=instance.assignee_id, is_default=True,
-                         status=CardReminder.Status.PENDING).update(
+        reminders.filter(is_default=True, status=CardReminder.Status.PENDING).update(
             status=CardReminder.Status.CANCELLED, is_enabled=False,
         )
         return
 
-    if instance.due_date <= timezone.now():
-        return
-
-    default_reminder = reminders.filter(
-        user_id=instance.assignee_id, is_default=True,
-    ).order_by("-created_at").first()
     days_before_due = preference.card_reminder_days_before
     defaults = {
-        "remind_at": _schedule_time(instance.due_date, days_before_due),
+        "remind_at": _schedule_time(card.due_date, days_before_due),
         "days_before_due": days_before_due,
         "status": CardReminder.Status.PENDING,
         "is_enabled": True,
         "sent_at": None,
     }
+    default_reminder = reminders.filter(is_default=True).order_by("-created_at").first()
     if default_reminder:
         for field, value in defaults.items():
             setattr(default_reminder, field, value)
         default_reminder.save(update_fields=list(defaults))
-        reminders.filter(
-            user_id=instance.assignee_id,
-            is_default=True,
-            status=CardReminder.Status.PENDING,
-        ).exclude(pk=default_reminder.pk).update(status=CardReminder.Status.CANCELLED)
+        reminders.filter(is_default=True, status=CardReminder.Status.PENDING).exclude(
+            pk=default_reminder.pk
+        ).update(status=CardReminder.Status.CANCELLED)
     else:
         CardReminder.objects.create(
-            card=instance,
-            user=instance.assignee,
+            card=card,
+            user_id=user_id,
             is_default=True,
             **defaults,
         )
+
+
+@receiver(m2m_changed, sender=Card.assignees.through)
+def notify_and_sync_card_assignees(sender, instance, action, reverse, model, pk_set, **kwargs):
+    if reverse or not isinstance(instance, Card):
+        return
+    if action == "pre_clear":
+        instance._assignees_before_clear = set(instance.assignees.values_list("pk", flat=True))
+        return
+    if action in {"post_remove", "post_clear"}:
+        removed_ids = pk_set or getattr(instance, "_assignees_before_clear", set())
+        CardReminder.objects.filter(
+            card=instance,
+            user_id__in=removed_ids,
+            status=CardReminder.Status.PENDING,
+        ).update(status=CardReminder.Status.CANCELLED)
+        return
+    if action != "post_add" or not pk_set:
+        return
+
+    board = instance.board_list.board
+    for user in model.objects.filter(pk__in=pk_set):
+        notify_user(
+            recipient=user,
+            notification_type=Notification.Type.CARD_ASSIGNED,
+            title="Card assigned to you",
+            message=f"{instance.title} was assigned to you in {board.name}.",
+            board=board,
+            card=instance,
+        )
+        _sync_assignee_reminder(instance, user.pk)
 
 
 @receiver(post_save, sender=Comment)
@@ -148,15 +164,14 @@ def notify_assignee_about_card_comment(sender, instance, created, raw=False, **k
     if not created or raw:
         return
     card = instance.card
-    if card.assignee_id is None or card.assignee_id == instance.user_id:
-        return
     board = card.board_list.board
-    notify_user(
-        recipient=card.assignee,
-        notification_type=Notification.Type.CARD_COMMENT,
-        title="New comment on your assigned card",
-        message=f"{instance.user.display_name} commented on {card.title} in {board.name}.",
-        actor=instance.user,
-        board=board,
-        card=card,
-    )
+    for assignee in card.assignees.exclude(pk=instance.user_id):
+        notify_user(
+            recipient=assignee,
+            notification_type=Notification.Type.CARD_COMMENT,
+            title="New comment on your assigned card",
+            message=f"{instance.user.display_name} commented on {card.title} in {board.name}.",
+            actor=instance.user,
+            board=board,
+            card=card,
+        )

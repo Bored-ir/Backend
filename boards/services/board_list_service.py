@@ -17,6 +17,7 @@ from boards.models import (
     CardLabel,
 )
 
+from boards.services.activity_service import ActivityService
 
 class BoardListService:
 
@@ -120,12 +121,12 @@ class BoardListService:
             .select_related(
                 "board_list",
                 "created_by_user",
-                "assignee",
                 "label_of_done",
             )
             .prefetch_related(
                 "checklist__items",
                 "labels",
+                "assignees",
             )
             .order_by("position", "id")
         )
@@ -509,6 +510,13 @@ class BoardListService:
 
         BoardListService._validate_model(board_list)
         board_list.save()
+        ActivityService.log_board(
+            board=board,
+            actor=user,
+            action="list.created",
+            description=f"Created list '{board_list.name}'.",
+            new_value=board_list.name,
+        )
 
         return BoardListService._get_list_with_cards(
             board_list,
@@ -573,12 +581,37 @@ class BoardListService:
             raise ValidationError({
                 "detail": "Provide at least name or position to update."
             })
+        old_values = {
+            field: getattr(board_list, field)
+            for field in validated_data
+        }
 
         for field, value in validated_data.items():
             setattr(board_list, field, value)
 
         BoardListService._validate_model(board_list)
         board_list.save()
+
+        for field, old_value in old_values.items():
+
+            new_value = getattr(board_list, field)
+
+            if field == "position" or old_value == new_value:
+                continue
+
+            ActivityService.log_board(
+                board=board,
+                actor=user,
+                action=f"list.updated.{field}",
+                description=(
+                    f"Changed {field} of list "
+                    f"'{board_list.name}' "
+                    f"from '{old_value}' to '{new_value}'."
+                ),
+                field_name=field,
+                old_value=old_value,
+                new_value=new_value,
+            )
 
         return BoardListService._get_list_with_cards(
             board_list,
@@ -620,6 +653,16 @@ class BoardListService:
         # Explicitly delete all cards in this list first.
         # Their dependent records are handled by their
         # existing ForeignKey on_delete configurations.
+        ActivityService.log_board(
+            board=board,
+            actor=user,
+            action="list.deleted",
+            description=(
+                f"Deleted list '{board_list.name}' "
+                f"and its {board_list.cards.count()} cards."
+            ),
+            old_value=board_list.name,
+        )
         board_list.cards.all().delete()
 
         # Delete the list itself.
