@@ -1,3 +1,4 @@
+
 from collections.abc import Mapping
 
 from django.contrib.auth import get_user_model
@@ -25,10 +26,7 @@ User = get_user_model()
 
 class StrictSerializer(serializers.Serializer):
     """
-    Reject fields that are not explicitly declared in the serializer.
-
-    This prevents clients from sending unsupported fields such as
-    cards when creating or updating a board list.
+    Reject fields that are not explicitly declared.
     """
 
     def to_internal_value(self, data):
@@ -71,9 +69,13 @@ class DoneLabelSummarySerializer(serializers.ModelSerializer):
 
 
 class CardLabelSummarySerializer(serializers.ModelSerializer):
+
     class Meta:
         model = CardLabel
-        fields = ("id", "name")
+        fields = (
+            "id",
+            "name",
+        )
         read_only_fields = fields
 
 
@@ -103,6 +105,24 @@ class BoardListQuerySerializer(serializers.Serializer):
     story_point = serializers.IntegerField(
         required=False,
         min_value=0,
+    )
+
+
+# =========================================================
+# BOARD STATUS QUERY PARAMETERS
+# =========================================================
+
+class BoardStatusQuerySerializer(serializers.Serializer):
+    """
+    Optional sprint selection.
+
+    If sprint_number is not provided, the service calculates
+    the current sprint from the board's original sprint start.
+    """
+
+    sprint_number = serializers.IntegerField(
+        required=False,
+        min_value=1,
     )
 
 
@@ -157,7 +177,50 @@ class BoardCapacitySerializer(serializers.Serializer):
     percentage = serializers.FloatField(allow_null=True)
 
 
+class SprintCardStatusSerializer(serializers.ModelSerializer):
+    """
+    Compact card information for the selected sprint.
+    """
+
+    is_completed = serializers.SerializerMethodField()
+    priority_display = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Card
+
+        fields = (
+            "id",
+            "card_number",
+            "title",
+            "description",
+            "sprint_number",
+            "priority",
+            "priority_display",
+            "story_point",
+            "position",
+            "due_date",
+            "completed_at",
+            "is_completed",
+            "created_at",
+            "updated_at",
+        )
+
+        read_only_fields = fields
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_is_completed(self, obj):
+        return obj.completed_at is not None
+
+    @extend_schema_field(serializers.CharField())
+    def get_priority_display(self, obj):
+        return obj.get_priority_display()
+
+
 class BoardStatusResponseSerializer(serializers.Serializer):
+
+    # -----------------------------------------------------
+    # BOARD INFORMATION
+    # -----------------------------------------------------
 
     board_id = serializers.IntegerField()
     board_name = serializers.CharField()
@@ -169,20 +232,67 @@ class BoardStatusResponseSerializer(serializers.Serializer):
 
     board_created_at = serializers.DateTimeField()
 
+    # -----------------------------------------------------
+    # SPRINT INFORMATION
+    # -----------------------------------------------------
+
     sprint_number = serializers.IntegerField()
+
+    calculated_current_sprint_number = serializers.IntegerField()
+
+    sprint_number_source = serializers.ChoiceField(
+        choices=("calculated", "query"),
+    )
+
+    selected_sprint_is_current = serializers.BooleanField()
+
     sprint_duration_days = serializers.IntegerField()
-    sprint_start_at = serializers.DateTimeField(allow_null=True)
+
+    board_sprint_start_at = serializers.DateTimeField()
+
+    sprint_start_at = serializers.DateTimeField()
+
+    days_since_sprint_start = serializers.IntegerField()
+
+    # -----------------------------------------------------
+    # SELECTED SPRINT TIMING
+    # -----------------------------------------------------
 
     elapsed_seconds = serializers.IntegerField()
     elapsed_days = serializers.IntegerField()
-    sprint_day = serializers.IntegerField(allow_null=True)
+
+    sprint_day = serializers.IntegerField()
+
     remaining_days = serializers.IntegerField()
+
     elapsed_percentage = serializers.FloatField()
+
+    is_sprint_started = serializers.BooleanField()
+
     is_sprint_overdue = serializers.BooleanField()
 
+    # -----------------------------------------------------
+    # PROGRESS
+    # -----------------------------------------------------
+
     sprint_progress = BoardProgressSerializer()
+
     board_progress = BoardProgressSerializer()
+
+    # -----------------------------------------------------
+    # CAPACITY
+    # -----------------------------------------------------
+
     capacity = BoardCapacitySerializer()
+
+    # -----------------------------------------------------
+    # SELECTED SPRINT CARDS
+    # -----------------------------------------------------
+
+    sprint_cards = SprintCardStatusSerializer(
+        many=True,
+        read_only=True,
+    )
 
 
 # =========================================================
@@ -193,6 +303,7 @@ class BoardSummarySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Board
+
         fields = (
             "id",
             "name",
@@ -204,6 +315,7 @@ class BoardSummarySerializer(serializers.ModelSerializer):
             "sprint_capacity",
             "is_active",
         )
+
         read_only_fields = fields
 
 
@@ -221,18 +333,27 @@ class BoardCardSerializer(serializers.ModelSerializer):
     )
 
     priority_display = serializers.SerializerMethodField()
+
     is_completed = serializers.SerializerMethodField()
+
     done_label = serializers.SerializerMethodField()
+
     labels = serializers.SerializerMethodField()
 
     checklist_count = serializers.SerializerMethodField()
+
     checklist_items_total = serializers.SerializerMethodField()
+
     checklist_items_completed = serializers.SerializerMethodField()
+
     checklist_progress_percentage = serializers.SerializerMethodField()
 
     task_duration_seconds = serializers.SerializerMethodField()
+
     elapsed_seconds = serializers.SerializerMethodField()
+
     time_remaining_seconds = serializers.SerializerMethodField()
+
     is_overdue = serializers.SerializerMethodField()
 
     class Meta:
@@ -283,15 +404,12 @@ class BoardCardSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.BooleanField())
     def get_is_completed(self, obj):
-        return obj.board_list.list_type == BoardList.ListType.DONE
+        return obj.completed_at is not None
 
     @extend_schema_field(DoneLabelSummarySerializer(allow_null=True))
     def get_done_label(self, obj):
-        is_completed = (
-            obj.board_list.list_type == BoardList.ListType.DONE
-        )
 
-        if not is_completed or not obj.label_of_done_id:
+        if obj.completed_at is None or not obj.label_of_done_id:
             return None
 
         return DoneLabelSummarySerializer(
@@ -300,19 +418,24 @@ class BoardCardSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(CardLabelSummarySerializer(many=True))
     def get_labels(self, obj):
-        return CardLabelSummarySerializer(obj.labels.all(), many=True).data
+        return CardLabelSummarySerializer(
+            obj.labels.all(),
+            many=True,
+        ).data
 
     # -----------------------------------------------------
     # CHECKLIST COUNTS
     # -----------------------------------------------------
 
     def _get_checklists(self, obj):
+
         try:
             return [obj.checklist]
         except CardChecklist.DoesNotExist:
             return []
 
     def _get_checklist_items(self, obj):
+
         items = []
 
         for checklist in self._get_checklists(obj):
@@ -330,6 +453,7 @@ class BoardCardSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.IntegerField())
     def get_checklist_items_completed(self, obj):
+
         items = self._get_checklist_items(obj)
 
         return sum(
@@ -338,6 +462,7 @@ class BoardCardSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.FloatField())
     def get_checklist_progress_percentage(self, obj):
+
         items = self._get_checklist_items(obj)
 
         if not items:
@@ -400,14 +525,11 @@ class BoardCardSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.BooleanField())
     def get_is_overdue(self, obj):
-        is_completed = (
-            obj.board_list.list_type == BoardList.ListType.DONE
-        )
 
         return (
             obj.due_date is not None
             and obj.due_date < timezone.now()
-            and not is_completed
+            and obj.completed_at is None
         )
 
 
@@ -416,8 +538,6 @@ class BoardCardSerializer(serializers.ModelSerializer):
 # =========================================================
 
 class BoardListWithCardsSerializer(serializers.ModelSerializer):
-
-    list_type_display = serializers.SerializerMethodField()
 
     cards = BoardCardSerializer(
         source="api_cards",
@@ -432,8 +552,6 @@ class BoardListWithCardsSerializer(serializers.ModelSerializer):
             "id",
             "name",
             "description",
-            "list_type",
-            "list_type_display",
             "position",
             "color",
             "created_at",
@@ -443,10 +561,6 @@ class BoardListWithCardsSerializer(serializers.ModelSerializer):
 
         read_only_fields = fields
 
-    @extend_schema_field(serializers.CharField())
-    def get_list_type_display(self, obj):
-        return obj.get_list_type_display()
-
 
 # =========================================================
 # COMPLETE BOARD RESPONSE
@@ -455,13 +569,12 @@ class BoardListWithCardsSerializer(serializers.ModelSerializer):
 class BoardKanbanResponseSerializer(serializers.Serializer):
 
     board = BoardSummarySerializer()
+
     lists = BoardListWithCardsSerializer(many=True)
 
 
 # =========================================================
 # CREATE BOARD LIST
-#
-# Cards cannot be included in this request.
 # =========================================================
 
 class BoardListCreateSerializer(StrictSerializer):
@@ -473,11 +586,6 @@ class BoardListCreateSerializer(StrictSerializer):
     description = serializers.CharField(
         required=False,
         allow_blank=True,
-    )
-
-    list_type = serializers.ChoiceField(
-        choices=BoardList.ListType.choices,
-        required=False,
     )
 
     position = serializers.IntegerField(
@@ -494,8 +602,6 @@ class BoardListCreateSerializer(StrictSerializer):
 
 # =========================================================
 # UPDATE BOARD LIST
-#
-# Only name and position can be updated.
 # =========================================================
 
 class BoardListUpdateSerializer(StrictSerializer):

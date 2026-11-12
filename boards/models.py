@@ -210,15 +210,7 @@ class NotificationPreference(models.Model):
         return f"Notification preferences for {self.user}"
 
 
-
 class BoardList(models.Model):
-    class ListType(models.TextChoices):
-        TODO = "todo", "To Do"
-        IN_PROGRESS = "in_progress", "In Progress"
-        REVIEW = "review", "For Review"
-        DONE = "done", "Done"
-        CUSTOM = "custom", "Custom"
-
     board = models.ForeignKey(
         Board,
         on_delete=models.CASCADE,
@@ -226,11 +218,6 @@ class BoardList(models.Model):
     )
     name = models.CharField(max_length=255)
     description = models.TextField(blank=True)
-    list_type = models.CharField(
-        max_length=20,
-        choices=ListType.choices,
-        default=ListType.CUSTOM,
-    )
     position = models.PositiveIntegerField(default=0)
     color = models.CharField(max_length=7, default="#808080")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -242,7 +229,6 @@ class BoardList(models.Model):
 
     def __str__(self):
         return f"{self.board.name} - {self.name}"
-
 
 class DoneLabel(models.Model):
     board = models.ForeignKey(
@@ -322,35 +308,31 @@ class Card(models.Model):
 
     def clean(self):
         super().clean()
-
-        if self.board_id and self.board_list_id and self.board_id != self.board_list.board_id:
-            raise ValidationError({"board_list": "The list must belong to the card's board."})
-
-        if self.completed_at and self.board_list_id:
-            if self.board_list.list_type != BoardList.ListType.DONE:
-                raise ValidationError(
-                    {"completed_at": "Only cards in a Done list can be completed."}
-                )
-
+    
+        if (
+            self.board_id
+            and self.board_list_id
+            and self.board_id != self.board_list.board_id
+        ):
+            raise ValidationError({
+                "board_list": "The list must belong to the card's board."
+            })
+    
         if self.label_of_done_id and self.board_list_id:
-            if self.board_list.list_type != BoardList.ListType.DONE:
-                raise ValidationError(
-                    {
-                        "label_of_done": (
-                            "A done label can only be assigned to cards in a Done list."
-                        )
-                    }
-                )
-
+        
+            if self.completed_at is None:
+                raise ValidationError({
+                    "label_of_done": (
+                        "A done label can only be assigned to a completed card."
+                    )
+                })
+    
             if self.label_of_done.board_id != self.board_list.board_id:
-                raise ValidationError(
-                    {
-                        "label_of_done": (
-                            "The done label must belong to the same board."
-                        )
-                    }
-                )
-
+                raise ValidationError({
+                    "label_of_done": (
+                        "The done label must belong to the same board."
+                    )
+                })
     def __str__(self):
         return self.title
 
