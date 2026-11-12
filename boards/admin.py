@@ -90,13 +90,12 @@ class BoardListAdmin(admin.ModelAdmin):
         "id",
         "name",
         "board",
-        "list_type",
         "position",
         "color",
         "is_archived",
     )
     search_fields = ("name", "board__name")
-    list_filter = ("list_type", "is_archived")
+    list_filter = ("is_archived",)
     ordering = ("board", "position", "id")
 
 

@@ -1,3 +1,4 @@
+
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 
 from rest_framework import status
@@ -12,6 +13,7 @@ from boards.serializers.board_list_serializer import (
     BoardListQuerySerializer,
     BoardListUpdateSerializer,
     BoardListWithCardsSerializer,
+    BoardStatusQuerySerializer,
     BoardStatusResponseSerializer,
 )
 
@@ -66,19 +68,38 @@ def board_filter_options_api(request, board_id):
     tags=["Board Lists"],
     summary="Get board status",
     description=(
-        "Returns whole-board progress, current sprint progress, sprint "
-        "capacity usage, and elapsed time for the board's active sprint. "
-        "The sprint number and start time are tracked on the board, so "
-        "this response remains correct even when the sprint has no cards. "
-        "A scheduled task advances the sprint after its configured duration."
+        "Returns whole-board progress, selected sprint progress, "
+        "sprint capacity usage, sprint timing, and the cards assigned "
+        "to the selected sprint. "
+        "\n\n"
+        "The optional sprint_number query parameter selects a specific "
+        "sprint. If it is omitted, the current sprint is calculated "
+        "using the number of days elapsed since the board's original "
+        "sprint start date divided by its sprint duration, plus one. "
+        "\n\n"
+        "For example, if 6 days have passed and the sprint duration is "
+        "14 days, the current sprint is sprint 1. If 16 days have passed, "
+        "the current sprint is sprint 2. "
+        "\n\n"
+        "The board's sprint start date must represent the original "
+        "start date of sprint 1."
     ),
+    parameters=[
+        BoardStatusQuerySerializer,
+    ],
     responses={
         200: BoardStatusResponseSerializer,
+        400: OpenApiResponse(
+            description="Invalid sprint number or sprint configuration."
+        ),
         401: OpenApiResponse(
             description="Authentication required."
         ),
+        403: OpenApiResponse(
+            description="You do not have access to this board."
+        ),
         404: OpenApiResponse(
-            description="Board not found or access denied."
+            description="Board not found."
         ),
     },
 )
@@ -86,21 +107,48 @@ def board_filter_options_api(request, board_id):
 @permission_classes([IsAuthenticated])
 def board_status_api(request, board_id):
 
+    # -----------------------------------------------------
+    # VALIDATE QUERY PARAMETERS
+    # -----------------------------------------------------
+
+    query_serializer = BoardStatusQuerySerializer(
+        data=request.query_params,
+    )
+
+    query_serializer.is_valid(
+        raise_exception=True,
+    )
+
+    sprint_number = query_serializer.validated_data.get(
+        "sprint_number"
+    )
+
+    # -----------------------------------------------------
+    # GET BOARD STATUS
+    # -----------------------------------------------------
+
     data = BoardListService.get_board_status(
         user=request.user,
         board_id=board_id,
+        sprint_number=sprint_number,
     )
 
-    serializer = BoardStatusResponseSerializer(data)
+    # -----------------------------------------------------
+    # SERIALIZE RESPONSE
+    # -----------------------------------------------------
+
+    response_serializer = BoardStatusResponseSerializer(
+        data,
+    )
 
     return Response(
-        serializer.data,
+        response_serializer.data,
         status=status.HTTP_200_OK,
     )
 
 
 # =========================================================
-# BOARD LISTS: GET
+# BOARD LISTS: GET / POST
 # =========================================================
 
 @extend_schema(
@@ -128,12 +176,6 @@ def board_status_api(request, board_id):
         ),
     },
 )
-
-
-# =========================================================
-# BOARD LISTS: POST
-# =========================================================
-
 @extend_schema(
     methods=["POST"],
     tags=["Board Lists"],
@@ -184,10 +226,12 @@ def board_lists_api(request, board_id):
             filters=query_serializer.validated_data,
         )
 
-        serializer = BoardKanbanResponseSerializer(data)
+        response_serializer = BoardKanbanResponseSerializer(
+            data,
+        )
 
         return Response(
-            serializer.data,
+            response_serializer.data,
             status=status.HTTP_200_OK,
         )
 
@@ -222,7 +266,7 @@ def board_lists_api(request, board_id):
 
 
 # =========================================================
-# BOARD LIST DETAIL: PUT / PATCH
+# BOARD LIST DETAIL: PUT / PATCH / DELETE
 # =========================================================
 
 @extend_schema(
@@ -251,12 +295,6 @@ def board_lists_api(request, board_id):
         ),
     },
 )
-
-
-# =========================================================
-# BOARD LIST DETAIL: DELETE
-# =========================================================
-
 @extend_schema(
     methods=["DELETE"],
     tags=["Board Lists"],

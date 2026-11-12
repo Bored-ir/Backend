@@ -1,3 +1,6 @@
+
+from datetime import timedelta
+
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Max, Prefetch, Q
@@ -18,6 +21,7 @@ from boards.models import (
 )
 
 from boards.services.activity_service import ActivityService
+
 
 class BoardListService:
 
@@ -49,7 +53,9 @@ class BoardListService:
         ).exists()
 
         if not is_owner and not is_member:
-            raise PermissionDenied("You do not have access to this board.")
+            raise PermissionDenied(
+                "You do not have access to this board."
+            )
 
         return (
             Board.objects
@@ -152,6 +158,11 @@ class BoardListService:
 
     @staticmethod
     def _active_board_cards(board):
+        """
+        Return all non-archived cards belonging to active lists
+        of the given board.
+        """
+
         return Card.objects.filter(
             board_list__board=board,
             board_list__is_archived=False,
@@ -203,10 +214,14 @@ class BoardListService:
         ]
 
         # -------------------------------------------------
-        # CATEGORIES
+        # LABELS
         # -------------------------------------------------
 
-        labels = list(CardLabel.objects.filter(board=board).values_list("name", flat=True))
+        labels = list(
+            CardLabel.objects
+            .filter(board=board)
+            .values_list("name", flat=True)
+        )
 
         # -------------------------------------------------
         # STORY POINTS
@@ -237,12 +252,166 @@ class BoardListService:
     # =====================================================
 
     @staticmethod
-    def get_board_status(user, board_id):
+    def get_board_status(user, board_id, sprint_number=None):
+        """
+        Return board progress and the status of a selected sprint.
+
+        Sprint selection:
+
+        1. If sprint_number is provided, use that sprint.
+        2. Otherwise, calculate the current sprint using:
+
+           (days since original sprint start // sprint duration) + 1
+
+        IMPORTANT:
+        board.sprint_started_at must represent the original
+        start date of sprint 1. It must not be reset when a new
+        sprint starts.
+        """
+
+        # -------------------------------------------------
+        # BOARD ACCESS
+        # -------------------------------------------------
 
         board = BoardListService._get_accessible_board(
             user=user,
             board_id=board_id,
         )
+
+        # -------------------------------------------------
+        # VALIDATE SPRINT CONFIGURATION
+        # -------------------------------------------------
+
+        sprint_duration_days = board.sprint_duration_days
+
+        if not sprint_duration_days or sprint_duration_days <= 0:
+            raise ValidationError({
+                "sprint_duration_days": (
+                    "Sprint duration must be greater than zero."
+                )
+            })
+
+        board_sprint_start_at = board.sprint_started_at
+
+        if board_sprint_start_at is None:
+            raise ValidationError({
+                "sprint_started_at": (
+                    "The board's original sprint start date is not set."
+                )
+            })
+
+        if sprint_number is not None and sprint_number < 1:
+            raise ValidationError({
+                "sprint_number": (
+                    "Sprint number must be greater than or equal to 1."
+                )
+            })
+
+        # -------------------------------------------------
+        # CALCULATE CURRENT SPRINT
+        # -------------------------------------------------
+
+        now = timezone.now()
+
+        total_elapsed_seconds = max(
+            int(
+                (now - board_sprint_start_at).total_seconds()
+            ),
+            0,
+        )
+
+        days_since_sprint_start = (
+            total_elapsed_seconds // 86400
+        )
+
+        calculated_current_sprint_number = (
+            days_since_sprint_start // sprint_duration_days
+        ) + 1
+
+        # -------------------------------------------------
+        # SELECT SPRINT
+        #
+        # Explicit sprint_number takes priority.
+        # Otherwise, use the calculated current sprint.
+        # -------------------------------------------------
+
+        if sprint_number is not None:
+
+            selected_sprint_number = sprint_number
+            sprint_number_source = "query"
+
+        else:
+
+            selected_sprint_number = (
+                calculated_current_sprint_number
+            )
+            sprint_number_source = "calculated"
+
+        selected_sprint_is_current = (
+            selected_sprint_number
+            == calculated_current_sprint_number
+        )
+
+        # -------------------------------------------------
+        # CALCULATE SELECTED SPRINT START DATE
+        # -------------------------------------------------
+
+        sprint_offset_days = (
+            (selected_sprint_number - 1)
+            * sprint_duration_days
+        )
+
+        sprint_start_at = (
+            board_sprint_start_at
+            + timedelta(days=sprint_offset_days)
+        )
+
+        # -------------------------------------------------
+        # SELECTED SPRINT TIMING
+        # -------------------------------------------------
+
+        duration_seconds = sprint_duration_days * 86400
+
+        is_sprint_started = now >= sprint_start_at
+
+        elapsed_seconds = max(
+            int(
+                (now - sprint_start_at).total_seconds()
+            ),
+            0,
+        )
+
+        elapsed_days = elapsed_seconds // 86400
+
+        # Sprint day is 1-based.
+        # Before the selected sprint starts, it is 0.
+        sprint_day = (
+            elapsed_days + 1
+            if is_sprint_started
+            else 0
+        )
+
+        remaining_days = max(
+            sprint_duration_days - elapsed_days,
+            0,
+        )
+
+        if is_sprint_started:
+            elapsed_percentage = round(
+                (elapsed_seconds / duration_seconds) * 100,
+                2,
+            )
+        else:
+            elapsed_percentage = 0.0
+
+        is_sprint_overdue = (
+            is_sprint_started
+            and elapsed_seconds >= duration_seconds
+        )
+
+        # -------------------------------------------------
+        # ACTIVE BOARD CARDS
+        # -------------------------------------------------
 
         cards = BoardListService._active_board_cards(board)
 
@@ -253,7 +422,7 @@ class BoardListService:
         board_total_cards = cards.count()
 
         board_completed_cards = cards.filter(
-            board_list__list_type=BoardList.ListType.DONE,
+            completed_at__isnull=False,
         ).count()
 
         board_progress = {
@@ -266,19 +435,34 @@ class BoardListService:
         }
 
         # -------------------------------------------------
-        # FIND THE HIGHEST SPRINT NUMBER
+        # SELECTED SPRINT CARDS
+        #
+        # Only cards assigned to the selected sprint
+        # are used for sprint progress and capacity.
         # -------------------------------------------------
 
-        highest_sprint_number = board.current_sprint_number
-
-        sprint_cards = cards.filter(
-            sprint_number=highest_sprint_number,
+        sprint_cards = (
+            cards
+            .filter(
+                sprint_number=selected_sprint_number,
+            )
+            .select_related(
+                "board_list",
+                "created_by_user",
+                "label_of_done",
+            )
+            .prefetch_related(
+                "checklist__items",
+                "labels",
+                "assignees",
+            )
+            .order_by("position", "id")
         )
 
         sprint_total_cards = sprint_cards.count()
 
         sprint_completed_cards = sprint_cards.filter(
-            board_list__list_type=BoardList.ListType.DONE,
+            completed_at__isnull=False,
         ).count()
 
         sprint_progress = {
@@ -289,48 +473,6 @@ class BoardListService:
                 sprint_total_cards,
             ),
         }
-
-        # -------------------------------------------------
-        # Sprint timing is owned by the board, including empty sprints.
-        sprint_start_at = board.sprint_started_at
-
-        now = timezone.now()
-
-        elapsed_seconds = 0
-        elapsed_days = 0
-        sprint_day = None
-        remaining_days = board.sprint_duration_days
-        elapsed_percentage = 0.0
-
-        duration_seconds = board.sprint_duration_days * 86400
-
-        if sprint_start_at is not None:
-
-            elapsed_seconds = max(
-                int(
-                    (now - sprint_start_at).total_seconds()
-                ),
-                0,
-            )
-
-            elapsed_days = elapsed_seconds // 86400
-            sprint_day = elapsed_days + 1
-
-            remaining_days = max(
-                board.sprint_duration_days - elapsed_days,
-                0,
-            )
-
-            if duration_seconds > 0:
-                elapsed_percentage = round(
-                    (elapsed_seconds / duration_seconds) * 100,
-                    2,
-                )
-
-        is_sprint_overdue = (
-            sprint_start_at is not None
-            and elapsed_seconds > duration_seconds
-        )
 
         # -------------------------------------------------
         # SPRINT CAPACITY
@@ -374,23 +516,51 @@ class BoardListService:
             "percentage": capacity_percentage,
         }
 
+        # -------------------------------------------------
+        # RESPONSE
+        # -------------------------------------------------
+
         return {
+            # Board information
             "board_id": board.id,
             "board_name": board.name,
             "board_category": board.category,
             "board_created_at": board.created_at,
-            "sprint_number": highest_sprint_number,
-            "sprint_duration_days": board.sprint_duration_days,
+
+            # Sprint selection
+            "sprint_number": selected_sprint_number,
+            "calculated_current_sprint_number": (
+                calculated_current_sprint_number
+            ),
+            "sprint_number_source": sprint_number_source,
+            "selected_sprint_is_current": (
+                selected_sprint_is_current
+            ),
+
+            # Sprint dates
+            "sprint_duration_days": sprint_duration_days,
+            "board_sprint_start_at": board_sprint_start_at,
             "sprint_start_at": sprint_start_at,
+            "days_since_sprint_start": days_since_sprint_start,
+
+            # Selected sprint timing
             "elapsed_seconds": elapsed_seconds,
             "elapsed_days": elapsed_days,
             "sprint_day": sprint_day,
             "remaining_days": remaining_days,
             "elapsed_percentage": elapsed_percentage,
+            "is_sprint_started": is_sprint_started,
             "is_sprint_overdue": is_sprint_overdue,
+
+            # Progress
             "sprint_progress": sprint_progress,
             "board_progress": board_progress,
+
+            # Capacity
             "capacity": capacity_data,
+
+            # Cards in selected sprint
+            "sprint_cards": sprint_cards,
         }
 
     # =====================================================
@@ -435,13 +605,15 @@ class BoardListService:
             )
 
         # -------------------------------------------------
-        # CATEGORY FILTER
+        # LABEL FILTER
         # -------------------------------------------------
 
         label = filters.get("label")
 
         if label:
-            cards = cards.filter(labels__name__iexact=label).distinct()
+            cards = cards.filter(
+                labels__name__iexact=label
+            ).distinct()
 
         # -------------------------------------------------
         # STORY POINT FILTER
@@ -510,6 +682,7 @@ class BoardListService:
 
         BoardListService._validate_model(board_list)
         board_list.save()
+
         ActivityService.log_board(
             board=board,
             actor=user,
@@ -560,8 +733,7 @@ class BoardListService:
         if board_list is None:
             raise NotFound("Board list not found.")
 
-        # Extra protection: the service itself also allows
-        # only these two fields.
+        # Only these two fields can be updated.
         allowed_fields = {
             "name",
             "position",
@@ -579,8 +751,11 @@ class BoardListService:
 
         if not validated_data:
             raise ValidationError({
-                "detail": "Provide at least name or position to update."
+                "detail": (
+                    "Provide at least name or position to update."
+                )
             })
+
         old_values = {
             field: getattr(board_list, field)
             for field in validated_data
@@ -651,8 +826,6 @@ class BoardListService:
             raise NotFound("Board list not found.")
 
         # Explicitly delete all cards in this list first.
-        # Their dependent records are handled by their
-        # existing ForeignKey on_delete configurations.
         ActivityService.log_board(
             board=board,
             actor=user,
@@ -663,6 +836,7 @@ class BoardListService:
             ),
             old_value=board_list.name,
         )
+
         board_list.cards.all().delete()
 
         # Delete the list itself.
