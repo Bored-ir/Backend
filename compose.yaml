@@ -102,7 +102,30 @@ services:
       timeout: 3s
       retries: 10
       start_period: 10s
+  test:
+    <<: *app
 
+    environment:
+      DJANGO_SETTINGS_MODULE: config.test_settings
+      COVERAGE_FILE: /tmp/karboard-coverage
+
+    command:
+      - pytest
+      - -v
+      - --cov
+      - --cov-report=term-missing
+      - --cov-report=html:/coverage-report
+
+    volumes:
+      - .:/app
+      - media_data:/app/media
+      - ./coverage-report:/coverage-report
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+    restart: "no"
   redis:
     image: redis:7-alpine
     restart: unless-stopped
