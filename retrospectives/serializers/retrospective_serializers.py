@@ -6,6 +6,7 @@ from .list_serializers import RetrospectiveListSerializer
 
 
 class RetrospectiveSerializer(serializers.ModelSerializer):
+    sprint_number = serializers.IntegerField(required=False, min_value=0)
     lists = RetrospectiveListSerializer(many=True, read_only=True)
     created_by = serializers.IntegerField(source="user_id", read_only=True)
     list_manager_ids = serializers.PrimaryKeyRelatedField(

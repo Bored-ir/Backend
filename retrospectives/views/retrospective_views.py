@@ -75,6 +75,8 @@ RETRO_RESPONSE_EXAMPLE = {
                 "sprint_date": "2026-11-28",
                 "title": "Sprint 2 retrospective",
                 "summary": "",
+                "is_visible": False,
+                "is_editable": True,
                 "list_manager_ids": [12],
             },
             request_only=True,
