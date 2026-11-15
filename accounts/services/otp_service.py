@@ -1,6 +1,8 @@
 # users/services/otp_service.py
 import random
 from datetime import timedelta
+from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django.utils import timezone
 from accounts.models import OTP
 from sms_ir import SmsIr
@@ -51,7 +53,10 @@ class OTPService:
 
 
 def send_otp_sms(phone, code):
-    sms_ir = SmsIr("hwc7wqLnNyx8csqRXwFm8udI7p99gX2SB0b9OW0YqMgnHl99", phone)
+    if not settings.SMS_IR_API_KEY:
+        raise ImproperlyConfigured("SMS_IR_API_KEY is not configured.")
+
+    sms_ir = SmsIr(settings.SMS_IR_API_KEY, phone)
     result = sms_ir.send_verify_code(
         number=phone,
         template_id=870706,

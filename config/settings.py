@@ -27,6 +27,7 @@ environ.Env.read_env(BASE_DIR / ".env")
 # ---------------------------------------------------------------------
 
 SECRET_KEY = env("SECRET_KEY")
+SMS_IR_API_KEY = env("SMS_IR_API_KEY", default="")
 
 DEBUG = env.bool("DEBUG", default=False)
 
