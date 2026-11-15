@@ -472,8 +472,8 @@ def card_detail(request, card_id):
     return Response(CardSerializer(updated, context={"board": board}).data)
 
 
-@extend_schema(methods=["GET"], tags=["Card Comments"], summary="List comments on a card", description="GET /api/boards/cards/{card_id}/comments/ — no request body; invalid or inaccessible card IDs return 404/403.", responses={200: CommentSerializer(many=True), 403: OpenApiResponse(description="User is not a board member."), 404: OpenApiResponse(description="Card not found.")}, examples=[OpenApiExample("Comments response", value=[{"id": 9, "user_id": 3, "display_name": "Aria", "content": "Verified the retry behavior.", "created_at": "2026-11-09T10:00:00Z", "updated_at": "2026-11-09T10:00:00Z"}], response_only=True, status_codes=["200"])])
-@extend_schema(methods=["POST"], tags=["Card Comments"], summary="Add a comment to a card", description="POST /api/boards/cards/{card_id}/comments/.", request=CommentSerializer, responses={201: CommentSerializer, 400: OpenApiResponse(description="Invalid comment body."), 403: OpenApiResponse(description="User is not a board member."), 404: OpenApiResponse(description="Card not found.")}, examples=[OpenApiExample("Comment request", value={"content": "Verified the retry behavior."}, request_only=True), OpenApiExample("Invalid comment", value={"content": ["This field is required."]}, response_only=True, status_codes=["400"])])
+@extend_schema(methods=["GET"], tags=["Card Comments"], summary="List comments on a card", description="GET /api/boards/cards/{card_id}/comments/ — no request body; comment content is returned as raw Markdown text without HTML rendering; invalid or inaccessible card IDs return 404/403.", responses={200: CommentSerializer(many=True), 403: OpenApiResponse(description="User is not a board member."), 404: OpenApiResponse(description="Card not found.")}, examples=[OpenApiExample("Comments response", value=[{"id": 9, "user_id": 3, "display_name": "Aria", "content": "Verified the **retry** behavior.", "created_at": "2026-11-09T10:00:00Z", "updated_at": "2026-11-09T10:00:00Z"}], response_only=True, status_codes=["200"])])
+@extend_schema(methods=["POST"], tags=["Card Comments"], summary="Add a comment to a card", description="POST /api/boards/cards/{card_id}/comments/. Send content as raw Markdown text; the API stores and returns it without rendering it to HTML.", request=CommentSerializer, responses={201: CommentSerializer, 400: OpenApiResponse(description="Invalid comment body."), 403: OpenApiResponse(description="User is not a board member."), 404: OpenApiResponse(description="Card not found.")}, examples=[OpenApiExample("Comment request", value={"content": "Verified the **retry** behavior."}, request_only=True), OpenApiExample("Invalid comment", value={"content": ["This field is required."]}, response_only=True, status_codes=["400"])])
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated])
 def card_comments(request, card_id):
@@ -509,7 +509,7 @@ def card_comments(request, card_id):
 @extend_schema(
     tags=["Card Comments"],
     summary="Edit your comment",
-    description="PATCH /api/boards/comments/{comment_id}/. Request body contains only content. The author can edit their comment; board owner/admin can moderate comments. Blank content returns 400.",
+    description="PATCH /api/boards/comments/{comment_id}/. Request body contains only content as raw Markdown text; the API stores and returns it without rendering it to HTML. The author can edit their comment; board owner/admin can moderate comments. Blank content returns 400.",
     request=CommentUpdateSerializer,
     responses={
         200: CommentSerializer,
@@ -522,7 +522,7 @@ def card_comments(request, card_id):
     examples=[
         OpenApiExample(
             "Edit comment request",
-            value={"content": "Corrected comment text."},
+            value={"content": "Corrected **comment** text."},
             request_only=True,
         ),
         OpenApiExample(
@@ -531,7 +531,7 @@ def card_comments(request, card_id):
                 "id": 9,
                 "user_id": 3,
                 "display_name": "Aria",
-                "content": "Corrected comment text.",
+                "content": "Corrected **comment** text.",
                 "created_at": "2026-11-09T10:00:00Z",
                 "updated_at": "2026-11-09T10:30:00Z",
             },
