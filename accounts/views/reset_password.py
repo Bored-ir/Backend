@@ -1,4 +1,6 @@
 from datetime import timedelta
+from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 from rest_framework.generics import CreateAPIView
 from rest_framework.response import Response
@@ -34,35 +36,41 @@ class ResetPasswordView(CreateAPIView):
         phone = serializer.validated_data["phone"]
         password = serializer.validated_data["password"]
 
-        otp_obj = (
-            OTP.objects.filter(
-                destination=phone,
-                purpose="forgot_password",
-                is_verified=True,
-                is_used=False,
-            )
-            .order_by("-created_at")
-            .first()
-        )
-
-        if not otp_obj:
-            return Response(
-                {"message": "Verified OTP not found."},
-                status=status.HTTP_400_BAD_REQUEST,
+        with transaction.atomic():
+            otp_obj = (
+                OTP.objects.select_for_update()
+                .filter(
+                    destination=phone,
+                    purpose="forgot_password",
+                    is_verified=True,
+                    is_used=False,
+                )
+                .order_by("-created_at")
+                .first()
             )
 
-        if otp_obj.verified_at < timezone.now() - timedelta(minutes=5):
-            return Response(
-                {"message": "Verified OTP expired."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+            if not otp_obj:
+                return Response(
+                    {"message": "Verified OTP not found."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
-        user = User.objects.get(phone_number=phone)
-        user.set_password(password)
-        user.save()
+            if (
+                otp_obj.verified_at is None
+                or otp_obj.verified_at
+                < timezone.now() - timedelta(minutes=settings.OTP_EXPIRY_MINUTES)
+            ):
+                return Response(
+                    {"message": "Verified OTP expired."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
-        otp_obj.is_used = True
-        otp_obj.save(update_fields=["is_used"])
+            user = User.objects.select_for_update().get(phone_number=phone)
+            user.set_password(password)
+            user.save()
+
+            otp_obj.is_used = True
+            otp_obj.save(update_fields=["is_used"])
 
         return Response(
             {"message": "Password reset successfully."},
