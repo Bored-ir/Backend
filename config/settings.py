@@ -27,6 +27,7 @@ environ.Env.read_env(BASE_DIR / ".env")
 # ---------------------------------------------------------------------
 
 SECRET_KEY = env("SECRET_KEY")
+SMS_IR_API_KEY = env("SMS_IR_API_KEY", default="")
 
 DEBUG = env.bool("DEBUG", default=False)
 
@@ -253,8 +254,10 @@ REST_FRAMEWORK = {
 # ---------------------------------------------------------------------
 
 SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(days=1),
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    "ROTATE_REFRESH_TOKENS": True,
+    "BLACKLIST_AFTER_ROTATION": True,
     "AUTH_HEADER_TYPES": ("Bearer",),
     "ALGORITHM": "HS256",
     "SIGNING_KEY": SECRET_KEY,
@@ -285,6 +288,9 @@ SPECTACULAR_SETTINGS = {
 CAPTCHA_LENGTH = 5
 
 CAPTCHA_TIMEOUT = 5
+
+OTP_EXPIRY_MINUTES = 5
+OTP_MAX_ATTEMPTS = 5
 
 CAPTCHA_FONT_SIZE = 30
 
