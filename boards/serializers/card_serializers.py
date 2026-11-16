@@ -52,6 +52,9 @@ class AssigneeSummarySerializer(serializers.Serializer):
 class CommentSerializer(serializers.ModelSerializer):
     user_id = serializers.IntegerField(read_only=True)
     display_name = serializers.CharField(source="user.display_name", read_only=True)
+    content = serializers.CharField(
+        help_text="Raw Markdown text. The API stores and returns it without rendering it to HTML."
+    )
 
     class Meta:
         model = Comment
@@ -60,6 +63,10 @@ class CommentSerializer(serializers.ModelSerializer):
 
 
 class CommentUpdateSerializer(serializers.ModelSerializer):
+    content = serializers.CharField(
+        help_text="Raw Markdown text. The API stores and returns it without rendering it to HTML."
+    )
+
     class Meta:
         model = Comment
         fields = ["content"]
@@ -86,7 +93,12 @@ class CardSerializer(serializers.ModelSerializer):
     )
     story_point = serializers.IntegerField(min_value=1, required=False, allow_null=True, default=None)
     priority = serializers.ChoiceField(choices=Card.Priority.choices, required=False, default=Card.Priority.MEDIUM)
-    description = serializers.CharField(required=False, allow_blank=True, default="")
+    description = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        default="",
+        help_text="Raw Markdown text. The API stores and returns it without rendering it to HTML.",
+    )
     is_archived = serializers.BooleanField(required=False, default=False)
     due_date = serializers.DateTimeField(required=False, allow_null=True, default=None)
     position = serializers.IntegerField(min_value=0, required=False)
