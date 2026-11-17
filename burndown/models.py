@@ -67,3 +67,33 @@ class BurndownDayReport(models.Model):
             f"Day {self.day_number} - "
             f"{self.burndown_chart}"
         )
+
+
+class BurndownDailyEntry(models.Model):
+    """A member's editable daily estimate and completion report for a sprint."""
+
+    board = models.ForeignKey(
+        "boards.Board", on_delete=models.CASCADE, related_name="burndown_entries"
+    )
+    sprint_number = models.PositiveIntegerField()
+    member = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="burndown_entries"
+    )
+    report_date = models.DateField()
+    estimated = models.PositiveIntegerField(null=True, blank=True)
+    done = models.PositiveIntegerField(null=True, blank=True)
+    description = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-report_date", "member_id", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["board", "sprint_number", "member", "report_date"],
+                name="unique_burndown_entry_member_day",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.board} - Sprint {self.sprint_number} - {self.member} - {self.report_date}"

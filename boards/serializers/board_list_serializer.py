@@ -209,7 +209,7 @@ class SprintCardStatusSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.BooleanField())
     def get_is_completed(self, obj):
-        return obj.completed_at is not None
+        return obj.is_completed
 
     @extend_schema_field(serializers.CharField())
     def get_priority_display(self, obj):
@@ -404,12 +404,12 @@ class BoardCardSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.BooleanField())
     def get_is_completed(self, obj):
-        return obj.completed_at is not None
+        return obj.is_completed
 
     @extend_schema_field(DoneLabelSummarySerializer(allow_null=True))
     def get_done_label(self, obj):
 
-        if obj.completed_at is None or not obj.label_of_done_id:
+        if not obj.is_completed or not obj.label_of_done_id:
             return None
 
         return DoneLabelSummarySerializer(
@@ -529,7 +529,7 @@ class BoardCardSerializer(serializers.ModelSerializer):
         return (
             obj.due_date is not None
             and obj.due_date < timezone.now()
-            and obj.completed_at is None
+            and not obj.is_completed
         )
 
 

@@ -15,6 +15,7 @@ class BoardService:
             "name",
             "description",
             "sprint_duration_days",
+            "sprint_started_at",
             "category",
             "icon_id",
             "is_archived",
@@ -151,9 +152,24 @@ class BoardService:
             user=user,
             board_id=board_id,
         )
+        board = Board.objects.select_for_update().select_related("workspace", "owner").get(pk=board.pk)
+        old_current_sprint_number = board.current_sprint_number
         old_values = {field: getattr(board, field) for field in data}
         for field, value in data.items():
             setattr(board, field, value)
+
+        if {"sprint_started_at", "sprint_duration_days"} & set(data):
+            if board.sprint_duration_days <= 0:
+                raise ValueError("Sprint duration must be greater than zero.")
+            elapsed_seconds = max(
+                int((timezone.now() - board.sprint_started_at).total_seconds()),
+                0,
+            )
+            board.current_sprint_number = (
+                elapsed_seconds // (board.sprint_duration_days * 86400)
+            ) + 1
+            data["current_sprint_number"] = board.current_sprint_number
+            old_values["current_sprint_number"] = old_current_sprint_number
 
         if data:
             board.save(

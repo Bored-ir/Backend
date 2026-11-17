@@ -44,6 +44,11 @@ class Board(models.Model):
     )
     current_sprint_number = models.PositiveIntegerField(default=1)
     sprint_started_at = models.DateTimeField(default=timezone.now)
+    burndown_access = models.CharField(
+        max_length=20,
+        choices=[("disabled", "Disabled"), ("view_only", "View only"), ("editable", "Editable")],
+        default="editable",
+    )
     next_card_number = models.PositiveIntegerField(default=1)
     sprint_duration_days = models.PositiveSmallIntegerField(default=14)
     sprint_capacity = models.PositiveIntegerField(
@@ -297,6 +302,7 @@ class Card(models.Model):
     # reminder_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    is_completed = models.BooleanField(default=False)
     completed_at = models.DateTimeField(null=True, blank=True)
     is_archived = models.BooleanField(default=False)
 
@@ -320,7 +326,7 @@ class Card(models.Model):
     
         if self.label_of_done_id and self.board_list_id:
         
-            if self.completed_at is None:
+            if not self.is_completed:
                 raise ValidationError({
                     "label_of_done": (
                         "A done label can only be assigned to a completed card."

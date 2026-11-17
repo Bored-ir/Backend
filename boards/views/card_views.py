@@ -59,7 +59,8 @@ def _persist_card_order(cards):
     description=(
         "POST /api/boards/{board_id}/cards/. Required: board_list_id and title. "
         "All writable card fields are accepted: description, priority, assignee_ids, "
-        "label_ids, sprint_number, story_point, position, due_date, and is_archived. "
+        "label_ids, sprint_number, story_point, position, due_date, is_archived, and "
+        "is_completed. is_completed is independent of the card's list. "
         "assignee_ids is a list of the board owner's or board members' user IDs; "
         "omit it for an unassigned card or pass an empty list. "
         "position is a zero-based insertion index; if omitted, the card is appended. "
@@ -168,7 +169,6 @@ def board_cards(request, board_id):
             created_by_user=request.user,
             position=position,
             sprint_number=serializer.validated_data.get("sprint_number") or locked_board.current_sprint_number,
-            completed_at=timezone.now() if board_list.list_type == BoardList.ListType.DONE else None,
         )
         ordered_cards.insert(position, card)
         _persist_card_order(ordered_cards)
@@ -227,7 +227,8 @@ def board_cards(request, board_id):
     description=(
         "PATCH or PUT /api/boards/cards/{card_id}/. Writable fields: board_list_id, "
         "title, description, priority, assignee_ids, label_ids, sprint_number, "
-        "story_point, position, due_date, and is_archived. position is a zero-based "
+        "story_point, position, due_date, is_archived, and is_completed. "
+        "is_completed is independent of the card's list. position is a zero-based "
         "assignee_ids is a list of owner/member user IDs; on PATCH omission preserves "
         "the current assignees and an empty list clears them. "
         "index in the destination list. When moving to another list without a "
@@ -425,6 +426,7 @@ def card_detail(request, card_id):
             "position": locked_card.position,
             "sprint_number": locked_card.sprint_number,
             "story_point": locked_card.story_point,
+            "is_completed": locked_card.is_completed,
             "due_date": (locked_card.due_date.isoformat() if locked_card.due_date else None),
             "is_archived": locked_card.is_archived,
             "labels": sorted(locked_card.labels.values_list("name", flat=True)),
@@ -441,13 +443,6 @@ def card_detail(request, card_id):
         else:
             updated = serializer.save()
 
-        if (
-            updated.board_list.list_type == BoardList.ListType.DONE
-            and updated.completed_at is None
-        ):
-            updated.completed_at = timezone.now()
-            updated.save(update_fields=["completed_at", "updated_at"])
-
         new_values = {
             "title": updated.title,
             "description": updated.description,
@@ -457,6 +452,7 @@ def card_detail(request, card_id):
             "position": updated.position,
             "sprint_number": updated.sprint_number,
             "story_point": updated.story_point,
+            "is_completed": updated.is_completed,
             "due_date": (updated.due_date.isoformat() if updated.due_date else None),
             "is_archived": updated.is_archived,
             "labels": sorted(updated.labels.values_list("name", flat=True)),

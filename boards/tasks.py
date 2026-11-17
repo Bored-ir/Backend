@@ -28,7 +28,7 @@ def send_due_card_reminders():
                 not card.assignees.filter(pk=reminder.user_id).exists()
                 or card.due_date is None
                 or card.due_date <= now
-                or card.completed_at is not None
+                or card.is_completed
                 or card.is_archived
             ):
                 reminder.status = CardReminder.Status.CANCELLED
@@ -67,20 +67,25 @@ def purge_expired_notifications():
 
 @shared_task
 def advance_expired_board_sprints():
-    """Advance each board by every full sprint duration that has elapsed."""
+    """Synchronize each board's current sprint from its fixed sprint-one start."""
     now = timezone.now()
     advanced = 0
     for board in Board.objects.filter(is_archived=False).only(
         "id", "sprint_duration_days", "sprint_started_at", "current_sprint_number"
     ).iterator():
+        if board.sprint_duration_days <= 0:
+            continue
         duration = timedelta(days=board.sprint_duration_days)
         elapsed = now - board.sprint_started_at
-        completed_sprints = int(elapsed.total_seconds() // duration.total_seconds())
-        if completed_sprints < 1:
+        elapsed_sprints = max(int(elapsed.total_seconds() // duration.total_seconds()), 0)
+        calculated_sprint_number = elapsed_sprints + 1
+        if calculated_sprint_number == board.current_sprint_number:
             continue
-        Board.objects.filter(pk=board.pk, sprint_started_at=board.sprint_started_at).update(
-            current_sprint_number=board.current_sprint_number + completed_sprints,
-            sprint_started_at=board.sprint_started_at + duration * completed_sprints,
-        )
-        advanced += completed_sprints
+        updated = Board.objects.filter(
+            pk=board.pk,
+            sprint_started_at=board.sprint_started_at,
+            current_sprint_number=board.current_sprint_number,
+        ).update(current_sprint_number=calculated_sprint_number)
+        if updated and calculated_sprint_number > board.current_sprint_number:
+            advanced += calculated_sprint_number - board.current_sprint_number
     return advanced
