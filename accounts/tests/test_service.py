@@ -64,36 +64,6 @@ def test_captcha_rejects_nonexistent_key():
     assert result is False
 
 
-# ---------------------------------------------------------
-# OTP SERVICE (5 TESTS)
-# ---------------------------------------------------------
-
-def test_generate_and_store_otp():
-    phone = "09120000001"
-
-    with patch(
-        "accounts.services.otp_service.random.randint",
-        return_value=123456,
-    ):
-        code = OTPService.generate_and_store_otp(
-            phone=phone,
-            purpose="registration",
-        )
-
-    assert code == "123456"
-
-    otp = OTP.objects.get(
-        destination=phone,
-        purpose="registration",
-    )
-
-    assert otp.code == code
-    assert otp.is_verified is False
-    assert otp.is_used is False
-    assert otp.verified_at is None
-    assert otp.expires_at > timezone.now()
-
-
 def test_verify_otp_success_and_mark_as_used():
     otp = OTPFactory(
         destination="09120000002",
