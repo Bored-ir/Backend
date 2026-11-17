@@ -1,0 +1,25 @@
+
+services:
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile.ci
+      network: default
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.ci
+      network: default
+
+  celery:
+    build:
+      context: .
+      dockerfile: Dockerfile.ci
+      network: default
+
+  celery-beat:
+    build:
+      context: .
+      dockerfile: Dockerfile.ci
+      network: default
