@@ -25,7 +25,7 @@ class CaptchaResponseSerializer(serializers.Serializer):
 
 class TokenRefreshResponseSerializer(serializers.Serializer):
     access = serializers.CharField()
-    refresh = serializers.CharField(required=False)
+    refresh = serializers.CharField()
 
 
 class PasswordChangeOtpResponseSerializer(serializers.Serializer):

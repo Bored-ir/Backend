@@ -10,7 +10,7 @@ class CustomTokenRefreshView(TokenRefreshView):
     @extend_schema(
         tags=["Auth"],
         summary="Refresh access token",
-        description="Exchanges a valid refresh JWT for a new access token and, when rotation is enabled, a new refresh token.",
+        description="Exchanges a valid refresh JWT for a new access token and a rotated refresh token. The submitted refresh token is blacklisted.",
         request=TokenRefreshSerializer,
         responses={
             200: TokenRefreshResponseSerializer,
