@@ -23,3 +23,9 @@ services:
       context: .
       dockerfile: Dockerfile.ci
       network: default
+
+  test:
+    build:
+      context: .
+      dockerfile: Dockerfile.ci
+      network: default
