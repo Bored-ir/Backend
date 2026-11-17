@@ -37,7 +37,6 @@ class RetrospectiveListAdmin(admin.ModelAdmin):
         "name",
         "retrospective",
         "position",
-        "color",
         "is_archived",
     )
     search_fields = ("name", "retrospective__title", "retrospective__board__name")

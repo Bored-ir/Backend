@@ -16,8 +16,17 @@ class Retrospective(models.Model):
     sprint_number = models.PositiveIntegerField()
     title = models.CharField(max_length=255, blank=True)
     summary = models.TextField(blank=True)
+    sprint_date = models.DateField(null=True, blank=True)
+    is_visible = models.BooleanField(default=False)
+    is_editable = models.BooleanField(default=True)
+    list_managers = models.ManyToManyField(
+        settings.AUTH_USER_MODEL, blank=True, related_name="managed_retrospective_lists"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["board", "sprint_number"], name="unique_board_sprint_retrospective")]
 
     def __str__(self):
         return (
@@ -35,7 +44,6 @@ class RetrospectiveList(models.Model):
     )
     name = models.CharField(max_length=100)
     description = models.TextField(blank=True)
-    color = models.CharField(max_length=7, default="#808080")
     position = models.PositiveIntegerField(default=0)
     is_archived = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -55,6 +63,10 @@ class RetrospectiveList(models.Model):
 
 
 class RetrospectiveEntry(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        ACCEPTED = "accepted", "Accepted"
+        REJECTED = "rejected", "Rejected"
     retrospective_list = models.ForeignKey(
         RetrospectiveList,
         on_delete=models.CASCADE,
@@ -66,6 +78,15 @@ class RetrospectiveEntry(models.Model):
         on_delete=models.PROTECT,
         related_name="created_retrospective_entries",
     )
+    published_by_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="published_retrospective_entries",
+    )
+    published_at = models.DateTimeField(null=True, blank=True)
+    is_anonymous = models.BooleanField(default=False)
     assigned_to_user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -74,6 +95,7 @@ class RetrospectiveEntry(models.Model):
         related_name="assigned_retrospective_entries",
     )
     is_completed = models.BooleanField(default=False)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
     position = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 

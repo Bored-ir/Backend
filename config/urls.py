@@ -21,6 +21,10 @@ urlpatterns = [
         "api/boards/",
         include("boards.urls"),
     ),
+    path(
+        "api/retrospectives/",
+        include("retrospectives.urls"),
+    ),
     # Health checks
     path(
         "api/health/",

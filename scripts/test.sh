@@ -27,16 +27,16 @@ docker compose run --rm --no-deps web sh -c '
 
     echo ""
     echo "Running Django tests..."
-    coverage run --rcfile=.coveragerc manage.py test "$@"
+    coverage run --rcfile=scripts/.coveragerc manage.py test "$@"
 
     echo ""
     echo "Generating coverage summary..."
-    coverage report --rcfile=.coveragerc -m
+    coverage report --rcfile=scripts/.coveragerc -m
 
     echo ""
     echo "Generating HTML report..."
     coverage html \
-        --rcfile=.coveragerc \
+        --rcfile=scripts/.coveragerc \
         --directory=/tmp/karboard-htmlcov
 
     echo ""
