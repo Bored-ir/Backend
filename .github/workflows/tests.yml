@@ -50,6 +50,8 @@ jobs:
           POSTGRES_DB=${POSTGRES_DB}
           POSTGRES_USER=${POSTGRES_USER}
           POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+          SECRET_KEY=django-insecure-ci-only-test-key-do-not-use-in-production
+          DEBUG=True
           EOF
 
       # 4. Verify Docker Compose configuration.
