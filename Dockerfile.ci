@@ -1,0 +1,32 @@
+
+# syntax=docker/dockerfile:1
+
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+WORKDIR /app
+
+# Copy dependency definitions.
+COPY requirements.txt /app/requirements.txt
+
+# Download and install packages from PyPI.
+RUN python -m pip install --no-cache-dir \
+    -r /app/requirements.txt \
+    && useradd --create-home --uid 10001 appuser
+
+# Copy application source.
+COPY --chown=appuser:appuser . /app/
+
+# Prepare media directories.
+RUN mkdir -p /app/media/avatars /app/media/resumes \
+    && chown -R appuser:appuser /app/media \
+    && chmod -R 755 /app/media
+
+USER appuser
+
+EXPOSE 8000 5678
+
+CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
