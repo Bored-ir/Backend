@@ -1,0 +1,47 @@
+
+name: Django Tests
+
+on:
+  pull_request:
+    branches:
+      - develop
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
+
+  # اجرای تست روی تغییرات مستقیم develop هم مفید است.
+  push:
+    branches:
+      - develop
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Run Django Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run tests
+        run: |
+          chmod +x scripts/test.sh
+          ./scripts/test.sh
