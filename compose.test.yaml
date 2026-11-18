@@ -1,4 +1,0 @@
-services:
-  db:
-    # Tests connect to PostgreSQL through the Compose network; no host port is needed.
-    ports: !reset []

@@ -1,18 +1,9 @@
+
 #!/usr/bin/env bash
 
 set -Eeuo pipefail
 
 cd "$(dirname "$0")/.."
-
-if [[ -n "${COMPOSE_FILE:-}" ]]; then
-    export COMPOSE_FILE="${COMPOSE_FILE}:compose.test.yaml"
-else
-    export COMPOSE_FILE="compose.yaml:compose.test.yaml"
-fi
-
-docker_compose() {
-    docker compose "$@"
-}
 
 echo "======================================"
 echo "Starting KarBoard test environment"
