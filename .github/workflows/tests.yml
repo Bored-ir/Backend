@@ -1,0 +1,75 @@
+
+name: Django Tests
+
+on:
+  pull_request:
+    branches:
+      - develop
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
+
+  push:
+    branches:
+      - develop
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Run Django Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    env:
+      POSTGRES_DB: karboard_test
+      POSTGRES_USER: karboard_user
+      POSTGRES_PASSWORD: ci_test_password
+
+      # Use the CI Compose configuration.
+      COMPOSE_FILE: compose.yaml:compose.ci.yaml
+
+    steps:
+      # 1. Get the repository source code.
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 2. Set up Python.
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # 3. Create environment variables for Docker Compose and Django.
+      - name: Create CI environment file
+        run: |
+          cat > .env <<EOF
+          POSTGRES_DB=${POSTGRES_DB}
+          POSTGRES_USER=${POSTGRES_USER}
+          POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+          SECRET_KEY=django-insecure-ci-only-test-key-do-not-use-in-production
+          DEBUG=True
+          EOF
+
+      # 4. Verify Docker Compose configuration.
+      - name: Validate Docker Compose configuration
+        run: docker compose config --quiet
+
+      # 5. Build Docker images.
+      # Dockerfile.ci downloads dependencies from PyPI.
+      - name: Build application image
+        run: docker compose build
+
+      # 6. Run database migrations and pytest.
+      - name: Run Django tests
+        run: |
+          chmod +x scripts/test.sh
+          ./scripts/test.sh
+
+      # 7. Stop containers and remove temporary volumes.
+      - name: Cleanup Docker environment
+        if: always()
+        run: docker compose down --volumes --remove-orphans
