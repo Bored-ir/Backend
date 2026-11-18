@@ -10,7 +10,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from boards.models import BoardMember, Card
-from ..models import BurndownDailyEntry
+from ..models import BurndownDailyEntry, BurndownSprintAccess
 from ..serializers.burndown_serializers import (
     BurndownAccessSerializer,
     BurndownDailyEntryInputSerializer,
@@ -31,11 +31,12 @@ def _filtered_entries(board, sprint_number, params):
     return entries.select_related("member").order_by("-report_date", "member__display_name", "id")
 
 
-def _can_view(board, admin):
-    return admin or board.burndown_access != "disabled"
+def _can_view(access_state, admin):
+    return admin or access_state != "disabled"
 
 
-def _table_response(request, board, sprint_number, params):
+def _table_response(request, board, sprint_number, params, admin):
+    access_state = BurndownService.get_sprint_access_state(board, sprint_number)
     entries = _filtered_entries(board, sprint_number, params)
     cards = Card.objects.filter(
         board=board, sprint_number=sprint_number, is_archived=False
@@ -73,10 +74,8 @@ def _table_response(request, board, sprint_number, params):
             "end_at": end_at,
             "duration_days": board.sprint_duration_days,
         },
-        "access_state": board.burndown_access,
-        "can_edit": board.burndown_access == "editable" or request.user.pk == board.owner_id or BoardMember.objects.filter(
-            board=board, user=request.user, role=BoardMember.Role.ADMIN
-        ).exists(),
+        "access_state": access_state,
+        "can_edit": access_state == "editable" or admin,
         "today": today,
         "day_number": day_number,
         "summary": {
@@ -118,32 +117,34 @@ def burndown_board(request, board_id):
     board, member, admin = BurndownService.get_board_context(request.user, board_id)
     if not member:
         return Response({"detail": "You do not have access to this board."}, status=403)
-    if not _can_view(board, admin):
-        return Response({"detail": "Burndown is disabled for this board."}, status=403)
 
     if request.method == "GET":
         query = BurndownQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
         params = query.validated_data
         sprint_number = params.get("sprint_number", board.current_sprint_number)
+        access_state = BurndownService.get_sprint_access_state(board, sprint_number)
+        if not _can_view(access_state, admin):
+            return Response({"detail": "Burndown is disabled for this sprint."}, status=403)
         if params.get("member_id") and not (
             params["member_id"] == board.owner_id
             or BoardMember.objects.filter(board=board, user_id=params["member_id"]).exists()
         ):
             return Response({"member_id": ["Choose a member of this board."]}, status=400)
-        return _table_response(request, board, sprint_number, params)
+        return _table_response(request, board, sprint_number, params, admin)
 
-    if board.burndown_access != "editable" and not admin:
-        return Response({"detail": "Burndown is read-only for board members."}, status=403)
-    serializer = BurndownDailyEntryInputSerializer(data=request.data)
-    serializer.is_valid(raise_exception=True)
-    report_date = serializer.validated_data["report_date"]
     query_data = {}
     if request.query_params.get("sprint_number") is not None:
         query_data["sprint_number"] = request.query_params["sprint_number"]
     query = BurndownQuerySerializer(data=query_data)
     query.is_valid(raise_exception=True)
     sprint_number = query.validated_data.get("sprint_number", board.current_sprint_number)
+    access_state = BurndownService.get_sprint_access_state(board, sprint_number)
+    if access_state != "editable" and not admin:
+        return Response({"detail": "Burndown is read-only for this sprint."}, status=403)
+    serializer = BurndownDailyEntryInputSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    report_date = serializer.validated_data["report_date"]
     _, _, sprint_start, sprint_end = BurndownService.get_sprint_period(board, sprint_number)
     if report_date < sprint_start or report_date > sprint_end:
         return Response({"report_date": ["Date must be within the selected sprint."]}, status=400)
@@ -162,7 +163,10 @@ def burndown_board(request, board_id):
 
 
 @extend_schema(
-    methods=["PATCH"], tags=["Burndown"], summary="Update burndown access state",
+    methods=["PATCH"],
+    tags=["Burndown"],
+    summary="Update access for one sprint's burndown",
+    description="Changes only the selected board sprint. Other sprint access settings are unaffected.",
     request=BurndownAccessSerializer,
     responses={200: OpenApiResponse(description="Updated access state."), 403: OpenApiResponse(description="Board admin required.")},
 )
@@ -176,9 +180,17 @@ def burndown_access(request, board_id):
         return Response({"detail": "Only board admins can change burndown access."}, status=403)
     serializer = BurndownAccessSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
-    board.burndown_access = serializer.validated_data["access_state"]
-    board.save(update_fields=["burndown_access", "updated_at"])
-    return Response({"board_id": board.pk, "access_state": board.burndown_access})
+    sprint_number = serializer.validated_data["sprint_number"]
+    access, _ = BurndownSprintAccess.objects.update_or_create(
+        board=board,
+        sprint_number=sprint_number,
+        defaults={"access_state": serializer.validated_data["access_state"]},
+    )
+    return Response({
+        "board_id": board.pk,
+        "sprint_number": access.sprint_number,
+        "access_state": access.access_state,
+    })
 
 
 def _safe_csv_text(value):
@@ -202,17 +214,18 @@ def burndown_export_csv(request, board_id):
     board, member, admin = BurndownService.get_board_context(request.user, board_id)
     if not member:
         return Response({"detail": "You do not have access to this board."}, status=403)
-    if not _can_view(board, admin):
-        return Response({"detail": "Burndown is disabled for this board."}, status=403)
     query = BurndownQuerySerializer(data=request.query_params)
     query.is_valid(raise_exception=True)
     params = query.validated_data
+    sprint_number = params.get("sprint_number", board.current_sprint_number)
+    access_state = BurndownService.get_sprint_access_state(board, sprint_number)
+    if not _can_view(access_state, admin):
+        return Response({"detail": "Burndown is disabled for this sprint."}, status=403)
     if params.get("member_id") and not (
         params["member_id"] == board.owner_id
         or BoardMember.objects.filter(board=board, user_id=params["member_id"]).exists()
     ):
         return Response({"member_id": ["Choose a member of this board."]}, status=400)
-    sprint_number = params.get("sprint_number", board.current_sprint_number)
     output = StringIO(newline="")
     writer = csv.writer(output)
     writer.writerow(["Date", "Member", "Estimated", "Done", "Description"])

@@ -5,7 +5,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from boards.models import BoardMember
-from burndown.models import BurndownDailyEntry
+from burndown.models import BurndownDailyEntry, BurndownSprintAccess
 from burndown.services.burndown_service import BurndownService
 from burndown.tests.factories import (
     create_board_member,
@@ -68,24 +68,37 @@ class BurndownAPITests(APITestCase):
     def test_member_cannot_write_when_view_only_or_disabled(self):
         self.client.force_authenticate(self.member)
         for state in ("view_only", "disabled"):
-            self.board.burndown_access = state
-            self.board.save(update_fields=["burndown_access"])
+            BurndownSprintAccess.objects.update_or_create(
+                board=self.board,
+                sprint_number=1,
+                defaults={"access_state": state},
+            )
             get_response = self.client.get(self.url)
             post_response = self.client.post(self.url, {"report_date": self.report_date.isoformat()}, format="json")
             self.assertEqual(post_response.status_code, status.HTTP_403_FORBIDDEN)
             self.assertEqual(get_response.status_code, status.HTTP_200_OK if state == "view_only" else status.HTTP_403_FORBIDDEN)
 
     def test_admin_can_change_access_state_and_write_in_disabled_state(self):
-        self.board.burndown_access = "disabled"
-        self.board.save(update_fields=["burndown_access"])
+        BurndownSprintAccess.objects.update_or_create(
+            board=self.board,
+            sprint_number=1,
+            defaults={"access_state": "disabled"},
+        )
         self.client.force_authenticate(self.admin)
-        response = self.client.patch(self.access_url, {"access_state": "view_only"}, format="json")
+        response = self.client.patch(
+            self.access_url,
+            {"sprint_number": 1, "access_state": "view_only"},
+            format="json",
+        )
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
-        self.board.refresh_from_db()
-        self.assertEqual(self.board.burndown_access, "view_only")
+        self.assertEqual(response.data["sprint_number"], 1)
+        self.assertEqual(response.data["access_state"], "view_only")
 
-        self.board.burndown_access = "disabled"
-        self.board.save(update_fields=["burndown_access"])
+        BurndownSprintAccess.objects.update_or_create(
+            board=self.board,
+            sprint_number=1,
+            defaults={"access_state": "disabled"},
+        )
         response = self.client.post(self.url, {"report_date": self.report_date.isoformat()}, format="json")
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
 
@@ -114,5 +127,28 @@ class BurndownAPITests(APITestCase):
 
     def test_admin_can_change_access_but_regular_member_cannot(self):
         self.client.force_authenticate(self.member)
-        response = self.client.patch(self.access_url, {"access_state": "disabled"}, format="json")
+        response = self.client.patch(
+            self.access_url,
+            {"sprint_number": 1, "access_state": "disabled"},
+            format="json",
+        )
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_access_setting_is_independent_per_sprint(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.patch(
+            self.access_url,
+            {"sprint_number": 1, "access_state": "view_only"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+
+        self.client.force_authenticate(self.member)
+        sprint_one = self.client.get(self.url, {"sprint_number": 1})
+        sprint_two = self.client.get(self.url, {"sprint_number": 2})
+        self.assertEqual(sprint_one.status_code, status.HTTP_200_OK)
+        self.assertEqual(sprint_one.data["access_state"], "view_only")
+        self.assertFalse(sprint_one.data["can_edit"])
+        self.assertEqual(sprint_two.status_code, status.HTTP_200_OK)
+        self.assertEqual(sprint_two.data["access_state"], "editable")
+        self.assertTrue(sprint_two.data["can_edit"])

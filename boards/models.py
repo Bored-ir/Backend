@@ -44,11 +44,6 @@ class Board(models.Model):
     )
     current_sprint_number = models.PositiveIntegerField(default=1)
     sprint_started_at = models.DateTimeField(default=timezone.now)
-    burndown_access = models.CharField(
-        max_length=20,
-        choices=[("disabled", "Disabled"), ("view_only", "View only"), ("editable", "Editable")],
-        default="editable",
-    )
     next_card_number = models.PositiveIntegerField(default=1)
     sprint_duration_days = models.PositiveSmallIntegerField(default=14)
     sprint_capacity = models.PositiveIntegerField(

@@ -1,6 +1,7 @@
 from django.db.models import Max
 
 from boards.models import BoardList, Card
+from burndown.models import BurndownSprintAccess
 from boards.tests.factories import (
     create_board,
     create_board_member,
@@ -13,8 +14,12 @@ def create_burndown_board(owner, *, access="editable", duration=14):
     workspace = create_workspace(owner, "Burndown workspace")
     board = create_board(owner, workspace, "Burndown board")
     board.sprint_duration_days = duration
-    board.burndown_access = access
-    board.save(update_fields=["sprint_duration_days", "burndown_access"])
+    board.save(update_fields=["sprint_duration_days"])
+    BurndownSprintAccess.objects.create(
+        board=board,
+        sprint_number=1,
+        access_state=access,
+    )
     return board
 
 

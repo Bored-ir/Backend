@@ -33,4 +33,5 @@ class BurndownQuerySerializer(serializers.Serializer):
 
 
 class BurndownAccessSerializer(serializers.Serializer):
+    sprint_number = serializers.IntegerField(min_value=1)
     access_state = serializers.ChoiceField(choices=["disabled", "view_only", "editable"])

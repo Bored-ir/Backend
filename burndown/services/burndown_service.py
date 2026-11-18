@@ -5,6 +5,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from boards.models import Board, BoardMember
+from burndown.models import BurndownSprintAccess
 
 
 class BurndownService:
@@ -39,3 +40,12 @@ class BurndownService:
         local_start = timezone.localtime(start)
         local_end = timezone.localtime(end)
         return start, end, local_start.date(), local_end.date() - timedelta(days=1)
+
+    @staticmethod
+    def get_sprint_access_state(board, sprint_number):
+        access = BurndownSprintAccess.objects.filter(
+            board=board, sprint_number=sprint_number
+        ).values_list("access_state", flat=True).first()
+        # New sprints default to editable; configured sprint states are stored
+        # independently and remain unchanged when the board advances.
+        return access or BurndownSprintAccess.AccessState.EDITABLE

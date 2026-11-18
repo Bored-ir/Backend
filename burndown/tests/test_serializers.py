@@ -27,7 +27,11 @@ class BurndownSerializerTests(SimpleTestCase):
 
     def test_access_serializer_only_accepts_supported_states(self):
         for state in ("disabled", "view_only", "editable"):
-            serializer = BurndownAccessSerializer(data={"access_state": state})
+            serializer = BurndownAccessSerializer(
+                data={"sprint_number": 1, "access_state": state}
+            )
             self.assertTrue(serializer.is_valid(), serializer.errors)
-        invalid = BurndownAccessSerializer(data={"access_state": "private"})
+        invalid = BurndownAccessSerializer(
+            data={"sprint_number": 1, "access_state": "private"}
+        )
         self.assertFalse(invalid.is_valid())
