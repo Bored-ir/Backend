@@ -1,46 +1,72 @@
+import factory
+
 from django.contrib.auth import get_user_model
 
-from boards.models import Board, BoardMember, Workspace
+from boards.models import (
+    Board,
+    BoardMember,
+    Workspace,
+)
 
 
 User = get_user_model()
 
 
-def create_user(phone_number):
-    return User.objects.create_user(
-        phone_number=phone_number,
-        password="TestPassword123!",
+class UserFactory(factory.django.DjangoModelFactory):
+
+    class Meta:
+        model = User
+
+    phone_number = factory.Sequence(
+        lambda n: f"0912000{n:04d}"
+    )
+
+    @classmethod
+    def _create(cls, model_class, *args, **kwargs):
+        return model_class.objects.create_user(
+            *args,
+            **kwargs,
+        )
+
+
+class WorkspaceFactory(factory.django.DjangoModelFactory):
+
+    class Meta:
+        model = Workspace
+
+    owner = factory.SubFactory(UserFactory)
+
+    name = factory.Sequence(
+        lambda n: f"Workspace {n}"
     )
 
 
-def create_workspace(owner, name="Test Workspace"):
-    return Workspace.objects.create(
-        name=name,
-        owner=owner,
+class BoardFactory(factory.django.DjangoModelFactory):
+
+    class Meta:
+        model = Board
+
+    owner = factory.SubFactory(UserFactory)
+
+    workspace = factory.SubFactory(
+        WorkspaceFactory,
+        owner=factory.SelfAttribute("..owner"),
     )
 
-
-def create_board(
-    owner,
-    workspace,
-    name="Test Board",
-    description="Test board description",
-):
-    return Board.objects.create(
-        owner=owner,
-        workspace=workspace,
-        name=name,
-        description=description,
+    name = factory.Sequence(
+        lambda n: f"Board {n}"
     )
 
+    description = "Test board description"
 
-def create_board_member(
-    board,
-    user,
-    role=BoardMember.Role.OBSERVER,
-):
-    return BoardMember.objects.create(
-        board=board,
-        user=user,
-        role=role,
-    )
+
+class BoardMemberFactory(factory.django.DjangoModelFactory):
+
+    class Meta:
+        model = BoardMember
+
+    board = factory.SubFactory(BoardFactory)
+
+    user = factory.SubFactory(UserFactory)
+
+    role = BoardMember.Role.OBSERVER
