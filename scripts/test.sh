@@ -4,18 +4,28 @@ set -Eeuo pipefail
 
 cd "$(dirname "$0")/.."
 
+if [[ -n "${COMPOSE_FILE:-}" ]]; then
+    export COMPOSE_FILE="${COMPOSE_FILE}:compose.test.yaml"
+else
+    export COMPOSE_FILE="compose.yaml:compose.test.yaml"
+fi
+
+docker_compose() {
+    docker compose "$@"
+}
+
 echo "======================================"
 echo "Starting KarBoard test environment"
 echo "======================================"
 
-docker compose up -d --wait db redis
+docker_compose up -d --wait db redis
 
 echo ""
 echo "======================================"
 echo "Running tests and generating coverage"
 echo "======================================"
 
-docker compose run --rm --no-deps web sh -c '
+docker_compose run --rm --no-deps web sh -c '
     set -e
 
     export COVERAGE_FILE=/tmp/karboard-coverage
