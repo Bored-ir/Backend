@@ -18,7 +18,7 @@ def remember_card_notification_fields(sender, instance, **kwargs):
         instance._notification_previous = None
         return
     instance._notification_previous = sender.objects.filter(pk=instance.pk).values(
-        "due_date", "completed_at", "is_archived",
+        "due_date", "completed_at", "is_completed", "is_archived",
     ).first()
 
 
@@ -29,11 +29,11 @@ def notify_card_assignment_and_sync_reminders(sender, instance, created, raw=Fal
 
     previous = getattr(instance, "_notification_previous", None)
     due_date_changed = created or (previous and instance.due_date != previous["due_date"])
-    completion_changed = created or (previous and instance.completed_at != previous["completed_at"])
+    completion_changed = created or (previous and instance.is_completed != previous["is_completed"])
     archive_changed = created or (previous and instance.is_archived != previous["is_archived"])
     reminders = CardReminder.objects.filter(card=instance)
 
-    if not instance.due_date or instance.completed_at or instance.is_archived:
+    if not instance.due_date or instance.is_completed or instance.is_archived:
         reminders.filter(status=CardReminder.Status.PENDING).update(
             status=CardReminder.Status.CANCELLED
         )
@@ -60,7 +60,7 @@ def _sync_assignee_reminder(card, user_id, reset_sent=False):
     if (
         card.due_date is None
         or card.due_date <= timezone.now()
-        or card.completed_at is not None
+        or card.is_completed
         or card.is_archived
     ):
         reminders.filter(status=CardReminder.Status.PENDING).update(

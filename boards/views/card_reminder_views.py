@@ -39,7 +39,7 @@ def _get_assigned_card(request, card_id):
             {"detail": "Set a due date on the card before configuring a reminder."},
             status=status.HTTP_400_BAD_REQUEST,
         )
-    if card.completed_at is not None or card.is_archived:
+    if card.is_completed or card.is_archived:
         return None, Response(
             {"detail": "Completed or archived cards cannot have reminders."},
             status=status.HTTP_400_BAD_REQUEST,
@@ -209,7 +209,7 @@ def card_reminder_preference(request):
                 days_before_due__isnull=False,
                 card__assignees=request.user,
                 card__due_date__gt=now,
-                card__completed_at__isnull=True,
+                card__is_completed=False,
                 card__is_archived=False,
             ).select_related("card")
             for reminder in reminders:
@@ -229,7 +229,7 @@ def card_reminder_preference(request):
                 preference.card_reminders_enabled
                 and card.due_date is not None
                 and card.due_date > now
-                and card.completed_at is None
+                and not card.is_completed
                 and not card.is_archived
             )
             if can_send:
@@ -249,7 +249,7 @@ def card_reminder_preference(request):
 
         if preference.card_reminders_enabled:
             cards = Card.objects.filter(
-                assignees=request.user, due_date__gt=now, completed_at__isnull=True,
+                assignees=request.user, due_date__gt=now, is_completed=False,
                 is_archived=False,
             ).select_related("board_list")
             for card in cards:
@@ -273,7 +273,7 @@ def card_reminder_preference(request):
             days_before_due__isnull=False,
             card__assignees=request.user,
             card__due_date__gt=now,
-            card__completed_at__isnull=True,
+            card__is_completed=False,
             card__is_archived=False,
         ).select_related("card")
         for reminder in reminders:

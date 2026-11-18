@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field
+from django.utils import timezone
 
 from boards.models import BoardList, Card, CardLabel, CardChecklist, ChecklistItem, Comment
 from accounts.models import User
@@ -100,6 +101,7 @@ class CardSerializer(serializers.ModelSerializer):
         help_text="Raw Markdown text. The API stores and returns it without rendering it to HTML.",
     )
     is_archived = serializers.BooleanField(required=False, default=False)
+    is_completed = serializers.BooleanField(required=False, default=False)
     due_date = serializers.DateTimeField(required=False, allow_null=True, default=None)
     position = serializers.IntegerField(min_value=0, required=False)
     sprint_number = serializers.IntegerField(
@@ -112,7 +114,7 @@ class CardSerializer(serializers.ModelSerializer):
         fields = [
             "id", "board_id", "card_number", "board_list_id", "title", "description", "priority",
             "assignees", "assignee_ids", "labels", "label_ids", "sprint_number", "story_point",
-            "position", "due_date", "completed_at", "is_archived", "checklist", "created_at", "updated_at",
+            "position", "due_date", "is_completed", "completed_at", "is_archived", "checklist", "created_at", "updated_at",
         ]
         read_only_fields = ["id", "board_id", "card_number", "assignees", "completed_at", "created_at", "updated_at"]
 
@@ -157,6 +159,9 @@ class CardSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         labels = validated_data.pop("label_ids", [])
         assignees = validated_data.pop("assignees", [])
+        is_completed = validated_data.pop("is_completed", False)
+        validated_data["is_completed"] = is_completed
+        validated_data["completed_at"] = timezone.now() if is_completed else None
         card = Card.objects.create(**validated_data)
         card.labels.set(labels)
         card.assignees.set(assignees)
@@ -165,14 +170,13 @@ class CardSerializer(serializers.ModelSerializer):
     def update(self, instance, validated_data):
         labels = validated_data.pop("label_ids", serializers.empty)
         assignees = validated_data.pop("assignees", serializers.empty)
+        is_completed = validated_data.get("is_completed", instance.is_completed)
+        validated_data["is_completed"] = is_completed
+        validated_data["completed_at"] = (
+            instance.completed_at or timezone.now() if is_completed else None
+        )
         for field, value in validated_data.items():
             setattr(instance, field, value)
-        if instance.board_list.list_type == BoardList.ListType.DONE:
-            if instance.completed_at is None:
-                from django.utils import timezone
-                instance.completed_at = timezone.now()
-        else:
-            instance.completed_at = None
         instance.save()
         if labels is not serializers.empty:
             instance.labels.set(labels)

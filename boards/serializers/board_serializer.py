@@ -1,4 +1,7 @@
 
+from datetime import date, datetime, time
+
+from django.utils import timezone
 from rest_framework import serializers
 
 from boards.models import Board, Workspace
@@ -130,6 +133,21 @@ class BoardCreateSerializer(
         return value
 
 
+class SprintStartDateTimeField(serializers.DateTimeField):
+    """Accept a date-only value as local midnight or a full ISO datetime."""
+
+    def to_internal_value(self, value):
+        if isinstance(value, str) and len(value) == 10:
+            try:
+                start_date = date.fromisoformat(value)
+            except ValueError:
+                pass
+            else:
+                naive_start = datetime.combine(start_date, time.min)
+                return timezone.make_aware(naive_start, timezone.get_current_timezone())
+        return super().to_internal_value(value)
+
+
 class BoardUpdateSerializer(
     StrictInputMixin,
     serializers.ModelSerializer,
@@ -171,12 +189,18 @@ class BoardUpdateSerializer(
         required=False,
     )
 
+    sprint_started_at = SprintStartDateTimeField(
+        required=False,
+        help_text="Fixed start date of sprint 1. Accepts YYYY-MM-DD or an ISO datetime.",
+    )
+
     class Meta:
         model = Board
         fields = [
             "name",
             "description",
             "sprint_duration_days",
+            "sprint_started_at",
             "category",
             "icon_id",
             "is_archived",

@@ -421,9 +421,7 @@ class BoardListService:
 
         board_total_cards = cards.count()
 
-        board_completed_cards = cards.filter(
-            completed_at__isnull=False,
-        ).count()
+        board_completed_cards = cards.filter(is_completed=True).count()
 
         board_progress = {
             "total_cards": board_total_cards,
@@ -461,9 +459,7 @@ class BoardListService:
 
         sprint_total_cards = sprint_cards.count()
 
-        sprint_completed_cards = sprint_cards.filter(
-            completed_at__isnull=False,
-        ).count()
+        sprint_completed_cards = sprint_cards.filter(is_completed=True).count()
 
         sprint_progress = {
             "total_cards": sprint_total_cards,

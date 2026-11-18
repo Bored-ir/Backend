@@ -244,9 +244,11 @@ def list_board_members(request, board_id):
         "Partially updates a board owned by the authenticated user or "
         "managed by them as a board admin. "
         "Only the supplied editable fields change. The name, "
-        "description, sprint duration, category, background color, "
+        "description, sprint duration, fixed sprint-one start date, category, background color, "
         "icon ID from 1 through 20 and archive status may be changed. "
-        "The workspace and current sprint number cannot be changed."
+        "Setting the sprint-one start date recalculates current_sprint_number "
+        "from the start date and sprint duration. The workspace and current "
+        "sprint number cannot be set directly."
     ),
     request=BoardUpdateSerializer,
     responses={
