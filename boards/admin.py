@@ -17,6 +17,7 @@ from .models import (
     BoardActivity,
     CardReminder,
     NotificationPreference,
+    CardEmbedding
 )
 
 
@@ -243,3 +244,6 @@ class CardReminderAdmin(admin.ModelAdmin):
 class NotificationPreferenceAdmin(admin.ModelAdmin):
     list_display = ("user", "card_reminder_days_before", "updated_at")
     search_fields = ("user__phone_number", "user__display_name")
+
+
+admin.site.register(CardEmbedding)

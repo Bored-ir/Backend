@@ -355,3 +355,22 @@ LOGGING = {
         "level": env("DJANGO_LOG_LEVEL", default="INFO").upper(),
     },
 }
+
+
+# ---------------------------------------------------------------------
+# AI configuration
+# ---------------------------------------------------------------------
+
+AI_API_KEY = env("AI_API_KEY", default="")
+
+AI_API_BASE_URL = env(
+    "AI_API_BASE_URL",
+    default="https://1xai.ir/v1",
+)
+
+AI_EMBEDDING_MODEL = env(
+    "AI_EMBEDDING_MODEL",
+    default="text-embedding-3-small",
+)
+
+AI_EMBEDDING_DIMENSIONS = 1536

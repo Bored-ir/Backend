@@ -7,6 +7,12 @@ from django.utils import timezone
 from boards.models import Card, CardReminder, Comment, Notification, NotificationPreference
 from boards.services.notification_service import notify_user
 
+from django.db import transaction
+from boards.tasks import generate_card_embedding_task
+
+import logging
+
+logger = logging.getLogger(__name__)
 
 def _schedule_time(due_date, days_before_due):
     return max(due_date - timedelta(days=days_before_due), timezone.now())
@@ -175,3 +181,111 @@ def notify_assignee_about_card_comment(sender, instance, created, raw=False, **k
             board=board,
             card=card,
         )
+        
+        
+
+@receiver(pre_save, sender=Card)
+def remember_card_embedding_fields(sender, instance, **kwargs):
+    if not instance.pk:
+        instance._embedding_previous = None
+        logger.info(
+            "[CARD EMBEDDING] New card detected. "
+            "title=%r",
+            instance.title,
+        )
+        return
+
+    instance._embedding_previous = (
+        sender.objects
+        .filter(pk=instance.pk)
+        .values("title", "description")
+        .first()
+    )
+
+
+@receiver(post_save, sender=Card)
+def generate_embedding_when_card_changes(
+    sender,
+    instance,
+    created,
+    raw=False,
+    update_fields=None,
+    **kwargs,
+):
+    if raw:
+        logger.info(
+            "[CARD EMBEDDING] Skipping raw save. card_id=%s",
+            instance.pk,
+        )
+        return
+
+    previous = getattr(instance, "_embedding_previous", None)
+
+    if created:
+        should_generate = True
+        reason = "card_created"
+
+    elif previous is None:
+        should_generate = False
+        reason = "previous_values_not_found"
+
+    else:
+        title_changed = instance.title != previous["title"]
+        description_changed = (
+            instance.description != previous["description"]
+        )
+
+        changed_fields = title_changed or description_changed
+
+        if update_fields is not None:
+            changed_fields = changed_fields and bool(
+                {"title", "description"} & set(update_fields)
+            )
+
+        should_generate = changed_fields
+
+        if title_changed:
+            reason = "title_changed"
+        elif description_changed:
+            reason = "description_changed"
+        else:
+            reason = "no_embedding_fields_changed"
+
+    logger.info(
+        "[CARD EMBEDDING] Signal triggered. "
+        "card_id=%s created=%s should_generate=%s reason=%s",
+        instance.pk,
+        created,
+        should_generate,
+        reason,
+    )
+
+    if not should_generate:
+        return
+
+    card_id = instance.pk
+
+    def enqueue_embedding():
+        try:
+            logger.info(
+                "[CARD EMBEDDING] Sending task to Celery. card_id=%s",
+                card_id,
+            )
+
+            task_result = generate_card_embedding_task.delay(card_id)
+
+            logger.info(
+                "[CARD EMBEDDING] Task queued successfully. "
+                "card_id=%s task_id=%s",
+                card_id,
+                task_result.id,
+            )
+
+        except Exception:
+            logger.exception(
+                "[CARD EMBEDDING] Failed to enqueue task. card_id=%s",
+                card_id,
+            )
+            raise
+
+    transaction.on_commit(enqueue_embedding)
