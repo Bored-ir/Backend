@@ -75,6 +75,7 @@ class CardLabelSummarySerializer(serializers.ModelSerializer):
         fields = (
             "id",
             "name",
+            "color",
         )
         read_only_fields = fields
 
@@ -309,6 +310,7 @@ class BoardSummarySerializer(serializers.ModelSerializer):
             "name",
             "category",
             "icon_id",
+            "cover_image_id",
             "created_at",
             "current_sprint_number",
             "sprint_duration_days",

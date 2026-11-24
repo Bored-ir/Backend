@@ -48,6 +48,7 @@ class BoardSerializer(serializers.ModelSerializer):
             "sprint_duration_days",
             "category",
             "icon_id",
+            "cover_image_id",
             "created_at",
             "updated_at",
             "is_archived",
@@ -60,7 +61,7 @@ class RecentBoardSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Board
-        fields = ["id", "workspace_id", "name", "description", "icon_id", "is_archived", "updated_at", "visited_at"]
+        fields = ["id", "workspace_id", "name", "description", "icon_id", "cover_image_id", "is_archived", "updated_at", "visited_at"]
         read_only_fields = fields
 
 
@@ -110,6 +111,13 @@ class BoardCreateSerializer(
     )
 
     icon_id = serializers.IntegerField(required=False, min_value=1, max_value=20, default=1)
+    cover_image_id = serializers.IntegerField(
+        required=False,
+        min_value=1,
+        max_value=20,
+        allow_null=True,
+        default=None,
+    )
 
     class Meta:
         model = Board
@@ -120,6 +128,7 @@ class BoardCreateSerializer(
             "sprint_duration_days",
             "category",
             "icon_id",
+            "cover_image_id",
         ]
 
     def validate_name(self, value):
@@ -185,6 +194,13 @@ class BoardUpdateSerializer(
 
     icon_id = serializers.IntegerField(required=False, min_value=1, max_value=20)
 
+    cover_image_id = serializers.IntegerField(
+        required=False,
+        min_value=1,
+        max_value=20,
+        allow_null=True,
+    )
+
     is_archived = serializers.BooleanField(
         required=False,
     )
@@ -203,6 +219,7 @@ class BoardUpdateSerializer(
             "sprint_started_at",
             "category",
             "icon_id",
+            "cover_image_id",
             "is_archived",
         ]
 

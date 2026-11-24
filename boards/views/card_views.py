@@ -1,16 +1,32 @@
 from django.db import transaction
 from django.db.models import Max
+from django.http import FileResponse
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiExample, OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, parser_classes, permission_classes
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from boards.models import Board, BoardList, Card, CardLabel, CardChecklist, ChecklistItem
+from boards.models import (
+    Board,
+    BoardList,
+    BoardMember,
+    Card,
+    CardAttachment,
+    CardLabel,
+    CardChecklist,
+    ChecklistItem,
+)
 from boards.serializers.card_serializers import (
-    CardSerializer, CardLabelSerializer, CardChecklistSerializer, ChecklistItemSerializer,
+    CardSerializer,
+    CardAttachmentSerializer,
+    CardAttachmentUploadSerializer,
+    CardLabelSerializer,
+    CardChecklistSerializer,
+    ChecklistItemSerializer,
     CommentSerializer, CommentUpdateSerializer,
 )
 from boards.services.board_service import BoardService
@@ -41,6 +57,190 @@ def _card_access(request, card_id, editable=False):
     return card, board, None
 
 
+@extend_schema(
+    methods=["GET"],
+    tags=["Card Attachments"],
+    summary="List attachments on a card",
+    description="Returns attachment metadata for a card the authenticated user can access.",
+    responses={
+        200: CardAttachmentSerializer(many=True),
+        403: OpenApiResponse(description="User is not a member of the card's board."),
+        404: OpenApiResponse(description="Card not found."),
+    },
+    examples=[OpenApiExample(
+        "Attachments",
+        value=[{
+            "id": 12,
+            "original_name": "design.png",
+            "content_type": "image/png",
+            "file_size": 48231,
+            "uploaded_by_id": 5,
+            "uploaded_at": "2026-11-24T10:00:00Z",
+            "download_url": "/api/boards/attachments/12/download/",
+        }],
+        response_only=True,
+        status_codes=["200"],
+    )],
+)
+@extend_schema(
+    methods=["POST"],
+    tags=["Card Attachments"],
+    summary="Upload multiple attachments to a card",
+    description=(
+        "Upload 1 to 10 files in one multipart/form-data request using the "
+        "repeated field `files`. Each file may be up to 10 MB and the total "
+        "request may be up to 50 MB. The response contains all created "
+        "attachments. Each includes an authenticated download endpoint; the "
+        "client can reference it from Markdown and fetch it using its auth token."
+    ),
+    request=CardAttachmentUploadSerializer,
+    responses={
+        201: CardAttachmentSerializer(many=True),
+        400: OpenApiResponse(description="Missing or invalid files, too many files, or file size limit exceeded."),
+        403: OpenApiResponse(description="User is not a member of the card's board."),
+        404: OpenApiResponse(description="Card not found."),
+    },
+    examples=[
+        OpenApiExample(
+            "Uploaded attachments",
+            value=[{
+                "id": 12,
+                "original_name": "design.png",
+                "content_type": "image/png",
+                "file_size": 48231,
+                "uploaded_by_id": 5,
+                "uploaded_at": "2026-11-24T10:00:00Z",
+                "download_url": "/api/boards/attachments/12/download/",
+            }],
+            response_only=True,
+            status_codes=["201"],
+        ),
+        OpenApiExample(
+            "File is too large",
+            value={"files": {"0": ["File size must not exceed 10 MB."]}},
+            response_only=True,
+            status_codes=["400"],
+        ),
+    ],
+)
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+@parser_classes([MultiPartParser, FormParser])
+def card_attachments(request, card_id):
+    card, _, error = _card_access(request, card_id)
+    if error:
+        return error
+
+    if request.method == "GET":
+        attachments = card.attachments.select_related("uploaded_by").all()
+        return Response(CardAttachmentSerializer(attachments, many=True).data)
+
+    serializer = CardAttachmentUploadSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    created_attachments = []
+    try:
+        with transaction.atomic():
+            for uploaded_file in serializer.validated_data["files"]:
+                original_name = uploaded_file.name.replace("\\", "/").rsplit("/", 1)[-1][:255]
+                attachment = CardAttachment(
+                    card=card,
+                    original_name=original_name or "attachment",
+                    content_type=(getattr(uploaded_file, "content_type", "") or "")[:255],
+                    file_size=uploaded_file.size,
+                    uploaded_by=request.user,
+                )
+                attachment.file.save(original_name or "attachment", uploaded_file, save=False)
+                try:
+                    attachment.save()
+                except Exception:
+                    attachment.file.delete(save=False)
+                    raise
+                created_attachments.append(attachment)
+                ActivityService.log_card_event(
+                    card=card,
+                    actor=request.user,
+                    action="card.attachment.uploaded",
+                    description=f"Uploaded attachment '{attachment.original_name}' to card '{card.title}'.",
+                    field_name="attachment",
+                    new_value=attachment.original_name,
+                )
+    except Exception:
+        for attachment in created_attachments:
+            attachment.file.delete(save=False)
+        raise
+
+    return Response(CardAttachmentSerializer(created_attachments, many=True).data, status=201)
+
+
+@extend_schema(
+    tags=["Card Attachments"],
+    summary="Download a card attachment",
+    description="Downloads an attachment after verifying the user can access its card's board.",
+    responses={
+        200: OpenApiResponse(description="Attachment file stream."),
+        403: OpenApiResponse(description="User is not a member of the card's board."),
+        404: OpenApiResponse(description="Attachment not found."),
+    },
+)
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def card_attachment_download(request, attachment_id):
+    attachment = CardAttachment.objects.select_related("card").filter(pk=attachment_id).first()
+    if attachment is None:
+        return Response({"detail": "Attachment not found."}, status=404)
+    _, _, error = _card_access(request, attachment.card_id)
+    if error:
+        return error
+
+    response = FileResponse(
+        attachment.file.open("rb"),
+        as_attachment=True,
+        filename=attachment.original_name,
+        content_type=attachment.content_type or "application/octet-stream",
+    )
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@extend_schema(
+    tags=["Card Attachments"],
+    summary="Delete a card attachment",
+    description="The uploader or a board owner/admin may delete an attachment.",
+    responses={
+        204: OpenApiResponse(description="Attachment deleted; empty response body."),
+        403: OpenApiResponse(description="User cannot delete this attachment."),
+        404: OpenApiResponse(description="Attachment not found."),
+    },
+)
+@api_view(["DELETE"])
+@permission_classes([IsAuthenticated])
+def card_attachment_detail(request, attachment_id):
+    attachment = CardAttachment.objects.select_related("card__board").filter(pk=attachment_id).first()
+    if attachment is None:
+        return Response({"detail": "Attachment not found."}, status=404)
+    _, board, error = _card_access(request, attachment.card_id)
+    if error:
+        return error
+    is_admin = board.owner_id == request.user.pk or BoardMember.objects.filter(
+        board=board,
+        user=request.user,
+        role=BoardMember.Role.ADMIN,
+    ).exists()
+    if attachment.uploaded_by_id != request.user.pk and not is_admin:
+        return Response({"detail": "You cannot delete this attachment."}, status=403)
+
+    ActivityService.log_card_event(
+        card=attachment.card,
+        actor=request.user,
+        action="card.attachment.deleted",
+        description=f"Deleted attachment '{attachment.original_name}' from card '{attachment.card.title}'.",
+        field_name="attachment",
+        old_value=attachment.original_name,
+    )
+    attachment.delete()
+    return Response(status=204)
+
+
 def _persist_card_order(cards):
     """Store zero-based positions for an already ordered list of cards."""
     now = timezone.now()
@@ -51,7 +251,7 @@ def _persist_card_order(cards):
         Card.objects.bulk_update(cards, ["position", "updated_at"])
 
 
-@extend_schema(methods=["GET"], tags=["Cards"], summary="List cards in a board", description="GET /api/boards/{board_id}/cards/ — returns cards the user can access. No request body.", parameters=[OpenApiParameter("list_id", int, required=False, location=OpenApiParameter.QUERY, description="Optional board-list ID to filter cards.")], responses={200: CardSerializer(many=True), 400: OpenApiResponse(description="list_id must be a valid list ID in this board."), 403: OpenApiResponse(description="User is not a board member."), 404: OpenApiResponse(description="Board not found.")}, examples=[OpenApiExample("Card list response", value=[{"id": 18, "board_id": 3, "card_number": 4, "board_list_id": 7, "title": "Implement retries", "description": "", "priority": "medium", "assignees": [], "labels": [], "sprint_number": 1, "story_point": None, "position": 0, "due_date": None, "completed_at": None, "is_archived": False, "checklist": None}], response_only=True, status_codes=["200"]), OpenApiExample("Invalid list filter", value={"list_id": ["Choose a list from this board."]}, response_only=True, status_codes=["400"])])
+@extend_schema(methods=["GET"], tags=["Cards"], summary="List cards in a board", description="GET /api/boards/{board_id}/cards/ — returns cards the user can access. Set assigned_to_me=true to return cards assigned to the authenticated user. No request body.", parameters=[OpenApiParameter("list_id", int, required=False, location=OpenApiParameter.QUERY, description="Optional board-list ID to filter cards."), OpenApiParameter("assigned_to_me", bool, required=False, location=OpenApiParameter.QUERY, description="When true, return only cards assigned to the authenticated user; defaults to false.")], responses={200: CardSerializer(many=True), 400: OpenApiResponse(description="Invalid list_id or assigned_to_me filter."), 403: OpenApiResponse(description="User is not a board member."), 404: OpenApiResponse(description="Board not found.")}, examples=[OpenApiExample("Card list response", value=[{"id": 18, "board_id": 3, "card_number": 4, "board_list_id": 7, "title": "Implement retries", "description": "", "priority": "medium", "assignees": [], "labels": [], "sprint_number": 1, "story_point": None, "position": 0, "due_date": None, "completed_at": None, "is_archived": False, "checklist": None}], response_only=True, status_codes=["200"]), OpenApiExample("Invalid list filter", value={"list_id": ["Choose a list from this board."]}, response_only=True, status_codes=["400"])])
 @extend_schema(
     methods=["POST"],
     tags=["Cards"],
@@ -131,7 +331,7 @@ def board_cards(request, board_id):
     if error:
         return error
     if request.method == "GET":
-        cards = Card.objects.filter(board=board).select_related("board_list").prefetch_related("assignees", "labels", "checklist__items")
+        cards = Card.objects.filter(board=board).select_related("board_list").prefetch_related("assignees", "labels", "checklist__items", "attachments")
         list_id = request.query_params.get("list_id")
         if list_id:
             try:
@@ -141,6 +341,11 @@ def board_cards(request, board_id):
             if not BoardList.objects.filter(pk=list_id, board=board).exists():
                 return Response({"list_id": ["Choose a list from this board."]}, status=400)
             cards = cards.filter(board_list_id=list_id)
+        assigned_to_me = request.query_params.get("assigned_to_me", "false").lower()
+        if assigned_to_me not in {"true", "false"}:
+            return Response({"assigned_to_me": ["Use 'true' or 'false'."]}, status=400)
+        if assigned_to_me == "true":
+            cards = cards.filter(assignees=request.user)
         return Response(CardSerializer(cards, many=True, context={"board": board}).data)
 
     serializer = CardSerializer(data=request.data, context={"board": board})
@@ -612,8 +817,8 @@ def comment_detail(request, comment_id):
     return Response(CommentSerializer(comment).data)
 
 
-@extend_schema(methods=["GET"], tags=["Card Labels"], summary="List labels on a board", description="GET /api/boards/{board_id}/card-labels/ — no request body.", responses={200: CardLabelSerializer(many=True), 403: OpenApiResponse(description="User is not a board member."), 404: OpenApiResponse(description="Board not found.")}, examples=[OpenApiExample("Labels", value=[{"id": 2, "name": "Frontend"}], response_only=True, status_codes=["200"])])
-@extend_schema(methods=["POST"], tags=["Card Labels"], summary="Create a label on a board", description="POST /api/boards/{board_id}/card-labels/.", request=CardLabelSerializer, responses={201: CardLabelSerializer, 400: OpenApiResponse(description="Label name is invalid or duplicated."), 403: OpenApiResponse(description="Only owner/admin can manage labels."), 404: OpenApiResponse(description="Board not found.")}, examples=[OpenApiExample("Create label", value={"name": "Frontend"}, request_only=True), OpenApiExample("Label created", value={"id": 2, "name": "Frontend"}, response_only=True, status_codes=["201"]), OpenApiExample("Duplicate label", value={"name": ["This label already exists on the board."]}, response_only=True, status_codes=["400"])])
+@extend_schema(methods=["GET"], tags=["Card Labels"], summary="List labels on a board", description="GET /api/boards/{board_id}/card-labels/ — no request body.", responses={200: CardLabelSerializer(many=True), 403: OpenApiResponse(description="User is not a board member."), 404: OpenApiResponse(description="Board not found.")}, examples=[OpenApiExample("Labels", value=[{"id": 2, "name": "Frontend", "color": "#7C3AED"}], response_only=True, status_codes=["200"])])
+@extend_schema(methods=["POST"], tags=["Card Labels"], summary="Create a label on a board", description="POST /api/boards/{board_id}/card-labels/.", request=CardLabelSerializer, responses={201: CardLabelSerializer, 400: OpenApiResponse(description="Label name or hexadecimal color is invalid, or the name is duplicated."), 403: OpenApiResponse(description="Only owner/admin can manage labels."), 404: OpenApiResponse(description="Board not found.")}, examples=[OpenApiExample("Create label", value={"name": "Frontend", "color": "#7C3AED"}, request_only=True), OpenApiExample("Label created", value={"id": 2, "name": "Frontend", "color": "#7C3AED"}, response_only=True, status_codes=["201"]), OpenApiExample("Invalid label color", value={"color": ["This value does not match the required pattern."]}, response_only=True, status_codes=["400"])])
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated])
 def board_card_labels(request, board_id):
@@ -640,7 +845,7 @@ def board_card_labels(request, board_id):
     return Response(CardLabelSerializer(label).data, status=201)
 
 
-@extend_schema(methods=["PATCH"], tags=["Card Labels"], summary="Rename a board label", description="PATCH /api/boards/{board_id}/card-labels/{label_id}/. Send the new label name; duplicate or blank names return 400.", request=CardLabelSerializer, responses={200: CardLabelSerializer, 400: OpenApiResponse(description="Invalid or duplicated label name."), 403: OpenApiResponse(description="Only owner/admin can manage labels."), 404: OpenApiResponse(description="Label not found." )}, examples=[OpenApiExample("Rename label", value={"name": "Backend"}, request_only=True), OpenApiExample("Renamed label", value={"id": 2, "name": "Backend"}, response_only=True, status_codes=["200"]), OpenApiExample("Invalid label name", value={"name": ["This label already exists on the board."]}, response_only=True, status_codes=["400"])])
+@extend_schema(methods=["PATCH"], tags=["Card Labels"], summary="Update a board label", description="PATCH /api/boards/{board_id}/card-labels/{label_id}/. Send the new name, color, or both.", request=CardLabelSerializer, responses={200: CardLabelSerializer, 400: OpenApiResponse(description="Invalid or duplicated label name or invalid color."), 403: OpenApiResponse(description="Only owner/admin can manage labels."), 404: OpenApiResponse(description="Label not found." )}, examples=[OpenApiExample("Update label", value={"name": "Backend", "color": "#2563EB"}, request_only=True), OpenApiExample("Updated label", value={"id": 2, "name": "Backend", "color": "#2563EB"}, response_only=True, status_codes=["200"]), OpenApiExample("Invalid label color", value={"color": ["This value does not match the required pattern."]}, response_only=True, status_codes=["400"])])
 @extend_schema(methods=["DELETE"], tags=["Card Labels"], summary="Delete a board label", description="DELETE /api/boards/{board_id}/card-labels/{label_id}/ — no request body; returns an empty 204 response.", responses={204: OpenApiResponse(description="Label deleted; empty response body."), 403: OpenApiResponse(description="Only owner/admin can manage labels."), 404: OpenApiResponse(description="Label not found.")})
 @api_view(["PATCH", "DELETE"])
 @permission_classes([IsAuthenticated])

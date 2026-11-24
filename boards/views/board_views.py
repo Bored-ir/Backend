@@ -109,7 +109,8 @@ def list_boards(request):
         "Creates a board in a workspace owned by the authenticated "
         "user. The owner is assigned automatically, the current "
         "sprint number is initialized to 1, and the board starts "
-        "unarchived. The workspace cannot be changed after creation."
+        "unarchived. Optionally provide cover_image_id (1 through 20) to select a "
+        "predefined cover. The workspace cannot be changed after creation."
     ),
     request=BoardCreateSerializer,
     responses={
@@ -245,7 +246,7 @@ def list_board_members(request, board_id):
         "managed by them as a board admin. "
         "Only the supplied editable fields change. The name, "
         "description, sprint duration, fixed sprint-one start date, category, background color, "
-        "icon ID from 1 through 20 and archive status may be changed. "
+        "icon ID and cover_image_id from 1 through 20, and archive status may be changed. "
         "Setting the sprint-one start date recalculates current_sprint_number "
         "from the start date and sprint duration. The workspace and current "
         "sprint number cannot be set directly."
