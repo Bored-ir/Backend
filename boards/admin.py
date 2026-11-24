@@ -9,6 +9,7 @@ from .models import (
     BoardList,
     DoneLabel,
     Card,
+    CardAttachment,
     CardLabel,
     CardChecklist,
     ChecklistItem,
@@ -149,6 +150,13 @@ class CardLabelAdmin(admin.ModelAdmin):
     list_display = ("id", "name", "board", "created_at")
     search_fields = ("name", "board__name")
     ordering = ("board", "name", "id")
+
+
+@admin.register(CardAttachment)
+class CardAttachmentAdmin(admin.ModelAdmin):
+    list_display = ("id", "original_name", "card", "uploaded_by", "file_size", "uploaded_at")
+    search_fields = ("original_name", "card__title", "uploaded_by__phone_number")
+    ordering = ("-uploaded_at", "-id")
 
 
 @admin.register(CardChecklist)

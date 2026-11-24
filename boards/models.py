@@ -1,8 +1,16 @@
 
+from pathlib import PurePosixPath
+from uuid import uuid4
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
+
+
+def card_attachment_upload_to(instance, filename):
+    extension = PurePosixPath(filename.replace("\\", "/")).suffix[:20]
+    return f"card_attachments/{instance.card_id}/{uuid4().hex}{extension}"
 
 
 class Workspace(models.Model):
@@ -25,6 +33,7 @@ class Workspace(models.Model):
 
 class Board(models.Model):
     ICON_CHOICES = [(value, f"Icon {value}") for value in range(1, 21)]
+    COVER_IMAGE_CHOICES = [(value, f"Cover {value}") for value in range(1, 21)]
     workspace = models.ForeignKey(
         Workspace,
         on_delete=models.CASCADE,
@@ -53,6 +62,12 @@ class Board(models.Model):
     )
     category = models.CharField(max_length=100, blank=True,)
     icon_id = models.PositiveSmallIntegerField(default=1, choices=ICON_CHOICES)
+    cover_image_id = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        choices=COVER_IMAGE_CHOICES,
+        help_text="Optional ID of a predefined board cover image.",
+    )
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -338,6 +353,32 @@ class Card(models.Model):
         return self.title
 
 
+class CardAttachment(models.Model):
+    card = models.ForeignKey(
+        Card,
+        on_delete=models.CASCADE,
+        related_name="attachments",
+    )
+    file = models.FileField(upload_to=card_attachment_upload_to)
+    original_name = models.CharField(max_length=255)
+    content_type = models.CharField(max_length=255, blank=True)
+    file_size = models.PositiveBigIntegerField()
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="card_attachments",
+    )
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["uploaded_at", "id"]
+
+    def __str__(self):
+        return f"{self.original_name} on {self.card}"
+
+
 class CardChecklist(models.Model):
     card = models.OneToOneField(
         Card,
@@ -452,6 +493,7 @@ class Comment(models.Model):
 class CardLabel(models.Model):
     board = models.ForeignKey(Board, on_delete=models.CASCADE, related_name="card_labels")
     name = models.CharField(max_length=100)
+    color = models.CharField(max_length=7, default="#808080")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -1,10 +1,11 @@
 from datetime import timedelta
 
-from django.db.models.signals import m2m_changed, post_save, pre_save
+from django.db import transaction
+from django.db.models.signals import m2m_changed, post_delete, post_save, pre_save
 from django.dispatch import receiver
 from django.utils import timezone
 
-from boards.models import Card, CardReminder, Comment, Notification, NotificationPreference
+from boards.models import Card, CardAttachment, CardReminder, Comment, Notification, NotificationPreference
 from boards.services.notification_service import notify_user
 
 from django.db import transaction
@@ -13,6 +14,15 @@ from boards.tasks import generate_card_embedding_task
 import logging
 
 logger = logging.getLogger(__name__)
+
+@receiver(post_delete, sender=CardAttachment)
+def delete_card_attachment_file(sender, instance, **kwargs):
+    if not instance.file:
+        return
+    storage = instance.file.storage
+    file_name = instance.file.name
+    transaction.on_commit(lambda: storage.delete(file_name))
+
 
 def _schedule_time(due_date, days_before_due):
     return max(due_date - timedelta(days=days_before_due), timezone.now())
