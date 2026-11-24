@@ -395,6 +395,42 @@ class CardChecklist(models.Model):
 
     def __str__(self):
         return self.title
+    
+    
+class CardEmbedding(models.Model):
+    card = models.OneToOneField(
+        Card,
+        on_delete=models.CASCADE,
+        related_name="embedding_record",
+        primary_key=True,
+    )
+
+    # Stores the numerical embedding as a JSON array.
+    # Example: [0.123, -0.456, 0.789, ...]
+    embedding = models.JSONField()
+
+    model_name = models.CharField(
+        max_length=100,
+        default="text-embedding-3-small",
+    )
+
+    # Original content used to generate the embedding.
+    source_title = models.CharField(max_length=255)
+
+    source_description = models.TextField(blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "card_embeddings"
+        verbose_name = "Card Embedding"
+        verbose_name_plural = "Card Embeddings"
+
+    def __str__(self):
+        return f"Embedding for card #{self.card_id}"
+
 
 
 class ChecklistItem(models.Model):

@@ -8,7 +8,11 @@ from celery import shared_task
 
 from boards.models import Board, CardReminder, Notification
 from boards.services.notification_service import notify_user
+from boards.models import Card
+from boards.services.embedding_service import create_card_embedding
+import logging
 
+logger = logging.getLogger(__name__)
 
 @shared_task
 def send_due_card_reminders():
@@ -89,3 +93,60 @@ def advance_expired_board_sprints():
         if updated and calculated_sprint_number > board.current_sprint_number:
             advanced += calculated_sprint_number - board.current_sprint_number
     return advanced
+
+
+
+
+
+@shared_task(
+    bind=True,
+    autoretry_for=(Exception,),
+    retry_backoff=True,
+    retry_kwargs={"max_retries": 5},
+)
+def generate_card_embedding_task(self, card_id):
+    logger.info(
+        "[CARD EMBEDDING] Celery task started. "
+        "card_id=%s task_id=%s retry=%s",
+        card_id,
+        self.request.id,
+        self.request.retries,
+    )
+
+    try:
+        card = Card.objects.get(pk=card_id)
+
+        logger.info(
+            "[CARD EMBEDDING] Card loaded. "
+            "card_id=%s title=%r description_length=%s",
+            card.id,
+            card.title,
+            len(card.description or ""),
+        )
+
+        embedding = create_card_embedding(card)
+
+        logger.info(
+            "[CARD EMBEDDING] Embedding saved successfully. "
+            "card_id=%s dimensions=%s created_at=%s",
+            card_id,
+            len(embedding.embedding),
+            embedding.created_at,
+        )
+
+        return {
+            "card_id": card_id,
+            "embedding_created": embedding.created_at.isoformat(),
+            "dimensions": len(embedding.embedding),
+            "status": "success",
+        }
+
+    except Exception:
+        logger.exception(
+            "[CARD EMBEDDING] Task failed. "
+            "card_id=%s task_id=%s",
+            card_id,
+            self.request.id,
+        )
+        raise
+
