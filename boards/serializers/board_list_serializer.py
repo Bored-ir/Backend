@@ -81,15 +81,36 @@ class CardLabelSummarySerializer(serializers.ModelSerializer):
 
 
 # =========================================================
-# FILTER QUERY PARAMETERS
+# BOARD LIST QUERY PARAMETERS
 # =========================================================
 
 class BoardListQuerySerializer(serializers.Serializer):
+    """
+    Query parameters for retrieving board lists and cards.
+
+    Supports:
+        - Normal text search.
+        - Semantic search using card embeddings.
+        - Priority filtering.
+        - Label filtering.
+        - Story point filtering.
+
+    Semantic search is enabled using:
+        use_embedding=true
+
+    When semantic search is enabled, a non-empty search
+    parameter is required.
+    """
 
     search = serializers.CharField(
         required=False,
         allow_blank=True,
         trim_whitespace=True,
+    )
+
+    use_embedding = serializers.BooleanField(
+        required=False,
+        default=False,
     )
 
     priority = serializers.ChoiceField(
@@ -107,6 +128,32 @@ class BoardListQuerySerializer(serializers.Serializer):
         required=False,
         min_value=0,
     )
+
+    def validate(self, attrs):
+        """
+        Semantic search requires a non-empty search query.
+
+        Normal search remains backward-compatible.
+        """
+
+        attrs = super().validate(attrs)
+
+        use_embedding = attrs.get(
+            "use_embedding",
+            False,
+        )
+
+        search = attrs.get("search", "")
+
+        if use_embedding and not search:
+            raise serializers.ValidationError({
+                "search": (
+                    "A non-empty search query is required "
+                    "when use_embedding=true."
+                )
+            })
+
+        return attrs
 
 
 # =========================================================

@@ -1,4 +1,6 @@
 
+from collections import defaultdict
+
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 
 from rest_framework import status
@@ -18,6 +20,7 @@ from boards.serializers.board_list_serializer import (
 )
 
 from boards.services.board_list_service import BoardListService
+from boards.services.semantic_search_service import SemanticSearchService
 
 
 # =========================================================
@@ -107,10 +110,6 @@ def board_filter_options_api(request, board_id):
 @permission_classes([IsAuthenticated])
 def board_status_api(request, board_id):
 
-    # -----------------------------------------------------
-    # VALIDATE QUERY PARAMETERS
-    # -----------------------------------------------------
-
     query_serializer = BoardStatusQuerySerializer(
         data=request.query_params,
     )
@@ -123,19 +122,11 @@ def board_status_api(request, board_id):
         "sprint_number"
     )
 
-    # -----------------------------------------------------
-    # GET BOARD STATUS
-    # -----------------------------------------------------
-
     data = BoardListService.get_board_status(
         user=request.user,
         board_id=board_id,
         sprint_number=sprint_number,
     )
-
-    # -----------------------------------------------------
-    # SERIALIZE RESPONSE
-    # -----------------------------------------------------
 
     response_serializer = BoardStatusResponseSerializer(
         data,
@@ -145,6 +136,73 @@ def board_status_api(request, board_id):
         response_serializer.data,
         status=status.HTTP_200_OK,
     )
+
+
+# =========================================================
+# SEMANTIC SEARCH HELPER
+# =========================================================
+
+def _get_semantic_board_lists(
+    user,
+    board_id,
+    filters,
+):
+    """
+    Returns the board's active lists with their semantically
+    matching cards.
+
+    Access validation and board retrieval are delegated to
+    BoardListService.
+
+    SemanticSearchService returns actual Card objects ordered
+    by similarity. We group those cards by board_list_id and
+    attach them to the corresponding lists through api_cards.
+    """
+
+    # First retrieve the board and its active lists.
+    # This preserves the existing board access validation.
+    board_data = BoardListService.get_board_lists(
+        user=user,
+        board_id=board_id,
+        filters={},
+    )
+
+    search_query = filters.get("search")
+
+    card_filters = {
+        "priority": filters.get("priority"),
+        "label": filters.get("label"),
+        "story_point": filters.get("story_point"),
+    }
+
+    # Remove empty filters.
+    card_filters = {
+        key: value
+        for key, value in card_filters.items()
+        if value is not None and value != ""
+    }
+
+    # Retrieve the closest 50% of matching cards.
+    matching_cards = SemanticSearchService.search_cards(
+        board_id=board_id,
+        query=search_query,
+        filters=card_filters,
+    )
+
+    # Group cards by their board list.
+    cards_by_list = defaultdict(list)
+
+    for card in matching_cards:
+        cards_by_list[card.board_list_id].append(card)
+
+    # Attach the semantic results to the existing lists.
+    for board_list in board_data["lists"]:
+        board_list.api_cards = cards_by_list.get(
+            board_list.id,
+            [],
+        )
+    
+    return board_data
 
 
 # =========================================================
@@ -158,7 +216,15 @@ def board_status_api(request, board_id):
     description=(
         "Returns the board's active lists and their non-archived cards. "
         "Supports searching card titles and descriptions and filtering "
-        "by priority, label, and story point."
+        "by priority, label, and story point. "
+        "\n\n"
+        "Set use_embedding=true to enable semantic search. Semantic "
+        "search uses the search query to find similar cards and returns "
+        "the closest 50% of matching cards. A non-empty search query "
+        "is required when semantic search is enabled. "
+        "\n\n"
+        "When use_embedding is omitted or false, the existing normal "
+        "search behavior is used."
     ),
     parameters=[
         BoardListQuerySerializer,
@@ -173,6 +239,9 @@ def board_status_api(request, board_id):
         ),
         404: OpenApiResponse(
             description="Board not found or access denied."
+        ),
+        503: OpenApiResponse(
+            description="Semantic search is temporarily unavailable."
         ),
     },
 )
@@ -220,11 +289,43 @@ def board_lists_api(request, board_id):
             raise_exception=True,
         )
 
-        data = BoardListService.get_board_lists(
-            user=request.user,
-            board_id=board_id,
-            filters=query_serializer.validated_data,
+        filters = query_serializer.validated_data
+
+        use_embedding = filters.get(
+            "use_embedding",
+            False,
         )
+
+        if use_embedding:
+
+            # Semantic search requires a non-empty query.
+            search_query = filters.get("search")
+
+            if not search_query or not search_query.strip():
+                return Response(
+                    {
+                        "search": [
+                            "A non-empty search query is required "
+                            "when use_embedding=true."
+                        ]
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            data = _get_semantic_board_lists(
+                user=request.user,
+                board_id=board_id,
+                filters=filters,
+            )
+
+        else:
+
+            # Preserve the existing normal search behavior.
+            data = BoardListService.get_board_lists(
+                user=request.user,
+                board_id=board_id,
+                filters=filters,
+            )
 
         response_serializer = BoardKanbanResponseSerializer(
             data,
