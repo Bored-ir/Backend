@@ -26,7 +26,8 @@ from boards.views.card_reminder_views import (
     card_reminder_settings,
 )
 from boards.views.card_views import (
-    board_cards, card_detail, card_comments, board_card_labels,
+    board_cards, card_detail, card_comments, card_attachments,
+    card_attachment_download, card_attachment_detail, board_card_labels,
     board_card_label_detail, card_checklist, card_checklist_detail, comment_detail,
     checklist_items, checklist_item_detail,
 )
@@ -82,6 +83,9 @@ urlpatterns = [
         name="board-card-label-detail",
     ),
     path("<int:board_id>/cards/", board_cards, name="board-cards"),
+    path("cards/<int:card_id>/attachments/", card_attachments, name="card-attachments"),
+    path("attachments/<int:attachment_id>/download/", card_attachment_download, name="card-attachment-download"),
+    path("attachments/<int:attachment_id>/", card_attachment_detail, name="card-attachment-detail"),
     path("cards/<int:card_id>/", card_detail, name="card-detail"),
     path("cards/<int:card_id>/comments/", card_comments, name="card-comments"),
     path("comments/<int:comment_id>/", comment_detail, name="comment-detail"),

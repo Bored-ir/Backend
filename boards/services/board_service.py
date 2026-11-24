@@ -18,6 +18,7 @@ class BoardService:
             "sprint_started_at",
             "category",
             "icon_id",
+            "cover_image_id",
             "is_archived",
         }
     )

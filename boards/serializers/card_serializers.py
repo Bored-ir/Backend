@@ -2,14 +2,29 @@ from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field
 from django.utils import timezone
 
-from boards.models import BoardList, Card, CardLabel, CardChecklist, ChecklistItem, Comment
+from boards.models import (
+    BoardList,
+    Card,
+    CardAttachment,
+    CardLabel,
+    CardChecklist,
+    ChecklistItem,
+    Comment,
+)
 from accounts.models import User
 
 
 class CardLabelSerializer(serializers.ModelSerializer):
+    color = serializers.RegexField(
+        regex=r"^#[0-9A-Fa-f]{6}$",
+        required=False,
+        default="#808080",
+        help_text="Label color as a six-digit hexadecimal value, for example #7C3AED.",
+    )
+
     class Meta:
         model = CardLabel
-        fields = ["id", "name"]
+        fields = ["id", "name", "color"]
         read_only_fields = ["id"]
 
     def validate_name(self, value):
@@ -78,6 +93,68 @@ class CommentUpdateSerializer(serializers.ModelSerializer):
         return value
 
 
+class CardAttachmentSerializer(serializers.ModelSerializer):
+    download_url = serializers.SerializerMethodField()
+    uploaded_by_id = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = CardAttachment
+        fields = [
+            "id",
+            "original_name",
+            "content_type",
+            "file_size",
+            "uploaded_by_id",
+            "uploaded_at",
+            "download_url",
+        ]
+        read_only_fields = fields
+
+    def get_download_url(self, obj):
+        from django.urls import reverse
+
+        return reverse("boards:card-attachment-download", args=[obj.pk])
+
+
+class CardAttachmentUploadSerializer(serializers.Serializer):
+    MAX_FILE_SIZE = 10 * 1024 * 1024
+    MAX_TOTAL_SIZE = 50 * 1024 * 1024
+
+    class MultipleFilesField(serializers.ListField):
+        def get_value(self, dictionary):
+            if hasattr(dictionary, "getlist"):
+                values = dictionary.getlist(self.field_name)
+                if values:
+                    return values
+            return super().get_value(dictionary)
+
+    files = MultipleFilesField(
+        child=serializers.FileField(),
+        allow_empty=False,
+        min_length=1,
+        max_length=10,
+        help_text=(
+            "Select 1 to 10 files. Each file may be up to 10 MB; "
+            "the combined request may be up to 50 MB."
+        ),
+    )
+
+    def validate_files(self, files):
+        errors = {}
+        for index, uploaded_file in enumerate(files):
+            if uploaded_file.size <= 0:
+                errors[index] = ["The uploaded file is empty."]
+            elif uploaded_file.size > self.MAX_FILE_SIZE:
+                errors[index] = ["File size must not exceed 10 MB."]
+        if errors:
+            raise serializers.ValidationError(errors)
+        if sum(uploaded_file.size for uploaded_file in files) > self.MAX_TOTAL_SIZE:
+            raise serializers.ValidationError(
+                "The combined file size must not exceed 50 MB."
+            )
+        return files
+
+
 class CardSerializer(serializers.ModelSerializer):
     board_id = serializers.IntegerField(read_only=True)
     card_number = serializers.IntegerField(read_only=True)
@@ -108,13 +185,14 @@ class CardSerializer(serializers.ModelSerializer):
         min_value=1, required=False, help_text="Defaults to this board's current sprint number."
     )
     checklist = serializers.SerializerMethodField()
+    attachments = CardAttachmentSerializer(many=True, read_only=True)
 
     class Meta:
         model = Card
         fields = [
             "id", "board_id", "card_number", "board_list_id", "title", "description", "priority",
             "assignees", "assignee_ids", "labels", "label_ids", "sprint_number", "story_point",
-            "position", "due_date", "is_completed", "completed_at", "is_archived", "checklist", "created_at", "updated_at",
+            "position", "due_date", "is_completed", "completed_at", "is_archived", "checklist", "attachments", "created_at", "updated_at",
         ]
         read_only_fields = ["id", "board_id", "card_number", "assignees", "completed_at", "created_at", "updated_at"]
 
