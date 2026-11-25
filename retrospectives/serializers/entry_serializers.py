@@ -24,6 +24,7 @@ class ReactionUsersSerializer(serializers.Serializer):
 
 class RetrospectiveEntrySerializer(serializers.ModelSerializer):
     created_by = serializers.SerializerMethodField()
+    can_delete = serializers.SerializerMethodField()
     published_by = serializers.SerializerMethodField()
     reaction_users = serializers.SerializerMethodField()
     reactions = serializers.SerializerMethodField()
@@ -35,7 +36,10 @@ class RetrospectiveEntrySerializer(serializers.ModelSerializer):
             "retrospective_list",
             "content",
             "created_by",
+            "can_delete",
             "is_anonymous",
+            "is_visible",
+            "is_initial",
             "status",
             "position",
             "created_at",
@@ -48,6 +52,9 @@ class RetrospectiveEntrySerializer(serializers.ModelSerializer):
             "id",
             "retrospective_list",
             "created_by",
+            "can_delete",
+            "is_visible",
+            "is_initial",
             "published_by",
             "status",
             "created_at",
@@ -61,6 +68,15 @@ class RetrospectiveEntrySerializer(serializers.ModelSerializer):
         if obj.is_anonymous:
             return None
         return obj.created_by_user_id
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_can_delete(self, obj):
+        request = self.context.get("request")
+        return bool(
+            request
+            and request.user.is_authenticated
+            and obj.created_by_user_id == request.user.pk
+        )
 
     @extend_schema_field(PublishedBySerializer(allow_null=True))
     def get_published_by(self, obj):
@@ -97,7 +113,13 @@ class RetrospectiveEntrySerializer(serializers.ModelSerializer):
 
 
 class ReviewEntryRequestSerializer(serializers.Serializer):
-    status = serializers.ChoiceField(choices=["accepted", "rejected"])
+    status = serializers.ChoiceField(choices=["accepted", "rejected"], required=False)
+    is_visible = serializers.BooleanField(required=False)
+
+    def validate(self, attrs):
+        if not attrs:
+            raise serializers.ValidationError("Provide status and/or is_visible.")
+        return attrs
 
 
 class EntryReactionRequestSerializer(serializers.Serializer):

@@ -49,7 +49,10 @@ from ..services.retrospective_service import RetrospectiveService
                 "retrospective_list": 8,
                 "content": "Pairing helped us find issues sooner.",
                 "created_by": 14,
+                "can_delete": True,
                 "is_anonymous": False,
+                "is_visible": True,
+                "is_initial": False,
                 "status": "pending",
                 "position": 0,
                 "created_at": "2026-11-20T10:05:00Z",
@@ -125,7 +128,7 @@ def retrospective_entries(request, list_id):
     },
     examples=[
         OpenApiExample("Desired comment order", value={"entry_ids": [22, 21, 23]}, request_only=True),
-        OpenApiExample("Comments reordered", value=[{"id": 22, "retrospective_list": 8, "content": "Pairing helped us find issues sooner.", "created_by": 14, "is_anonymous": False, "status": "accepted", "position": 0, "created_at": "2026-11-20T10:05:00Z", "published_by": {"id": 7, "display_name": "Board Admin"}, "published_at": "2026-11-20T10:05:00Z", "reactions": {"like": 0, "dislike": 0}, "reaction_users": {"like": [], "dislike": []}}, {"id": 21, "retrospective_list": 8, "content": "Daily standups were useful.", "created_by": 15, "is_anonymous": False, "status": "accepted", "position": 1, "created_at": "2026-11-20T10:06:00Z", "published_by": {"id": 7, "display_name": "Board Admin"}, "published_at": "2026-11-20T10:06:00Z", "reactions": {"like": 1, "dislike": 0}, "reaction_users": {"like": [{"id": 14, "display_name": "Member One"}], "dislike": []}}], response_only=True, status_codes=["200"]),
+        OpenApiExample("Comments reordered", value=[{"id": 22, "retrospective_list": 8, "content": "Pairing helped us find issues sooner.", "created_by": 14, "can_delete": False, "is_anonymous": False, "is_visible": True, "is_initial": False, "status": "accepted", "position": 0, "created_at": "2026-11-20T10:05:00Z", "published_by": {"id": 7, "display_name": "Board Admin"}, "published_at": "2026-11-20T10:05:00Z", "reactions": {"like": 0, "dislike": 0}, "reaction_users": {"like": [], "dislike": []}}, {"id": 21, "retrospective_list": 8, "content": "Daily standups were useful.", "created_by": 15, "can_delete": False, "is_anonymous": False, "is_visible": True, "is_initial": False, "status": "accepted", "position": 1, "created_at": "2026-11-20T10:06:00Z", "published_by": {"id": 7, "display_name": "Board Admin"}, "published_at": "2026-11-20T10:06:00Z", "reactions": {"like": 1, "dislike": 0}, "reaction_users": {"like": [{"id": 14, "display_name": "Member One"}], "dislike": []}}], response_only=True, status_codes=["200"]),
         OpenApiExample("Invalid order", value={"entry_ids": ["IDs must include every comment exactly once."]}, response_only=True, status_codes=["400"]),
     ],
 )
@@ -153,7 +156,9 @@ def reorder_retrospective_entries(request, list_id):
     entries = list(
         item.entries.order_by("id")
         if admin
-        else item.entries.filter(status=RetrospectiveEntry.Status.ACCEPTED).order_by("id")
+        else item.entries.filter(
+            status=RetrospectiveEntry.Status.ACCEPTED, is_visible=True
+        ).order_by("id")
     )
     if len(entry_ids) != len(set(entry_ids)) or set(entry_ids) != {entry.pk for entry in entries}:
         return Response(
@@ -185,12 +190,13 @@ def reorder_retrospective_entries(request, list_id):
     summary="Accept or reject a comment",
     description=(
         "POST /api/retrospectives/entries/{entry_id}/review/. Board admins only. "
-        "Choose accepted or rejected in the request body."
+        "Send status to accept/reject a comment, and/or is_visible to show/hide an "
+        "accepted comment. Only board admins can change comment visibility."
     ),
     request=ReviewEntryRequestSerializer,
     responses={
         200: RetrospectiveEntrySerializer,
-        400: OpenApiResponse(description="Status must be accepted or rejected."),
+        400: OpenApiResponse(description="Invalid review status or empty request."),
         401: OpenApiResponse(description="Authentication required."),
         403: OpenApiResponse(description="Only board admins can review comments."),
         404: OpenApiResponse(description="Comment not found."),
@@ -202,13 +208,21 @@ def reorder_retrospective_entries(request, list_id):
             request_only=True,
         ),
         OpenApiExample(
+            "Hide an accepted comment",
+            value={"is_visible": False},
+            request_only=True,
+        ),
+        OpenApiExample(
             "Comment accepted",
             value={
                 "id": 21,
                 "retrospective_list": 8,
                 "content": "Pairing helped us find issues sooner.",
                 "created_by": 14,
+                "can_delete": False,
                 "is_anonymous": False,
+                "is_visible": True,
+                "is_initial": False,
                 "status": "accepted",
                 "position": 0,
                 "created_at": "2026-11-20T10:05:00Z",
@@ -245,20 +259,29 @@ def review_entry(request, entry_id):
     if not admin:
         return Response({"detail": "Only board admins can review comments."}, status=403)
 
-    decision = request.data.get("status")
-    if decision not in (
-        RetrospectiveEntry.Status.ACCEPTED,
-        RetrospectiveEntry.Status.REJECTED,
-    ):
-        return Response({"status": ["Choose accepted or rejected."]}, status=400)
-    entry.status = decision
-    if decision == RetrospectiveEntry.Status.ACCEPTED:
-        entry.published_by_user = request.user
-        entry.published_at = timezone.now()
-    else:
-        entry.published_by_user = None
-        entry.published_at = None
-    entry.save(update_fields=["status", "published_by_user", "published_at"])
+    serializer = ReviewEntryRequestSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    changes = serializer.validated_data
+    if "status" in changes:
+        entry.status = changes["status"]
+        if entry.status == RetrospectiveEntry.Status.ACCEPTED:
+            entry.published_by_user = request.user
+            entry.published_at = timezone.now()
+            entry.is_visible = True
+        else:
+            entry.published_by_user = None
+            entry.published_at = None
+            entry.is_visible = False
+    if "is_visible" in changes:
+        if entry.status != RetrospectiveEntry.Status.ACCEPTED:
+            return Response(
+                {"is_visible": ["Only accepted comments can be made visible."]},
+                status=400,
+            )
+        entry.is_visible = changes["is_visible"]
+    entry.save(
+        update_fields=["status", "published_by_user", "published_at", "is_visible"]
+    )
     return Response(
         RetrospectiveEntrySerializer(entry, context={"request": request}).data
     )
@@ -363,7 +386,9 @@ def entry_reaction(request, entry_id):
     )
     if not member:
         return Response({"detail": "You do not have access to this board."}, status=403)
-    can_react = entry.status == RetrospectiveEntry.Status.ACCEPTED or admin
+    can_react = entry.status == RetrospectiveEntry.Status.ACCEPTED and (
+        entry.is_visible or admin
+    )
     if not RetrospectiveService.can_view(retrospective, admin) or not can_react:
         return Response(
             {"detail": "This comment is not available for reactions."}, status=404
