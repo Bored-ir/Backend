@@ -87,6 +87,8 @@ class RetrospectiveEntry(models.Model):
     )
     published_at = models.DateTimeField(null=True, blank=True)
     is_anonymous = models.BooleanField(default=False)
+    is_visible = models.BooleanField(default=True)
+    is_initial = models.BooleanField(default=False)
     assigned_to_user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,

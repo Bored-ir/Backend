@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from django.db.models import Q
 from drf_spectacular.utils import extend_schema_field
 
 from boards.models import BoardMember
@@ -12,6 +13,26 @@ class RetrospectiveListCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = RetrospectiveList
         fields = ["name", "description", "position", "initial_comment"]
+
+
+class RetrospectiveListUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = RetrospectiveList
+        fields = ["name"]
+
+    def validate_name(self, value):
+        value = value.strip()
+        retrospective = self.instance.retrospective
+        existing = retrospective.lists.filter(name__iexact=value)
+        if self.instance:
+            existing = existing.exclude(pk=self.instance.pk)
+        if not value:
+            raise serializers.ValidationError("List name cannot be empty.")
+        if existing.exists():
+            raise serializers.ValidationError(
+                "A list with this name already exists in this retrospective."
+            )
+        return value
 
 
 class RetrospectiveListSerializer(serializers.ModelSerializer):
@@ -48,7 +69,13 @@ class RetrospectiveListSerializer(serializers.ModelSerializer):
             )
         )
         if not is_admin:
-            entries = entries.filter(status="accepted")
+            request = self.context.get("request")
+            visible_to_member = Q(status="accepted", is_visible=True)
+            if request:
+                visible_to_member |= Q(
+                    status="pending", created_by_user_id=request.user.pk
+                )
+            entries = entries.filter(visible_to_member)
         return RetrospectiveEntrySerializer(
             entries, many=True, context=self.context
         ).data

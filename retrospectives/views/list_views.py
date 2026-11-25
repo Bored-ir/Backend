@@ -10,6 +10,7 @@ from ..models import Retrospective, RetrospectiveEntry, RetrospectiveList
 from ..serializers.list_serializers import (
     RetrospectiveListCreateSerializer,
     RetrospectiveListSerializer,
+    RetrospectiveListUpdateSerializer,
 )
 from ..services.retrospective_service import RetrospectiveService
 
@@ -25,6 +26,23 @@ def _retrospective_lists(request, retrospective_id, list_id=None):
         return Response({"detail": "You do not have access to this board."}, status=403)
     if not RetrospectiveService.can_view(retrospective, admin):
         return Response({"detail": "This retrospective is not visible yet."}, status=404)
+    if request.method == "PATCH":
+        is_list_manager = retrospective.list_managers.filter(pk=request.user.pk).exists()
+        if not admin and not is_list_manager:
+            return Response(
+                {"detail": "Only board admins and assigned list managers can rename lists."},
+                status=403,
+            )
+        if not admin and not retrospective.is_editable:
+            return Response({"detail": "This retrospective is read-only for members."}, status=403)
+        item = get_object_or_404(RetrospectiveList, pk=list_id, retrospective=retrospective)
+        serializer = RetrospectiveListUpdateSerializer(
+            item, data=request.data, partial=True
+        )
+        serializer.is_valid(raise_exception=True)
+        item = serializer.save()
+        return Response(RetrospectiveListSerializer(item, context={"request": request}).data)
+
     is_list_manager = retrospective.list_managers.filter(pk=request.user.pk).exists()
     if not admin and not is_list_manager:
         return Response(
@@ -60,6 +78,7 @@ def _retrospective_lists(request, retrospective_id, list_id=None):
                 published_by_user=request.user if admin else None,
                 published_at=timezone.now() if admin else None,
                 position=0,
+                is_initial=True,
             )
         return Response(
             RetrospectiveListSerializer(item, context={"request": request}).data,
@@ -88,7 +107,7 @@ def _retrospective_lists(request, retrospective_id, list_id=None):
     },
     examples=[
         OpenApiExample("Create list with its first comment", value={"name": "Went well", "description": "Things the team should keep doing.", "position": 0, "initial_comment": "Pairing helped us find issues sooner."}, request_only=True),
-        OpenApiExample("List created", value={"id": 8, "retrospective": 4, "name": "Went well", "description": "Things the team should keep doing.", "position": 0, "is_archived": False, "entries": [{"id": 21, "retrospective_list": 8, "content": "Pairing helped us find issues sooner.", "created_by": 14, "is_anonymous": False, "status": "accepted", "position": 0, "created_at": "2026-11-20T10:05:00Z", "published_by": {"id": 14, "display_name": "Board Admin"}, "published_at": "2026-11-20T10:05:00Z", "reactions": {"like": 0, "dislike": 0}, "reaction_users": {"like": [], "dislike": []}}], "created_at": "2026-11-20T10:00:00Z"}, response_only=True, status_codes=["201"]),
+        OpenApiExample("List created", value={"id": 8, "retrospective": 4, "name": "Went well", "description": "Things the team should keep doing.", "position": 0, "is_archived": False, "entries": [{"id": 21, "retrospective_list": 8, "content": "Pairing helped us find issues sooner.", "created_by": 14, "can_delete": True, "is_anonymous": False, "is_visible": True, "is_initial": True, "status": "accepted", "position": 0, "created_at": "2026-11-20T10:05:00Z", "published_by": {"id": 14, "display_name": "Board Admin"}, "published_at": "2026-11-20T10:05:00Z", "reactions": {"like": 0, "dislike": 0}, "reaction_users": {"like": [], "dislike": []}}], "created_at": "2026-11-20T10:00:00Z"}, response_only=True, status_codes=["201"]),
         OpenApiExample("Duplicate list name", value={"name": ["A list with this name already exists in this retrospective."]}, response_only=True, status_codes=["400"]),
     ],
 )
@@ -99,6 +118,25 @@ def create_retrospective_list(request, retrospective_id):
 
 
 @extend_schema(
+    methods=["PATCH"],
+    operation_id="retrospective_lists_update",
+    tags=["Retrospectives"],
+    summary="Rename a retrospective list",
+    description="PATCH /api/retrospectives/{retrospective_id}/lists/{list_id}/. Available to board admins and assigned list managers while the retrospective is editable. Send the new list name.",
+    request=RetrospectiveListUpdateSerializer,
+    responses={
+        200: RetrospectiveListSerializer,
+        400: OpenApiResponse(description="Invalid or duplicate list name."),
+        401: OpenApiResponse(description="Authentication required."),
+        403: OpenApiResponse(description="User cannot rename lists for this retrospective."),
+        404: OpenApiResponse(description="Retrospective or list not found, or retrospective not visible."),
+    },
+    examples=[
+        OpenApiExample("Rename list", value={"name": "What to improve"}, request_only=True),
+    ],
+)
+@extend_schema(
+    methods=["DELETE"],
     operation_id="retrospective_lists_delete",
     tags=["Retrospectives"],
     summary="Delete a retrospective list",
@@ -111,7 +149,7 @@ def create_retrospective_list(request, retrospective_id):
         404: OpenApiResponse(description="Retrospective or list not found, or retrospective not visible."),
     },
 )
-@api_view(["DELETE"])
+@api_view(["PATCH", "DELETE"])
 @permission_classes([IsAuthenticated])
 def delete_retrospective_list(request, retrospective_id, list_id):
     return _retrospective_lists(request, retrospective_id, list_id)
