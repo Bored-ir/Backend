@@ -35,6 +35,8 @@ class ProfileSerializer(serializers.ModelSerializer):
             "bio",
             "skills",
             "resume",
+            "theme",
+            "theme_mode",
         ]
         read_only_fields = fields
 
@@ -80,9 +82,25 @@ class ProfileUpdateSerializer(serializers.Serializer):
         allow_blank=True,
         max_length=10000,
     )
+    theme = serializers.ChoiceField(
+        choices=Profile.THEME_CHOICES,
+        required=False,
+        help_text="Theme identifier: theme_1, theme_2, or theme_3.",
+    )
+    theme_mode = serializers.ChoiceField(
+        choices=Profile.THEME_MODE_CHOICES,
+        required=False,
+        help_text="Color mode: light or dark.",
+    )
 
     def to_internal_value(self, data):
-        allowed_fields = {"display_name", "bio", "skills"}
+        allowed_fields = {
+            "display_name",
+            "bio",
+            "skills",
+            "theme",
+            "theme_mode",
+        }
         unexpected_fields = set(data.keys()) - allowed_fields
 
         if unexpected_fields:

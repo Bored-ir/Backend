@@ -64,6 +64,16 @@ class User(AbstractUser):
 
 
 class Profile(models.Model):
+    THEME_CHOICES = [
+        ("theme_1", "Theme 1"),
+        ("theme_2", "Theme 2"),
+        ("theme_3", "Theme 3"),
+    ]
+    THEME_MODE_CHOICES = [
+        ("light", "Light"),
+        ("dark", "Dark"),
+    ]
+
     user = models.OneToOneField(
         User,
         on_delete=models.CASCADE,
@@ -77,6 +87,16 @@ class Profile(models.Model):
         upload_to="resumes/",
         null=True,
         blank=True,
+    )
+    theme = models.CharField(
+        max_length=10,
+        choices=THEME_CHOICES,
+        default="theme_1",
+    )
+    theme_mode = models.CharField(
+        max_length=5,
+        choices=THEME_MODE_CHOICES,
+        default="light",
     )
 
     def __str__(self):

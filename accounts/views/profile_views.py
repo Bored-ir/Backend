@@ -48,7 +48,10 @@ def get_profile(request):
 @extend_schema(
     tags=["Profile"],
     summary="Update current user profile",
-    description="Partially update the display name, bio, and/or skills.",
+    description=(
+        "Partially update the display name, bio, skills, or theme preference. "
+        "Theme preferences use theme_1, theme_2, or theme_3 with light or dark mode."
+    ),
     request=ProfileUpdateSerializer,
     responses={
         200: ProfileSerializer,

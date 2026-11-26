@@ -33,7 +33,13 @@ class ProfileService:
     def update_profile(user, data):
         """Update only fields explicitly provided by the user."""
 
-        allowed_fields = {"display_name", "bio", "skills"}
+        allowed_fields = {
+            "display_name",
+            "bio",
+            "skills",
+            "theme",
+            "theme_mode",
+        }
         unexpected_fields = set(data.keys()) - allowed_fields
 
         if unexpected_fields:
@@ -48,7 +54,7 @@ class ProfileService:
             user.save(update_fields=["display_name"])
         update_fields = [
             field
-            for field in ("bio", "skills")
+            for field in ("bio", "skills", "theme", "theme_mode")
             if field in data
         ]
 
