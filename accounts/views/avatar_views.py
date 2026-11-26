@@ -26,6 +26,7 @@ from accounts.services.profile_service import ProfileService
 
 
 @extend_schema(
+    methods=["PUT"],
     tags=["Avatar"],
     summary="Update current user avatar",
     description=(
@@ -43,10 +44,32 @@ from accounts.services.profile_service import ProfileService
         404: OpenApiResponse(description="Profile not found."),
     },
 )
-@api_view(["PUT"])
+@extend_schema(
+    methods=["DELETE"],
+    tags=["Avatar"],
+    summary="Delete current user avatar",
+    description="Delete the authenticated user's avatar. No request body; returns an empty 204 response.",
+    request=None,
+    responses={
+        204: OpenApiResponse(description="Avatar deleted; response has no body."),
+        401: OpenApiResponse(description="Authentication required."),
+        404: OpenApiResponse(description="Profile not found."),
+    },
+)
+@api_view(["PUT", "DELETE"])
 @permission_classes([IsAuthenticated])
 @parser_classes([MultiPartParser, FormParser])
 def update_avatar(request):
+    if request.method == "DELETE":
+        try:
+            ProfileService.delete_avatar(request.user)
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        except Profile.DoesNotExist:
+            return Response(
+                {"detail": "Profile not found for this user."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
     serializer = AvatarUpdateSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
 

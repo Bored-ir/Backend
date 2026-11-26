@@ -25,6 +25,7 @@ from accounts.services.profile_service import ProfileService
 
 
 @extend_schema(
+    methods=["PUT"],
     tags=["Resume"],
     summary="Update current user resume",
     description=(
@@ -39,10 +40,32 @@ from accounts.services.profile_service import ProfileService
         404: OpenApiResponse(description="Profile not found."),
     },
 )
-@api_view(["PUT"])
+@extend_schema(
+    methods=["DELETE"],
+    tags=["Resume"],
+    summary="Delete current user resume",
+    description="Delete the authenticated user's resume. No request body; returns an empty 204 response.",
+    request=None,
+    responses={
+        204: OpenApiResponse(description="Resume deleted; response has no body."),
+        401: OpenApiResponse(description="Authentication required."),
+        404: OpenApiResponse(description="Profile not found."),
+    },
+)
+@api_view(["PUT", "DELETE"])
 @permission_classes([IsAuthenticated])
 @parser_classes([MultiPartParser])
 def update_resume(request):
+    if request.method == "DELETE":
+        try:
+            ProfileService.delete_resume(request.user)
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        except Profile.DoesNotExist:
+            return Response(
+                {"detail": "Profile not found for this user."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
     serializer = ResumeUpdateSerializer(data=request.data)
 
     if not serializer.is_valid():

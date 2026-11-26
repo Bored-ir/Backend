@@ -173,6 +173,18 @@ class ProfileService:
         return profile
 
     @staticmethod
+    def delete_avatar(user):
+        profile = Profile.objects.get(user=user)
+        profile.avatar.delete(save=True)
+        return profile
+
+    @staticmethod
+    def delete_resume(user):
+        profile = Profile.objects.get(user=user)
+        profile.resume.delete(save=True)
+        return profile
+
+    @staticmethod
     def _read_file(file_field, mime_types):
         """Return file bytes and metadata, or None if unavailable."""
 
