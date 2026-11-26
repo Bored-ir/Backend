@@ -28,6 +28,7 @@ class RetrospectiveEntrySerializer(serializers.ModelSerializer):
     published_by = serializers.SerializerMethodField()
     reaction_users = serializers.SerializerMethodField()
     reactions = serializers.SerializerMethodField()
+    my_reaction = serializers.SerializerMethodField()
 
     class Meta:
         model = RetrospectiveEntry
@@ -47,6 +48,7 @@ class RetrospectiveEntrySerializer(serializers.ModelSerializer):
             "published_at",
             "reactions",
             "reaction_users",
+            "my_reaction",
         ]
         read_only_fields = [
             "id",
@@ -61,6 +63,7 @@ class RetrospectiveEntrySerializer(serializers.ModelSerializer):
             "published_at",
             "reactions",
             "reaction_users",
+            "my_reaction",
         ]
 
     @extend_schema_field(serializers.IntegerField(allow_null=True))
@@ -92,6 +95,17 @@ class RetrospectiveEntrySerializer(serializers.ModelSerializer):
         for row in rows:
             counts[row["reaction"]] = row["total"]
         return counts
+
+    @extend_schema_field(
+        serializers.ChoiceField(choices=["like", "dislike"], allow_null=True)
+    )
+    def get_my_reaction(self, obj):
+        request = self.context.get("request")
+        if not request or not request.user.is_authenticated:
+            return None
+        return obj.reactions.filter(user_id=request.user.pk).values_list(
+            "reaction", flat=True
+        ).first()
 
     @extend_schema_field(ReactionUsersSerializer())
     def get_reaction_users(self, obj):
