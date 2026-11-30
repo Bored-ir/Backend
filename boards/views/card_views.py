@@ -324,59 +324,147 @@ def _persist_card_order(cards):
         ),
     ],
 )
+
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated])
 def board_cards(request, board_id):
     board, error = _board_access(request, board_id)
     if error:
         return error
+
+    # GET: List cards
     if request.method == "GET":
-        cards = Card.objects.filter(board=board).select_related("board_list").prefetch_related("assignees", "labels", "checklist__items", "attachments")
+        cards = (
+            Card.objects
+            .filter(board=board)
+            .select_related("board_list")
+            .prefetch_related(
+                "assignees",
+                "labels",
+                "checklist__items",
+                "attachments",
+            )
+        )
+
         list_id = request.query_params.get("list_id")
+
         if list_id:
             try:
                 list_id = int(list_id)
             except (TypeError, ValueError):
-                return Response({"list_id": ["Enter a valid integer."]}, status=400)
-            if not BoardList.objects.filter(pk=list_id, board=board).exists():
-                return Response({"list_id": ["Choose a list from this board."]}, status=400)
+                return Response(
+                    {"list_id": ["Enter a valid integer."]},
+                    status=400,
+                )
+
+            if not BoardList.objects.filter(
+                pk=list_id,
+                board=board,
+            ).exists():
+                return Response(
+                    {"list_id": ["Choose a list from this board."]},
+                    status=400,
+                )
+
             cards = cards.filter(board_list_id=list_id)
-        assigned_to_me = request.query_params.get("assigned_to_me", "false").lower()
+
+        assigned_to_me = request.query_params.get(
+            "assigned_to_me", "false"
+        ).lower()
+
         if assigned_to_me not in {"true", "false"}:
-            return Response({"assigned_to_me": ["Use 'true' or 'false'."]}, status=400)
+            return Response(
+                {"assigned_to_me": ["Use 'true' or 'false'."]},
+                status=400,
+            )
+
         if assigned_to_me == "true":
             cards = cards.filter(assignees=request.user)
-        return Response(CardSerializer(cards, many=True, context={"board": board}).data)
 
-    serializer = CardSerializer(data=request.data, context={"board": board})
-    serializer.is_valid(raise_exception=True)
-    with transaction.atomic():
-        locked_board = Board.objects.select_for_update().get(pk=board.pk)
-        board_list = BoardList.objects.select_for_update().get(
-            pk=serializer.validated_data["board_list"].pk,
-            board=locked_board,
+        return Response(
+            CardSerializer(
+                cards,
+                many=True,
+                context={"board": board},
+            ).data
         )
+
+    # POST: Create card
+    serializer = CardSerializer(
+        data=request.data,
+        context={"board": board},
+    )
+    serializer.is_valid(raise_exception=True)
+
+    with transaction.atomic():
+
+        # Lock the board to prevent concurrent card creations
+        locked_board = (
+            Board.objects
+            .select_for_update()
+            .get(pk=board.pk)
+        )
+
+        board_list = (
+            BoardList.objects
+            .select_for_update()
+            .get(
+                pk=serializer.validated_data["board_list"].pk,
+                board=locked_board,
+            )
+        )
+
+        # Get existing cards in this list for position management
         ordered_cards = list(
-            Card.objects.select_for_update()
+            Card.objects
+            .select_for_update()
             .filter(board_list=board_list)
             .order_by("position", "id")
         )
-        position = serializer.validated_data.get("position", len(ordered_cards))
+
+        position = serializer.validated_data.get(
+            "position",
+            len(ordered_cards),
+        )
+
         if position > len(ordered_cards):
             return Response(
-                {"position": [f"Choose a position from 0 to {len(ordered_cards)}."]},
+                {
+                    "position": [
+                        f"Choose a position from 0 to {len(ordered_cards)}."
+                    ]
+                },
                 status=400,
             )
+
+        # Generate the next unique card number across the entire board
+        max_card_number = (
+            Card.objects
+            .filter(board=locked_board)
+            .aggregate(max_number=Max("card_number"))["max_number"]
+            or 0
+        )
+
+        card_number = max_card_number + 1
+
+        # Create the card
         card = serializer.save(
             board=locked_board,
             board_list=board_list,
-            card_number=locked_board.next_card_number,
+            card_number=card_number,
             created_by_user=request.user,
             position=position,
-            sprint_number=serializer.validated_data.get("sprint_number") or locked_board.current_sprint_number,
+            sprint_number=(
+                serializer.validated_data.get("sprint_number")
+                or locked_board.current_sprint_number
+            ),
         )
+
+        # Update card positions
         ordered_cards.insert(position, card)
         _persist_card_order(ordered_cards)
+
+        # Log activity
         ActivityService.log_card_event(
             card=card,
             actor=request.user,
@@ -384,10 +472,18 @@ def board_cards(request, board_id):
             description=f"Created card '{card.title}'.",
             new_value=card.title,
         )
-        locked_board.next_card_number += 1
-        locked_board.save(update_fields=["next_card_number"])
-    return Response(CardSerializer(card, context={"board": board}).data, status=201)
 
+        # Keep the board counter synchronized
+        locked_board.next_card_number = card_number + 1
+        locked_board.save(update_fields=["next_card_number"])
+
+    return Response(
+        CardSerializer(
+            card,
+            context={"board": board},
+        ).data,
+        status=201,
+    )
 
 @extend_schema(
     methods=["GET"],
