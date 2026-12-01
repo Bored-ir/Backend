@@ -8,8 +8,6 @@ class MessageResponseSerializer(serializers.Serializer):
 class LoginResponseSerializer(serializers.Serializer):
     message = serializers.CharField()
     access = serializers.CharField()
-    refresh = serializers.CharField()
-
 
 class RegisterResponseSerializer(serializers.Serializer):
     id = serializers.IntegerField()

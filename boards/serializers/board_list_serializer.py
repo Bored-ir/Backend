@@ -652,13 +652,22 @@ class BoardListCreateSerializer(StrictSerializer):
 # =========================================================
 # UPDATE BOARD LIST
 # =========================================================
-
 class BoardListUpdateSerializer(StrictSerializer):
 
     name = serializers.CharField(
         max_length=255,
+        required=False,
     )
 
     position = serializers.IntegerField(
         min_value=0,
+        required=False,
     )
+
+    def validate(self, attrs):
+        if not attrs:
+            raise serializers.ValidationError(
+                "Provide at least one field to update."
+            )
+
+        return attrs
