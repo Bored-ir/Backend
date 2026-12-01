@@ -38,6 +38,7 @@ class BoardDashboardItemSerializer(serializers.ModelSerializer):
             "icon_id",
             "updated_at",
             "current_sprint_number",
+            "is_public",
             "access_label",
             "total_people_count",
             "other_people_count",

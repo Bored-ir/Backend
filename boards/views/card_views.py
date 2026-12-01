@@ -43,6 +43,16 @@ def _board_access(request, board_id, editable=False):
         return None, Response({"detail": "Board not found."}, status=404)
     except PermissionDenied as exc:
         return None, Response({"detail": str(exc.detail)}, status=403)
+    if (
+        request.method != "GET"
+        and board.is_public
+        and board.owner_id != request.user.pk
+        and not BoardMember.objects.filter(board=board, user=request.user).exists()
+    ):
+        return None, Response(
+            {"detail": "Public boards are read-only for non-members."},
+            status=403,
+        )
     return board, None
 
 

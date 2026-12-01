@@ -42,9 +42,10 @@ class BoardAdmin(admin.ModelAdmin):
         "sprint_capacity",
         "is_active",
         "is_archived",
+        "is_public",
     )
     search_fields = ("name", "workspace__name", "owner__phone_number")
-    list_filter = ("is_archived", "is_active", "category")
+    list_filter = ("is_archived", "is_active", "is_public", "category")
     ordering = ("-created_at",)
 
 
