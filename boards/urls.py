@@ -64,12 +64,19 @@ from boards.views.workspace_view import (
 
 from boards.views.recent_view import recent_api
 from boards.views.activity_views import board_activities
+from boards.views.export_views import export_board_json
 
 
 app_name = "boards"
 
 
 urlpatterns = [
+
+    path(
+        "<int:board_id>/export/json/",
+        export_board_json,
+        name="board-export-json",
+    ),
 
     # =====================================================
     # BOARD MEMBERS

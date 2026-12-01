@@ -120,3 +120,35 @@ class ProfileUpdateSerializer(serializers.Serializer):
         if not attrs:
             raise serializers.ValidationError("Provide at least one field to update.")
         return attrs
+
+
+class ProfileThemeUpdateSerializer(serializers.Serializer):
+    """Validate a standalone theme/template and color mode update."""
+
+    theme = serializers.ChoiceField(
+        choices=Profile.THEME_CHOICES,
+        required=False,
+        help_text="Template identifier: theme_1, theme_2, or theme_3.",
+    )
+    theme_mode = serializers.ChoiceField(
+        choices=Profile.THEME_MODE_CHOICES,
+        required=False,
+        help_text="Color mode: light or dark.",
+    )
+
+    def to_internal_value(self, data):
+        allowed_fields = {"theme", "theme_mode"}
+        unexpected_fields = set(data.keys()) - allowed_fields
+        if unexpected_fields:
+            raise serializers.ValidationError({
+                field: ["This field is not allowed."]
+                for field in sorted(unexpected_fields)
+            })
+        return super().to_internal_value(data)
+
+    def validate(self, attrs):
+        if not attrs:
+            raise serializers.ValidationError(
+                "Provide theme, theme_mode, or both."
+            )
+        return attrs

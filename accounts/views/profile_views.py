@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from accounts.models import Profile
 from accounts.serializers import (
     ProfileSerializer,
+    ProfileThemeUpdateSerializer,
     ProfileUpdateSerializer,
 )
 from accounts.services.profile_service import ProfileService
@@ -96,3 +97,38 @@ def update_profile(request):
             {"detail": str(exc)},
             status=status.HTTP_400_BAD_REQUEST,
         )
+
+
+@extend_schema(
+    tags=["Profile"],
+    summary="Change profile template and color mode",
+    description="Update the profile template (theme_1, theme_2, or theme_3), the color mode (light or dark), or both.",
+    request=ProfileThemeUpdateSerializer,
+    responses={
+        200: OpenApiResponse(description='Returns the current values, for example: {"theme": "theme_2", "theme_mode": "dark"}.'),
+        400: OpenApiResponse(description="Invalid theme, mode, or request fields."),
+        401: OpenApiResponse(description="Authentication required."),
+        404: OpenApiResponse(description="Profile not found."),
+    },
+)
+@api_view(["PATCH"])
+@permission_classes([IsAuthenticated])
+def update_profile_theme(request):
+    serializer = ProfileThemeUpdateSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+
+    try:
+        profile = ProfileService.update_theme_preferences(
+            request.user,
+            serializer.validated_data,
+        )
+    except Profile.DoesNotExist:
+        return Response(
+            {"detail": "Profile not found for this user."},
+            status=status.HTTP_404_NOT_FOUND,
+        )
+
+    return Response(
+        {"theme": profile.theme, "theme_mode": profile.theme_mode},
+        status=status.HTTP_200_OK,
+    )

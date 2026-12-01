@@ -66,6 +66,19 @@ class ProfileService:
 
         return profile
 
+    @staticmethod
+    @transaction.atomic
+    def update_theme_preferences(user, data):
+        """Update only explicitly supplied theme/template preferences."""
+        profile = Profile.objects.select_for_update().get(user=user)
+        update_fields = []
+        for field in ("theme", "theme_mode"):
+            if field in data:
+                setattr(profile, field, data[field])
+                update_fields.append(field)
+        profile.save(update_fields=update_fields)
+        return profile
+
     @classmethod
     def update_avatar_from_file(cls, user, image_file):
         """Validate and save an uploaded image file."""

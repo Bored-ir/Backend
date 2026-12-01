@@ -5,6 +5,7 @@ from accounts.serializers.avatar_serializers import (
 from accounts.serializers.login import LoginSerializer
 from accounts.serializers.profile_serializers import (
     ProfileSerializer,
+    ProfileThemeUpdateSerializer,
     ProfileUpdateSerializer,
 )
 from accounts.serializers.resume_serializers import (
@@ -20,6 +21,7 @@ __all__ = [
     "SendOTPSerializer",
     "ProfileSerializer",
     "ProfileUpdateSerializer",
+    "ProfileThemeUpdateSerializer",
     "AvatarUpdateSerializer",
     "AvatarResponseSerializer",
     "ResumeUpdateSerializer",
