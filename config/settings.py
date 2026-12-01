@@ -263,7 +263,19 @@ SIMPLE_JWT = {
     "SIGNING_KEY": SECRET_KEY,
 }
 
+# ---------------------------------------------------------------------
+# JWT Refresh Cookie Configuration
+# ---------------------------------------------------------------------
 
+JWT_REFRESH_COOKIE_NAME = "refresh"
+
+JWT_COOKIE_SECURE = not DEBUG
+
+JWT_COOKIE_SAMESITE = "Lax"
+
+JWT_REFRESH_COOKIE_PATH = "/api/accounts/"
+
+JWT_REFRESH_COOKIE_MAX_AGE = 7 * 24 * 60 * 60
 # ---------------------------------------------------------------------
 # API documentation: Swagger / OpenAPI
 # ---------------------------------------------------------------------
