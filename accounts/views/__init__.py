@@ -7,6 +7,7 @@ from accounts.views.avatar_views import (
 from accounts.views.profile_views import (
     get_profile,
     update_profile,
+    update_profile_theme,
 )
 from accounts.views.resume_views import (
     get_resume_file,
@@ -37,6 +38,7 @@ __all__ = [
     "CustomTokenRefreshView",
     "get_profile",
     "update_profile",
+    "update_profile_theme",
     "update_avatar",
     "get_avatar_file",
     "update_resume",

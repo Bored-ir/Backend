@@ -6,6 +6,7 @@ from accounts.views import (
     get_resume_file,
     update_avatar,
     update_profile,
+    update_profile_theme,
     update_resume,
 )
 from accounts.views.register import RegisterView
@@ -62,6 +63,11 @@ urlpatterns = [
         "profile/update/",
         update_profile,
         name="update-profile",
+    ),
+    path(
+        "profile/template/",
+        update_profile_theme,
+        name="update-profile-template",
     ),
     # Avatar
     path(
