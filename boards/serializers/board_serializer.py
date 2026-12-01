@@ -246,3 +246,12 @@ class BoardUpdateSerializer(
             )
 
         return value
+
+
+class BoardVisibilityUpdateSerializer(StrictInputMixin, serializers.Serializer):
+    """Input for changing only a board's public/private visibility."""
+
+    is_public = serializers.BooleanField(
+        required=True,
+        help_text="Whether authenticated users without board membership can view this board.",
+    )

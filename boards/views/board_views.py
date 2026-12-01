@@ -17,6 +17,7 @@ from boards.serializers.board_serializer import (
     BoardCreateSerializer,
     BoardSerializer,
     BoardUpdateSerializer,
+    BoardVisibilityUpdateSerializer,
 )
 from boards.services.board_service import BoardService
 from boards.services.recent_service import RecentService
@@ -303,6 +304,46 @@ def update_board(request, board_id):
         response_serializer.data,
         status=status.HTTP_200_OK,
     )
+
+
+@extend_schema(
+    tags=["Board Visibility"],
+    summary="Change board visibility",
+    description=(
+        "Changes only the board's public/private visibility. Public boards "
+        "can be viewed by authenticated users without board membership. "
+        "Only the board owner or a board admin can change this setting."
+    ),
+    request=BoardVisibilityUpdateSerializer,
+    responses={
+        200: BoardSerializer,
+        400: OpenApiResponse(description="Invalid request body."),
+        401: OpenApiResponse(description="Authentication required."),
+        403: OpenApiResponse(description="Only the board owner or a board admin can change visibility."),
+        404: OpenApiResponse(description="Board not found."),
+    },
+)
+@api_view(["PATCH"])
+@permission_classes([IsAuthenticated])
+def update_board_visibility(request, board_id):
+    serializer = BoardVisibilityUpdateSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+
+    try:
+        board = BoardService.update_board(
+            user=request.user,
+            board_id=board_id,
+            validated_data=serializer.validated_data,
+        )
+    except Board.DoesNotExist:
+        return board_not_found_response()
+    except ValueError as exc:
+        return Response(
+            {"detail": str(exc)},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    return Response(BoardSerializer(board).data, status=status.HTTP_200_OK)
 
 
 @extend_schema(
