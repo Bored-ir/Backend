@@ -697,6 +697,13 @@ class BoardListService:
     # Only name and position can be changed.
     # =====================================================
 
+        # =====================================================
+    # UPDATE BOARD LIST
+    #
+    # Supports updating name and position.
+    # Automatically shifts other lists when position changes.
+    # =====================================================
+
     @staticmethod
     @transaction.atomic
     def update_board_list(
@@ -705,6 +712,10 @@ class BoardListService:
         list_id,
         validated_data,
     ):
+
+        # -------------------------------------------------
+        # BOARD ACCESS AND PERMISSIONS
+        # -------------------------------------------------
 
         board = BoardListService._get_accessible_board(
             user=user,
@@ -716,20 +727,43 @@ class BoardListService:
             board=board,
         )
 
-        board_list = (
+        # Lock the board to prevent concurrent reordering
+        # operations on the same board.
+        board = (
+            Board.objects
+            .select_for_update()
+            .get(pk=board_id)
+        )
+
+        # -------------------------------------------------
+        # GET BOARD LISTS
+        # -------------------------------------------------
+
+        board_lists = list(
             BoardList.objects
             .select_for_update()
             .filter(
-                pk=list_id,
                 board=board,
+                is_archived=False,
             )
-            .first()
+            .order_by("position", "id")
+        )
+
+        board_list = next(
+            (
+                item for item in board_lists
+                if item.id == list_id
+            ),
+            None,
         )
 
         if board_list is None:
             raise NotFound("Board list not found.")
 
-        # Only these two fields can be updated.
+        # -------------------------------------------------
+        # VALIDATE INPUT
+        # -------------------------------------------------
+
         allowed_fields = {
             "name",
             "position",
@@ -747,47 +781,140 @@ class BoardListService:
 
         if not validated_data:
             raise ValidationError({
-                "detail": (
-                    "Provide at least name or position to update."
+                "detail": "Provide at least one field to update."
+            })
+
+        # -------------------------------------------------
+        # SAVE OLD VALUES
+        # -------------------------------------------------
+
+        old_name = board_list.name
+        old_position = board_list.position
+
+        new_name = validated_data.get(
+            "name",
+            old_name,
+        )
+
+        new_position = validated_data.get(
+            "position",
+            old_position,
+        )
+
+        # -------------------------------------------------
+        # VALIDATE NEW POSITION
+        # -------------------------------------------------
+
+        total_lists = len(board_lists)
+
+        if (
+            "position" in validated_data
+            and new_position >= total_lists
+        ):
+            raise ValidationError({
+                "position": (
+                    f"Position must be between 0 and "
+                    f"{total_lists - 1}."
                 )
             })
 
-        old_values = {
-            field: getattr(board_list, field)
-            for field in validated_data
-        }
+        # -------------------------------------------------
+        # UPDATE NAME
+        # -------------------------------------------------
 
-        for field, value in validated_data.items():
-            setattr(board_list, field, value)
+        if new_name != old_name:
 
-        BoardListService._validate_model(board_list)
-        board_list.save()
+            board_list.name = new_name
 
-        for field, old_value in old_values.items():
+            BoardListService._validate_model(
+                board_list,
+            )
 
-            new_value = getattr(board_list, field)
-
-            if field == "position" or old_value == new_value:
-                continue
+            board_list.save(
+                update_fields=["name"],
+            )
 
             ActivityService.log_board(
                 board=board,
                 actor=user,
-                action=f"list.updated.{field}",
+                action="list.updated.name",
                 description=(
-                    f"Changed {field} of list "
-                    f"'{board_list.name}' "
-                    f"from '{old_value}' to '{new_value}'."
+                    f"Changed list name from "
+                    f"'{old_name}' to '{new_name}'."
                 ),
-                field_name=field,
-                old_value=old_value,
-                new_value=new_value,
+                field_name="name",
+                old_value=old_name,
+                new_value=new_name,
             )
+
+        # -------------------------------------------------
+        # REORDER LISTS
+        # -------------------------------------------------
+
+        if new_position != old_position:
+
+            # Create the desired final order in memory.
+            #
+            # Example:
+            # A, B, C, D
+            #
+            # Move A from 0 to 2:
+            # B, C, A, D
+
+            board_lists.remove(board_list)
+
+            board_lists.insert(
+                new_position,
+                board_list,
+            )
+
+            # -------------------------------------------------
+            # TEMPORARY POSITIONS
+            #
+            # Move all active lists to unique temporary
+            # positions first. This avoids unique constraint
+            # conflicts while changing their final positions.
+            # -------------------------------------------------
+
+            max_position = (
+                BoardList.objects
+                .filter(board=board)
+                .aggregate(
+                    max_position=Max("position"),
+                )["max_position"]
+            )
+
+            temporary_start = (
+                max_position if max_position is not None else -1
+            ) + total_lists + 1
+
+            for index, item in enumerate(board_lists):
+                item.position = temporary_start + index
+
+            BoardList.objects.bulk_update(
+                board_lists,
+                ["position"],
+            )
+
+            # -------------------------------------------------
+            # APPLY FINAL POSITIONS
+            # -------------------------------------------------
+
+            for index, item in enumerate(board_lists):
+                item.position = index
+
+            BoardList.objects.bulk_update(
+                board_lists,
+                ["position"],
+            )
+
+        # -------------------------------------------------
+        # RETURN UPDATED LIST WITH CARDS
+        # -------------------------------------------------
 
         return BoardListService._get_list_with_cards(
             board_list,
         )
-
     # =====================================================
     # DELETE BOARD LIST
     #
