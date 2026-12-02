@@ -20,6 +20,7 @@ class BoardService:
             "icon_id",
             "cover_image_id",
             "is_archived",
+            "is_public",
         }
     )
 
@@ -53,11 +54,15 @@ class BoardService:
 
     @staticmethod
     def get_accessible_board(user, board_id):
-        """Return a board owned by the user or shared with them as a member."""
+        """Return a board the user owns, belongs to, or can publicly view."""
         board = Board.objects.filter(id=board_id).first()
         if board is None:
             raise Board.DoesNotExist
-        if board.owner_id != user.pk and not BoardMember.objects.filter(board=board, user=user).exists():
+        if (
+            board.owner_id != user.pk
+            and not board.is_public
+            and not BoardMember.objects.filter(board=board, user=user).exists()
+        ):
             raise PermissionDenied("You do not have access to this board.")
         return Board.objects.select_related("workspace", "owner").get(pk=board_id)
 

@@ -20,18 +20,35 @@ from boards.serializers.board_serializer import BoardSerializer
 class SharedMemberProfileResponseSerializer(serializers.Serializer):
     profile = ProfileSerializer()
     shared_boards = BoardSerializer(many=True)
+    public_boards = BoardSerializer(many=True)
 
 
 def _shared_boards(viewer, member):
     viewer_boards = Board.objects.filter(Q(owner=viewer) | Q(memberships__user=viewer))
     member_boards = Board.objects.filter(Q(owner=member) | Q(memberships__user=member))
-    return (viewer_boards & member_boards).select_related("workspace", "owner").distinct()
+    return (
+        (viewer_boards & member_boards)
+        .select_related("workspace", "owner")
+        .distinct()
+        .order_by("-updated_at", "-id")
+    )
+
+
+def _public_boards(member):
+    return (
+        Board.objects.filter(owner=member, is_public=True)
+        .select_related("workspace", "owner")
+        .order_by("-updated_at", "-id")
+    )
 
 
 @extend_schema(
     tags=["Profile"],
     summary="View a shared board member's profile",
-    description="Returns a member's profile and boards shared with the authenticated user. The member's phone number is omitted.",
+    description=(
+        "Returns a member's profile, boards shared with the authenticated user, "
+        "and the member's public boards in separate lists. The member's phone number is omitted."
+    ),
     responses={
         200: SharedMemberProfileResponseSerializer,
         403: OpenApiResponse(description="The user does not share a board with this member."),
@@ -50,6 +67,7 @@ def member_profile(request, user_id):
     shared = _shared_boards(request.user, member)
     if request.user.pk == member.pk or not shared.exists():
         return Response({"detail": "You do not share a board with this member."}, status=403)
+    public = _public_boards(member)
     profile_data = ProfileSerializer(profile, context={"request": request}).data
     profile_data.pop("user_phone_number", None)
     from django.urls import reverse
@@ -60,6 +78,7 @@ def member_profile(request, user_id):
     return Response({
         "profile": profile_data,
         "shared_boards": BoardSerializer(shared, many=True).data,
+        "public_boards": BoardSerializer(public, many=True).data,
     })
 
 

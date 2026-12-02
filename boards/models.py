@@ -69,6 +69,10 @@ class Board(models.Model):
         help_text="Optional ID of a predefined board cover image.",
     )
     is_active = models.BooleanField(default=True)
+    is_public = models.BooleanField(
+        default=False,
+        help_text="Public boards are visible to authenticated users without board membership.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     is_archived = models.BooleanField(default=False)

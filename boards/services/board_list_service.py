@@ -32,7 +32,7 @@ class BoardListService:
     @staticmethod
     def _get_accessible_board(user, board_id):
         """
-        A board is accessible if the user owns it or is a member.
+        A board is accessible if it is public, or the user owns it or is a member.
 
         Return 404 if the board does not exist or the user does
         not have access.
@@ -52,7 +52,7 @@ class BoardListService:
             user_id=user.id,
         ).exists()
 
-        if not is_owner and not is_member:
+        if not is_owner and not is_member and not board.is_public:
             raise PermissionDenied(
                 "You do not have access to this board."
             )

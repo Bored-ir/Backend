@@ -52,6 +52,7 @@ class BoardSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
             "is_archived",
+            "is_public",
         ]
         read_only_fields = fields
 
@@ -61,7 +62,7 @@ class RecentBoardSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Board
-        fields = ["id", "workspace_id", "name", "description", "icon_id", "cover_image_id", "is_archived", "updated_at", "visited_at"]
+        fields = ["id", "workspace_id", "name", "description", "icon_id", "cover_image_id", "is_archived", "is_public", "updated_at", "visited_at"]
         read_only_fields = fields
 
 
@@ -119,6 +120,12 @@ class BoardCreateSerializer(
         default=None,
     )
 
+    is_public = serializers.BooleanField(
+        required=False,
+        default=False,
+        help_text="Whether authenticated users without board membership can view this board.",
+    )
+
     class Meta:
         model = Board
         fields = [
@@ -129,6 +136,7 @@ class BoardCreateSerializer(
             "category",
             "icon_id",
             "cover_image_id",
+            "is_public",
         ]
 
     def validate_name(self, value):
@@ -205,6 +213,11 @@ class BoardUpdateSerializer(
         required=False,
     )
 
+    is_public = serializers.BooleanField(
+        required=False,
+        help_text="Whether authenticated users without board membership can view this board.",
+    )
+
     sprint_started_at = SprintStartDateTimeField(
         required=False,
         help_text="Fixed start date of sprint 1. Accepts YYYY-MM-DD or an ISO datetime.",
@@ -221,6 +234,7 @@ class BoardUpdateSerializer(
             "icon_id",
             "cover_image_id",
             "is_archived",
+            "is_public",
         ]
 
     def validate_name(self, value):
@@ -232,3 +246,12 @@ class BoardUpdateSerializer(
             )
 
         return value
+
+
+class BoardVisibilityUpdateSerializer(StrictInputMixin, serializers.Serializer):
+    """Input for changing only a board's public/private visibility."""
+
+    is_public = serializers.BooleanField(
+        required=True,
+        help_text="Whether authenticated users without board membership can view this board.",
+    )

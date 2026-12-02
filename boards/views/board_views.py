@@ -17,6 +17,7 @@ from boards.serializers.board_serializer import (
     BoardCreateSerializer,
     BoardSerializer,
     BoardUpdateSerializer,
+    BoardVisibilityUpdateSerializer,
 )
 from boards.services.board_service import BoardService
 from boards.services.recent_service import RecentService
@@ -109,8 +110,10 @@ def list_boards(request):
         "Creates a board in a workspace owned by the authenticated "
         "user. The owner is assigned automatically, the current "
         "sprint number is initialized to 1, and the board starts "
-        "unarchived. Optionally provide cover_image_id (1 through 20) to select a "
-        "predefined cover. The workspace cannot be changed after creation."
+        "unarchived and private by default. Set is_public to true to allow "
+        "authenticated non-members to view it. Optionally provide "
+        "cover_image_id (1 through 20) to select a predefined cover. "
+        "The workspace cannot be changed after creation."
     ),
     request=BoardCreateSerializer,
     responses={
@@ -163,7 +166,8 @@ def create_board(request):
     summary="Get a board I can access",
     description=(
         "Returns a board by ID if the authenticated user owns it or "
-        "is a member. Successful reads update the user's recent boards."
+        "is a member, or if the board is public. Public boards are readable "
+        "by any authenticated user. Successful reads update the user's recent boards."
     ),
     responses={
         200: BoardSerializer,
@@ -246,7 +250,8 @@ def list_board_members(request, board_id):
         "managed by them as a board admin. "
         "Only the supplied editable fields change. The name, "
         "description, sprint duration, fixed sprint-one start date, category, background color, "
-        "icon ID and cover_image_id from 1 through 20, and archive status may be changed. "
+        "icon ID and cover_image_id from 1 through 20, archive status, and public/private visibility may be changed. "
+        "Public boards can be viewed by authenticated non-members; only board owners/admins or members with existing write permission can change content. "
         "Setting the sprint-one start date recalculates current_sprint_number "
         "from the start date and sprint duration. The workspace and current "
         "sprint number cannot be set directly."
@@ -299,6 +304,46 @@ def update_board(request, board_id):
         response_serializer.data,
         status=status.HTTP_200_OK,
     )
+
+
+@extend_schema(
+    tags=["Board Visibility"],
+    summary="Change board visibility",
+    description=(
+        "Changes only the board's public/private visibility. Public boards "
+        "can be viewed by authenticated users without board membership. "
+        "Only the board owner or a board admin can change this setting."
+    ),
+    request=BoardVisibilityUpdateSerializer,
+    responses={
+        200: BoardSerializer,
+        400: OpenApiResponse(description="Invalid request body."),
+        401: OpenApiResponse(description="Authentication required."),
+        403: OpenApiResponse(description="Only the board owner or a board admin can change visibility."),
+        404: OpenApiResponse(description="Board not found."),
+    },
+)
+@api_view(["PATCH"])
+@permission_classes([IsAuthenticated])
+def update_board_visibility(request, board_id):
+    serializer = BoardVisibilityUpdateSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+
+    try:
+        board = BoardService.update_board(
+            user=request.user,
+            board_id=board_id,
+            validated_data=serializer.validated_data,
+        )
+    except Board.DoesNotExist:
+        return board_not_found_response()
+    except ValueError as exc:
+        return Response(
+            {"detail": str(exc)},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    return Response(BoardSerializer(board).data, status=status.HTTP_200_OK)
 
 
 @extend_schema(
