@@ -796,468 +796,3234 @@
  */
 
 const ER_DATA = {
-    entities: [
+    "entities": [
         {
-            id: "user",
-            name: "User",
-            group: "identity",
-            properties: [
-                { name: "Id", dataType: "long" },
-                { name: "Password", dataType: "string" },
-                { name: "LastLogin", dataType: "DateTime" },
-                { name: "IsSuperuser", dataType: "bool" },
-                { name: "FirstName", dataType: "string" },
-                { name: "LastName", dataType: "string" },
-                { name: "IsStaff", dataType: "bool" },
-                { name: "IsActive", dataType: "bool" },
-                { name: "DateJoined", dataType: "DateTime" },
-                { name: "DisplayName", dataType: "string" },
-                { name: "PhoneNumber", dataType: "string" },
-                { name: "Email", dataType: "string" },
-                { name: "IsEmailVerified", dataType: "bool" },
-                { name: "IsPhoneVerified", dataType: "bool" },
-                { name: "CreatedAt", dataType: "DateTime" }
+            "id": "workspace",
+            "name": "Workspace",
+            "group": "workspace",
+            "properties": [
+                {
+                    "name": "Id",
+                    "dataType": "long",
+                    "primaryKey": true,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "Name",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "Description",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "Owner",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "user"
+                },
+                {
+                    "name": "CreatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "UpdatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "IsArchived",
+                    "dataType": "bool",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "IconId",
+                    "dataType": "IconIdChoices",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                }
             ]
         },
         {
-            id: "profile",
-            name: "Profile",
-            group: "identity",
-            properties: [
-                { name: "UserId", dataType: "long" },
-                { name: "Avatar", dataType: "string" },
-                { name: "Bio", dataType: "string" },
-                { name: "Skills", dataType: "string" },
-                { name: "Resume", dataType: "string" }
+            "id": "board",
+            "name": "Board",
+            "group": "workspace",
+            "properties": [
+                {
+                    "name": "Id",
+                    "dataType": "long",
+                    "primaryKey": true,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "Workspace",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "workspace"
+                },
+                {
+                    "name": "Name",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "Description",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "Owner",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "user"
+                },
+                {
+                    "name": "CurrentSprintNumber",
+                    "dataType": "int",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "SprintStartedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "NextCardNumber",
+                    "dataType": "int",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "SprintDurationDays",
+                    "dataType": "int",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "SprintCapacity",
+                    "dataType": "int",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false
+                },
+                {
+                    "name": "Category",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "IconId",
+                    "dataType": "IconIdChoices",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "CoverImageId",
+                    "dataType": "CoverImageIdChoices",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false
+                },
+                {
+                    "name": "IsActive",
+                    "dataType": "bool",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "IsPublic",
+                    "dataType": "bool",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "CreatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "UpdatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "IsArchived",
+                    "dataType": "bool",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                }
             ]
         },
         {
-            id: "otp",
-            name: "OTP",
-            group: "identity",
-            properties: [
-                { name: "Id", dataType: "long" },
-                { name: "Destination", dataType: "string" },
-                { name: "Code", dataType: "string" },
-                { name: "Purpose", dataType: "OTPPurpose" },
-                { name: "CreatedAt", dataType: "DateTime" },
-                { name: "ExpiresAt", dataType: "DateTime" },
-                { name: "IsUsed", dataType: "bool" },
-                { name: "AttemptCount", dataType: "int" }
+            "id": "boardmember",
+            "name": "BoardMember",
+            "group": "workspace",
+            "properties": [
+                {
+                    "name": "Id",
+                    "dataType": "long",
+                    "primaryKey": true,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "Board",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "board"
+                },
+                {
+                    "name": "User",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "user"
+                },
+                {
+                    "name": "Role",
+                    "dataType": "RoleChoices",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "JoinedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "InvitedByUser",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false,
+                    "foreignKey": true,
+                    "references": "user"
+                }
             ]
         },
         {
-            id: "workspace",
-            name: "Workspace",
-            group: "workspace",
-            properties: [
-                { name: "Id", dataType: "long" },
-                { name: "Name", dataType: "string" },
-                { name: "Description", dataType: "string" },
-                { name: "OwnerId", dataType: "long" },
-                { name: "CreatedAt", dataType: "DateTime" },
-                { name: "UpdatedAt", dataType: "DateTime" },
-                { name: "IsArchived", dataType: "bool" }
+            "id": "boardinvitation",
+            "name": "BoardInvitation",
+            "group": "workspace",
+            "properties": [
+                {
+                    "name": "Id",
+                    "dataType": "long",
+                    "primaryKey": true,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "Board",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "board"
+                },
+                {
+                    "name": "InvitedBy",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "user"
+                },
+                {
+                    "name": "InvitedUser",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false,
+                    "foreignKey": true,
+                    "references": "user"
+                },
+                {
+                    "name": "Email",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "PhoneNumber",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "TokenHash",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false
+                },
+                {
+                    "name": "Status",
+                    "dataType": "StatusChoices",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "CreatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "ExpiresAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false
+                },
+                {
+                    "name": "RespondedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false
+                }
             ]
         },
         {
-            id: "board",
-            name: "Board",
-            group: "workspace",
-            properties: [
-                { name: "Id", dataType: "long" },
-                { name: "WorkspaceId", dataType: "long" },
-                { name: "Name", dataType: "string" },
-                { name: "Description", dataType: "string" },
-                { name: "OwnerId", dataType: "long" },
-                { name: "CurrentSprintNumber", dataType: "int" },
-                { name: "SprintDurationDays", dataType: "int" },
-                { name: "Category", dataType: "string" },
-                { name: "BackgroundColor", dataType: "string" },
-                { name: "CreatedAt", dataType: "DateTime" },
-                { name: "UpdatedAt", dataType: "DateTime" },
-                { name: "IsArchived", dataType: "bool" }
+            "id": "notification",
+            "name": "Notification",
+            "group": "workspace",
+            "properties": [
+                {
+                    "name": "Id",
+                    "dataType": "long",
+                    "primaryKey": true,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "Recipient",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "user"
+                },
+                {
+                    "name": "NotificationType",
+                    "dataType": "NotificationTypeChoices",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "Title",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "Message",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "Board",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false,
+                    "foreignKey": true,
+                    "references": "board"
+                },
+                {
+                    "name": "Invitation",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false,
+                    "foreignKey": true,
+                    "references": "boardinvitation"
+                },
+                {
+                    "name": "Card",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false,
+                    "foreignKey": true,
+                    "references": "card"
+                },
+                {
+                    "name": "Actor",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false,
+                    "foreignKey": true,
+                    "references": "user"
+                },
+                {
+                    "name": "CreatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "ReadAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false
+                }
             ]
         },
         {
-            id: "board-member",
-            name: "BoardMember",
-            group: "workspace",
-            properties: [
-                { name: "Id", dataType: "long" },
-                { name: "BoardId", dataType: "long" },
-                { name: "UserId", dataType: "long" },
-                { name: "Role", dataType: "BoardMemberRole" },
-                { name: "JoinedAt", dataType: "DateTime" },
-                { name: "InvitedByUserId", dataType: "long" }
+            "id": "notificationpreference",
+            "name": "NotificationPreference",
+            "group": "workspace",
+            "properties": [
+                {
+                    "name": "Id",
+                    "dataType": "long",
+                    "primaryKey": true,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "User",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "user"
+                },
+                {
+                    "name": "CardReminderDaysBefore",
+                    "dataType": "int",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "CardRemindersEnabled",
+                    "dataType": "bool",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "UpdatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                }
             ]
         },
         {
-            id: "board-invitation",
-            name: "BoardInvitation",
-            group: "workspace",
-            properties: [
-                { name: "Id", dataType: "long" },
-                { name: "BoardId", dataType: "long" },
-                { name: "InvitedById", dataType: "long" },
-                { name: "InvitedUserId", dataType: "long" },
-                { name: "Email", dataType: "string" },
-                { name: "Status", dataType: "BoardInvitationStatus" },
-                { name: "CreatedAt", dataType: "DateTime" },
-                { name: "ExpiresAt", dataType: "DateTime" },
-                { name: "RespondedAt", dataType: "DateTime" }
+            "id": "boardlist",
+            "name": "BoardList",
+            "group": "workspace",
+            "properties": [
+                {
+                    "name": "Id",
+                    "dataType": "long",
+                    "primaryKey": true,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "Board",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "board"
+                },
+                {
+                    "name": "Name",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "Description",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "Position",
+                    "dataType": "int",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "Color",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "CreatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "UpdatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "IsArchived",
+                    "dataType": "bool",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                }
             ]
         },
         {
-            id: "board-list",
-            name: "BoardList",
-            group: "workspace",
-            properties: [
-                { name: "Id", dataType: "long" },
-                { name: "BoardId", dataType: "long" },
-                { name: "Name", dataType: "string" },
-                { name: "Description", dataType: "string" },
-                { name: "ListType", dataType: "BoardListType" },
-                { name: "Position", dataType: "int" },
-                { name: "Color", dataType: "string" },
-                { name: "CreatedAt", dataType: "DateTime" },
-                { name: "UpdatedAt", dataType: "DateTime" },
-                { name: "IsArchived", dataType: "bool" }
+            "id": "donelabel",
+            "name": "DoneLabel",
+            "group": "workspace",
+            "properties": [
+                {
+                    "name": "Id",
+                    "dataType": "long",
+                    "primaryKey": true,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "Board",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "board"
+                },
+                {
+                    "name": "Name",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "CreatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                }
             ]
         },
         {
-            id: "card",
-            name: "Card",
-            group: "tasks",
-            properties: [
-                { name: "Id", dataType: "long" },
-                { name: "BoardListId", dataType: "long" },
-                { name: "Title", dataType: "string" },
-                { name: "Description", dataType: "string" },
-                { name: "CreatedByUserId", dataType: "long" },
-                { name: "AssigneeId", dataType: "long" },
-                { name: "Category", dataType: "string" },
-                { name: "SprintNumber", dataType: "int" },
-                { name: "StoryPoint", dataType: "int" },
-                { name: "Position", dataType: "int" },
-                { name: "DueDate", dataType: "DateTime" },
-                { name: "CreatedAt", dataType: "DateTime" },
-                { name: "UpdatedAt", dataType: "DateTime" },
-                { name: "CompletedAt", dataType: "DateTime" },
-                { name: "IsArchived", dataType: "bool" }
+            "id": "card",
+            "name": "Card",
+            "group": "workspace",
+            "properties": [
+                {
+                    "name": "Id",
+                    "dataType": "long",
+                    "primaryKey": true,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "BoardList",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "boardlist"
+                },
+                {
+                    "name": "Board",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "board"
+                },
+                {
+                    "name": "CardNumber",
+                    "dataType": "int",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "Title",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "Description",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "Priority",
+                    "dataType": "PriorityChoices",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "LabelOfDone",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false,
+                    "foreignKey": true,
+                    "references": "donelabel"
+                },
+                {
+                    "name": "CreatedByUser",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "user"
+                },
+                {
+                    "name": "SprintNumber",
+                    "dataType": "int",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false
+                },
+                {
+                    "name": "StoryPoint",
+                    "dataType": "int",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false
+                },
+                {
+                    "name": "Position",
+                    "dataType": "int",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "DueDate",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false
+                },
+                {
+                    "name": "CreatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "UpdatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "IsCompleted",
+                    "dataType": "bool",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "CompletedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false
+                },
+                {
+                    "name": "IsArchived",
+                    "dataType": "bool",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                }
             ]
         },
         {
-            id: "card-checklist",
-            name: "CardChecklist",
-            group: "tasks",
-            properties: [
-                { name: "Id", dataType: "long" },
-                { name: "CardId", dataType: "long" },
-                { name: "Title", dataType: "string" },
-                { name: "Position", dataType: "int" },
-                { name: "CreatedByUserId", dataType: "long" },
-                { name: "CreatedAt", dataType: "DateTime" }
+            "id": "cardattachment",
+            "name": "CardAttachment",
+            "group": "workspace",
+            "properties": [
+                {
+                    "name": "Id",
+                    "dataType": "long",
+                    "primaryKey": true,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "Card",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "card"
+                },
+                {
+                    "name": "File",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "OriginalName",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "ContentType",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "FileSize",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "UploadedBy",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false,
+                    "foreignKey": true,
+                    "references": "user"
+                },
+                {
+                    "name": "UploadedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                }
             ]
         },
         {
-            id: "checklist-item",
-            name: "ChecklistItem",
-            group: "tasks",
-            properties: [
-                { name: "Id", dataType: "long" },
-                { name: "ChecklistId", dataType: "long" },
-                { name: "Content", dataType: "string" },
-                { name: "IsCompleted", dataType: "bool" },
-                { name: "Position", dataType: "int" },
-                { name: "CreatedByUserId", dataType: "long" },
-                { name: "CompletedByUserId", dataType: "long" },
-                { name: "CompletedAt", dataType: "DateTime" },
-                { name: "CreatedAt", dataType: "DateTime" },
-                { name: "UpdatedAt", dataType: "DateTime" }
+            "id": "cardchecklist",
+            "name": "CardChecklist",
+            "group": "workspace",
+            "properties": [
+                {
+                    "name": "Id",
+                    "dataType": "long",
+                    "primaryKey": true,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "Card",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "card"
+                },
+                {
+                    "name": "Title",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "CreatedByUser",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "user"
+                },
+                {
+                    "name": "CreatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                }
             ]
         },
         {
-            id: "comment",
-            name: "Comment",
-            group: "tasks",
-            properties: [
-                { name: "Id", dataType: "long" },
-                { name: "CardId", dataType: "long" },
-                { name: "UserId", dataType: "long" },
-                { name: "Content", dataType: "string" },
-                { name: "CreatedAt", dataType: "DateTime" },
-                { name: "UpdatedAt", dataType: "DateTime" },
-                { name: "DeletedAt", dataType: "DateTime" }
+            "id": "cardembedding",
+            "name": "CardEmbedding",
+            "group": "workspace",
+            "properties": [
+                {
+                    "name": "Card",
+                    "dataType": "long",
+                    "primaryKey": true,
+                    "nullable": false,
+                    "required": false,
+                    "foreignKey": true,
+                    "references": "card"
+                },
+                {
+                    "name": "Embedding",
+                    "dataType": "json",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "ModelName",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "SourceTitle",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "SourceDescription",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "CreatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "UpdatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                }
             ]
         },
         {
-            id: "card-activity",
-            name: "CardActivity",
-            group: "activity",
-            properties: [
-                { name: "Id", dataType: "long" },
-                { name: "CardId", dataType: "long" },
-                { name: "ActorId", dataType: "long" },
-                { name: "Action", dataType: "string" },
-                { name: "FieldName", dataType: "string" },
-                { name: "OldValue", dataType: "string" },
-                { name: "NewValue", dataType: "string" },
-                { name: "Description", dataType: "string" },
-                { name: "CreatedAt", dataType: "DateTime" }
+            "id": "checklistitem",
+            "name": "ChecklistItem",
+            "group": "workspace",
+            "properties": [
+                {
+                    "name": "Id",
+                    "dataType": "long",
+                    "primaryKey": true,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "Checklist",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "cardchecklist"
+                },
+                {
+                    "name": "Content",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "StoryPoint",
+                    "dataType": "int",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false
+                },
+                {
+                    "name": "IsCompleted",
+                    "dataType": "bool",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "Position",
+                    "dataType": "int",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "CreatedByUser",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "user"
+                },
+                {
+                    "name": "CompletedByUser",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false,
+                    "foreignKey": true,
+                    "references": "user"
+                },
+                {
+                    "name": "CompletedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false
+                },
+                {
+                    "name": "CreatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "UpdatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                }
             ]
         },
         {
-            id: "board-activity",
-            name: "BoardActivity",
-            group: "activity",
-            properties: [
-                { name: "Id", dataType: "long" },
-                { name: "BoardId", dataType: "long" },
-                { name: "ActorId", dataType: "long" },
-                { name: "Action", dataType: "string" },
-                { name: "FieldName", dataType: "string" },
-                { name: "OldValue", dataType: "string" },
-                { name: "NewValue", dataType: "string" },
-                { name: "Description", dataType: "string" },
-                { name: "CreatedAt", dataType: "DateTime" }
+            "id": "comment",
+            "name": "Comment",
+            "group": "workspace",
+            "properties": [
+                {
+                    "name": "Id",
+                    "dataType": "long",
+                    "primaryKey": true,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "Card",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "card"
+                },
+                {
+                    "name": "User",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "user"
+                },
+                {
+                    "name": "Content",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "CreatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "UpdatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "DeletedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false
+                }
             ]
         },
         {
-            id: "card-reminder",
-            name: "CardReminder",
-            group: "tasks",
-            properties: [
-                { name: "Id", dataType: "long" },
-                { name: "CardId", dataType: "long" },
-                { name: "UserId", dataType: "long" },
-                { name: "RemindAt", dataType: "DateTime" },
-                { name: "Status", dataType: "CardReminderStatus" },
-                { name: "SentAt", dataType: "DateTime" },
-                { name: "CreatedAt", dataType: "DateTime" }
+            "id": "cardlabel",
+            "name": "CardLabel",
+            "group": "workspace",
+            "properties": [
+                {
+                    "name": "Id",
+                    "dataType": "long",
+                    "primaryKey": true,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "Board",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "board"
+                },
+                {
+                    "name": "Name",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "Color",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "CreatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                }
             ]
         },
         {
-            id: "burndown-chart",
-            name: "BurndownChart",
-            group: "reporting",
-            properties: [
-                { name: "Id", dataType: "long" },
-                { name: "BoardId", dataType: "long" },
-                { name: "UserId", dataType: "long" },
-                { name: "SprintNumber", dataType: "int" },
-                { name: "TotalStoryPoints", dataType: "int" },
-                { name: "StartDate", dataType: "DateTime" },
-                { name: "EndDate", dataType: "DateTime" },
-                { name: "CreatedAt", dataType: "DateTime" },
-                { name: "UpdatedAt", dataType: "DateTime" }
+            "id": "cardactivity",
+            "name": "CardActivity",
+            "group": "workspace",
+            "properties": [
+                {
+                    "name": "Id",
+                    "dataType": "long",
+                    "primaryKey": true,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "Card",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "card"
+                },
+                {
+                    "name": "Actor",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false,
+                    "foreignKey": true,
+                    "references": "user"
+                },
+                {
+                    "name": "Action",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "FieldName",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "OldValue",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "NewValue",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "Description",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "CreatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                }
             ]
         },
         {
-            id: "burndown-day-report",
-            name: "BurndownDayReport",
-            group: "reporting",
-            properties: [
-                { name: "Id", dataType: "long" },
-                { name: "BurndownChartId", dataType: "long" },
-                { name: "DayNumber", dataType: "int" },
-                { name: "ReportDate", dataType: "DateOnly" },
-                { name: "Description", dataType: "string" },
-                { name: "RemainingStoryPoints", dataType: "int" },
-                { name: "Goal", dataType: "string" },
-                { name: "CreatedAt", dataType: "DateTime" },
-                { name: "UpdatedAt", dataType: "DateTime" }
+            "id": "boardactivity",
+            "name": "BoardActivity",
+            "group": "workspace",
+            "properties": [
+                {
+                    "name": "Id",
+                    "dataType": "long",
+                    "primaryKey": true,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "Board",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "board"
+                },
+                {
+                    "name": "Actor",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false,
+                    "foreignKey": true,
+                    "references": "user"
+                },
+                {
+                    "name": "Action",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "FieldName",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "OldValue",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "NewValue",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "Description",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "CreatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                }
             ]
         },
         {
-            id: "retrospective",
-            name: "Retrospective",
-            group: "retrospective",
-            properties: [
-                { name: "Id", dataType: "long" },
-                { name: "BoardId", dataType: "long" },
-                { name: "UserId", dataType: "long" },
-                { name: "SprintNumber", dataType: "int" },
-                { name: "Title", dataType: "string" },
-                { name: "Summary", dataType: "string" },
-                { name: "CreatedAt", dataType: "DateTime" },
-                { name: "UpdatedAt", dataType: "DateTime" }
+            "id": "cardreminder",
+            "name": "CardReminder",
+            "group": "workspace",
+            "properties": [
+                {
+                    "name": "Id",
+                    "dataType": "long",
+                    "primaryKey": true,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "Card",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "card"
+                },
+                {
+                    "name": "User",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "user"
+                },
+                {
+                    "name": "RemindAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "DaysBeforeDue",
+                    "dataType": "int",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false
+                },
+                {
+                    "name": "IsDefault",
+                    "dataType": "bool",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "IsEnabled",
+                    "dataType": "bool",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "Status",
+                    "dataType": "StatusChoices",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "SentAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false
+                },
+                {
+                    "name": "CreatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                }
             ]
         },
         {
-            id: "retrospective-list",
-            name: "RetrospectiveList",
-            group: "retrospective",
-            properties: [
-                { name: "Id", dataType: "long" },
-                { name: "RetrospectiveId", dataType: "long" },
-                { name: "Name", dataType: "string" },
-                { name: "Description", dataType: "string" },
-                { name: "Color", dataType: "string" },
-                { name: "Position", dataType: "int" },
-                { name: "IsArchived", dataType: "bool" },
-                { name: "CreatedAt", dataType: "DateTime" },
-                { name: "UpdatedAt", dataType: "DateTime" }
+            "id": "user",
+            "name": "User",
+            "group": "identity",
+            "properties": [
+                {
+                    "name": "Id",
+                    "dataType": "long",
+                    "primaryKey": true,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "Password",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "LastLogin",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false
+                },
+                {
+                    "name": "IsSuperuser",
+                    "dataType": "bool",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "FirstName",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "LastName",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "IsStaff",
+                    "dataType": "bool",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "IsActive",
+                    "dataType": "bool",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "DateJoined",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "DisplayName",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "PhoneNumber",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "Email",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false
+                },
+                {
+                    "name": "IsEmailVerified",
+                    "dataType": "bool",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "IsPhoneVerified",
+                    "dataType": "bool",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "CreatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                }
             ]
         },
         {
-            id: "retrospective-entry",
-            name: "RetrospectiveEntry",
-            group: "retrospective",
-            properties: [
-                { name: "Id", dataType: "long" },
-                { name: "RetrospectiveListId", dataType: "long" },
-                { name: "Content", dataType: "string" },
-                { name: "CreatedByUserId", dataType: "long" },
-                { name: "AssignedToUserId", dataType: "long" },
-                { name: "IsCompleted", dataType: "bool" },
-                { name: "Position", dataType: "int" },
-                { name: "CreatedAt", dataType: "DateTime" }
+            "id": "profile",
+            "name": "Profile",
+            "group": "identity",
+            "properties": [
+                {
+                    "name": "User",
+                    "dataType": "long",
+                    "primaryKey": true,
+                    "nullable": false,
+                    "required": false,
+                    "foreignKey": true,
+                    "references": "user"
+                },
+                {
+                    "name": "Avatar",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false
+                },
+                {
+                    "name": "Bio",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "Skills",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "Resume",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false
+                },
+                {
+                    "name": "Theme",
+                    "dataType": "ThemeChoices",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "ThemeMode",
+                    "dataType": "ThemeModeChoices",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                }
             ]
         },
         {
-            id: "retrospective-reaction",
-            name: "RetrospectiveReaction",
-            group: "retrospective",
-            properties: [
-                { name: "Id", dataType: "long" },
-                { name: "EntryId", dataType: "long" },
-                { name: "UserId", dataType: "long" },
-                { name: "Reaction", dataType: "ReactionType" },
-                { name: "CreatedAt", dataType: "DateTime" },
-                { name: "UpdatedAt", dataType: "DateTime" }
+            "id": "otp",
+            "name": "OTP",
+            "group": "identity",
+            "properties": [
+                {
+                    "name": "Id",
+                    "dataType": "long",
+                    "primaryKey": true,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "Destination",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "Code",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "Purpose",
+                    "dataType": "PurposeChoices",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "CreatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "ExpiresAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "IsUsed",
+                    "dataType": "bool",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "AttemptCount",
+                    "dataType": "int",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "IsVerified",
+                    "dataType": "bool",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "VerifiedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false
+                }
+            ]
+        },
+        {
+            "id": "burndownsprintaccess",
+            "name": "BurndownSprintAccess",
+            "group": "reporting",
+            "properties": [
+                {
+                    "name": "Id",
+                    "dataType": "long",
+                    "primaryKey": true,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "Board",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "board"
+                },
+                {
+                    "name": "SprintNumber",
+                    "dataType": "int",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "AccessState",
+                    "dataType": "AccessStateChoices",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "CreatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "UpdatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                }
+            ]
+        },
+        {
+            "id": "burndownchart",
+            "name": "BurndownChart",
+            "group": "reporting",
+            "properties": [
+                {
+                    "name": "Id",
+                    "dataType": "long",
+                    "primaryKey": true,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "Board",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "board"
+                },
+                {
+                    "name": "User",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "user"
+                },
+                {
+                    "name": "SprintNumber",
+                    "dataType": "int",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "TotalStoryPoints",
+                    "dataType": "int",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "StartDate",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false
+                },
+                {
+                    "name": "EndDate",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false
+                },
+                {
+                    "name": "CreatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "UpdatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                }
+            ]
+        },
+        {
+            "id": "burndowndayreport",
+            "name": "BurndownDayReport",
+            "group": "reporting",
+            "properties": [
+                {
+                    "name": "Id",
+                    "dataType": "long",
+                    "primaryKey": true,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "BurndownChart",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "burndownchart"
+                },
+                {
+                    "name": "DayNumber",
+                    "dataType": "int",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "ReportDate",
+                    "dataType": "DateOnly",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "Description",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "RemainingStoryPoints",
+                    "dataType": "int",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "Goal",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "CreatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "UpdatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                }
+            ]
+        },
+        {
+            "id": "burndowndailyentry",
+            "name": "BurndownDailyEntry",
+            "group": "reporting",
+            "properties": [
+                {
+                    "name": "Id",
+                    "dataType": "long",
+                    "primaryKey": true,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "Board",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "board"
+                },
+                {
+                    "name": "SprintNumber",
+                    "dataType": "int",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "Member",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "user"
+                },
+                {
+                    "name": "ReportDate",
+                    "dataType": "DateOnly",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "Estimated",
+                    "dataType": "int",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false
+                },
+                {
+                    "name": "Done",
+                    "dataType": "int",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false
+                },
+                {
+                    "name": "Description",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "CreatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "UpdatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                }
+            ]
+        },
+        {
+            "id": "retrospective",
+            "name": "Retrospective",
+            "group": "retrospective",
+            "properties": [
+                {
+                    "name": "Id",
+                    "dataType": "long",
+                    "primaryKey": true,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "Board",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "board"
+                },
+                {
+                    "name": "User",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "user"
+                },
+                {
+                    "name": "SprintNumber",
+                    "dataType": "int",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "Title",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "Summary",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "SprintDate",
+                    "dataType": "DateOnly",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false
+                },
+                {
+                    "name": "IsVisible",
+                    "dataType": "bool",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "IsEditable",
+                    "dataType": "bool",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "CreatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "UpdatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                }
+            ]
+        },
+        {
+            "id": "retrospectivelist",
+            "name": "RetrospectiveList",
+            "group": "retrospective",
+            "properties": [
+                {
+                    "name": "Id",
+                    "dataType": "long",
+                    "primaryKey": true,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "Retrospective",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "retrospective"
+                },
+                {
+                    "name": "Name",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "Description",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "Position",
+                    "dataType": "int",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "IsArchived",
+                    "dataType": "bool",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "CreatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "UpdatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                }
+            ]
+        },
+        {
+            "id": "retrospectiveentry",
+            "name": "RetrospectiveEntry",
+            "group": "retrospective",
+            "properties": [
+                {
+                    "name": "Id",
+                    "dataType": "long",
+                    "primaryKey": true,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "RetrospectiveList",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "retrospectivelist"
+                },
+                {
+                    "name": "Content",
+                    "dataType": "string",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "CreatedByUser",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "user"
+                },
+                {
+                    "name": "PublishedByUser",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false,
+                    "foreignKey": true,
+                    "references": "user"
+                },
+                {
+                    "name": "PublishedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false
+                },
+                {
+                    "name": "IsAnonymous",
+                    "dataType": "bool",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "IsVisible",
+                    "dataType": "bool",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "IsInitial",
+                    "dataType": "bool",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "AssignedToUser",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": true,
+                    "required": false,
+                    "foreignKey": true,
+                    "references": "user"
+                },
+                {
+                    "name": "IsCompleted",
+                    "dataType": "bool",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "Status",
+                    "dataType": "StatusChoices",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "Position",
+                    "dataType": "int",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "CreatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                }
+            ]
+        },
+        {
+            "id": "retrospectivereaction",
+            "name": "RetrospectiveReaction",
+            "group": "retrospective",
+            "properties": [
+                {
+                    "name": "Id",
+                    "dataType": "long",
+                    "primaryKey": true,
+                    "nullable": false,
+                    "required": false
+                },
+                {
+                    "name": "Entry",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "retrospectiveentry"
+                },
+                {
+                    "name": "User",
+                    "dataType": "long",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true,
+                    "foreignKey": true,
+                    "references": "user"
+                },
+                {
+                    "name": "Reaction",
+                    "dataType": "ReactionChoices",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "CreatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                },
+                {
+                    "name": "UpdatedAt",
+                    "dataType": "DateTime",
+                    "primaryKey": false,
+                    "nullable": false,
+                    "required": true
+                }
             ]
         }
     ],
-
-    relationships: [
-        { source: "user", sourceFlag: "1", target: "workspace", targetFlag: "n" },
-        { source: "workspace", sourceFlag: "1", target: "board", targetFlag: "n" },
-        { source: "user", sourceFlag: "1", target: "board", targetFlag: "n" },
-        { source: "board", sourceFlag: "n", target: "user", targetFlag: "n" },
-        { source: "board", sourceFlag: "1", target: "board-member", targetFlag: "n" },
-        { source: "user", sourceFlag: "1", target: "board-member", targetFlag: "n" },
-        { source: "user", sourceFlag: "1", target: "board-member", targetFlag: "n" },
-        { source: "board", sourceFlag: "1", target: "board-invitation", targetFlag: "n" },
-        { source: "user", sourceFlag: "1", target: "board-invitation", targetFlag: "n" },
-        { source: "user", sourceFlag: "1", target: "board-invitation", targetFlag: "n" },
-        { source: "board", sourceFlag: "1", target: "board-list", targetFlag: "n" },
-        { source: "board-list", sourceFlag: "1", target: "card", targetFlag: "n" },
-        { source: "user", sourceFlag: "1", target: "card", targetFlag: "n" },
-        { source: "user", sourceFlag: "1", target: "card", targetFlag: "n" },
-        { source: "card", sourceFlag: "1", target: "card-checklist", targetFlag: "n" },
-        { source: "user", sourceFlag: "1", target: "card-checklist", targetFlag: "n" },
-        { source: "card-checklist", sourceFlag: "1", target: "checklist-item", targetFlag: "n" },
-        { source: "user", sourceFlag: "1", target: "checklist-item", targetFlag: "n" },
-        { source: "user", sourceFlag: "1", target: "checklist-item", targetFlag: "n" },
-        { source: "card", sourceFlag: "1", target: "comment", targetFlag: "n" },
-        { source: "user", sourceFlag: "1", target: "comment", targetFlag: "n" },
-        { source: "card", sourceFlag: "1", target: "card-activity", targetFlag: "n" },
-        { source: "user", sourceFlag: "1", target: "card-activity", targetFlag: "n" },
-        { source: "board", sourceFlag: "1", target: "board-activity", targetFlag: "n" },
-        { source: "user", sourceFlag: "1", target: "board-activity", targetFlag: "n" },
-        { source: "card", sourceFlag: "1", target: "card-reminder", targetFlag: "n" },
-        { source: "user", sourceFlag: "1", target: "card-reminder", targetFlag: "n" },
-        { source: "board", sourceFlag: "1", target: "burndown-chart", targetFlag: "n" },
-        { source: "user", sourceFlag: "1", target: "burndown-chart", targetFlag: "n" },
-        { source: "burndown-chart", sourceFlag: "1", target: "burndown-day-report", targetFlag: "n" },
-        { source: "board", sourceFlag: "1", target: "retrospective", targetFlag: "n" },
-        { source: "user", sourceFlag: "1", target: "retrospective", targetFlag: "n" },
-        { source: "retrospective", sourceFlag: "1", target: "retrospective-list", targetFlag: "n" },
-        { source: "retrospective-list", sourceFlag: "1", target: "retrospective-entry", targetFlag: "n" },
-        { source: "user", sourceFlag: "1", target: "retrospective-entry", targetFlag: "n" },
-        { source: "user", sourceFlag: "1", target: "retrospective-entry", targetFlag: "n" },
-        { source: "retrospective-entry", sourceFlag: "1", target: "retrospective-reaction", targetFlag: "n" },
-        { source: "user", sourceFlag: "1", target: "retrospective-reaction", targetFlag: "n" },
-        { source: "user", sourceFlag: "1", target: "profile", targetFlag: "1" }
+    "relationships": [
+        {
+            "source": "user",
+            "sourceFlag": "1",
+            "target": "workspace",
+            "targetFlag": "0..n",
+            "field": "owner",
+            "relationType": "many-to-one",
+            "onDelete": "PROTECT"
+        },
+        {
+            "source": "workspace",
+            "sourceFlag": "1",
+            "target": "board",
+            "targetFlag": "0..n",
+            "field": "workspace",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "user",
+            "sourceFlag": "1",
+            "target": "board",
+            "targetFlag": "0..n",
+            "field": "owner",
+            "relationType": "many-to-one",
+            "onDelete": "PROTECT"
+        },
+        {
+            "source": "board",
+            "sourceFlag": "1",
+            "target": "boardmember",
+            "targetFlag": "0..n",
+            "field": "board",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "user",
+            "sourceFlag": "1",
+            "target": "boardmember",
+            "targetFlag": "0..n",
+            "field": "user",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "user",
+            "sourceFlag": "0..1",
+            "target": "boardmember",
+            "targetFlag": "0..n",
+            "field": "invited_by_user",
+            "relationType": "many-to-one",
+            "onDelete": "SET_NULL"
+        },
+        {
+            "source": "board",
+            "sourceFlag": "1",
+            "target": "boardinvitation",
+            "targetFlag": "0..n",
+            "field": "board",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "user",
+            "sourceFlag": "1",
+            "target": "boardinvitation",
+            "targetFlag": "0..n",
+            "field": "invited_by",
+            "relationType": "many-to-one",
+            "onDelete": "PROTECT"
+        },
+        {
+            "source": "user",
+            "sourceFlag": "0..1",
+            "target": "boardinvitation",
+            "targetFlag": "0..n",
+            "field": "invited_user",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "user",
+            "sourceFlag": "1",
+            "target": "notification",
+            "targetFlag": "0..n",
+            "field": "recipient",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "board",
+            "sourceFlag": "0..1",
+            "target": "notification",
+            "targetFlag": "0..n",
+            "field": "board",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "boardinvitation",
+            "sourceFlag": "0..1",
+            "target": "notification",
+            "targetFlag": "0..n",
+            "field": "invitation",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "card",
+            "sourceFlag": "0..1",
+            "target": "notification",
+            "targetFlag": "0..n",
+            "field": "card",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "user",
+            "sourceFlag": "0..1",
+            "target": "notification",
+            "targetFlag": "0..n",
+            "field": "actor",
+            "relationType": "many-to-one",
+            "onDelete": "SET_NULL"
+        },
+        {
+            "source": "user",
+            "sourceFlag": "1",
+            "target": "notificationpreference",
+            "targetFlag": "0..1",
+            "field": "user",
+            "relationType": "one-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "board",
+            "sourceFlag": "1",
+            "target": "boardlist",
+            "targetFlag": "0..n",
+            "field": "board",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "board",
+            "sourceFlag": "1",
+            "target": "donelabel",
+            "targetFlag": "0..n",
+            "field": "board",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "boardlist",
+            "sourceFlag": "1",
+            "target": "card",
+            "targetFlag": "0..n",
+            "field": "board_list",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "board",
+            "sourceFlag": "1",
+            "target": "card",
+            "targetFlag": "0..n",
+            "field": "board",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "donelabel",
+            "sourceFlag": "0..1",
+            "target": "card",
+            "targetFlag": "0..n",
+            "field": "label_of_done",
+            "relationType": "many-to-one",
+            "onDelete": "SET_NULL"
+        },
+        {
+            "source": "user",
+            "sourceFlag": "1",
+            "target": "card",
+            "targetFlag": "0..n",
+            "field": "created_by_user",
+            "relationType": "many-to-one",
+            "onDelete": "PROTECT"
+        },
+        {
+            "source": "card",
+            "sourceFlag": "1",
+            "target": "cardattachment",
+            "targetFlag": "0..n",
+            "field": "card",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "user",
+            "sourceFlag": "0..1",
+            "target": "cardattachment",
+            "targetFlag": "0..n",
+            "field": "uploaded_by",
+            "relationType": "many-to-one",
+            "onDelete": "SET_NULL"
+        },
+        {
+            "source": "card",
+            "sourceFlag": "1",
+            "target": "cardchecklist",
+            "targetFlag": "0..n",
+            "field": "card",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "user",
+            "sourceFlag": "1",
+            "target": "cardchecklist",
+            "targetFlag": "0..n",
+            "field": "created_by_user",
+            "relationType": "many-to-one",
+            "onDelete": "PROTECT"
+        },
+        {
+            "source": "card",
+            "sourceFlag": "1",
+            "target": "cardembedding",
+            "targetFlag": "0..1",
+            "field": "card",
+            "relationType": "one-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "cardchecklist",
+            "sourceFlag": "1",
+            "target": "checklistitem",
+            "targetFlag": "0..n",
+            "field": "checklist",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "user",
+            "sourceFlag": "1",
+            "target": "checklistitem",
+            "targetFlag": "0..n",
+            "field": "created_by_user",
+            "relationType": "many-to-one",
+            "onDelete": "PROTECT"
+        },
+        {
+            "source": "user",
+            "sourceFlag": "0..1",
+            "target": "checklistitem",
+            "targetFlag": "0..n",
+            "field": "completed_by_user",
+            "relationType": "many-to-one",
+            "onDelete": "SET_NULL"
+        },
+        {
+            "source": "card",
+            "sourceFlag": "1",
+            "target": "comment",
+            "targetFlag": "0..n",
+            "field": "card",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "user",
+            "sourceFlag": "1",
+            "target": "comment",
+            "targetFlag": "0..n",
+            "field": "user",
+            "relationType": "many-to-one",
+            "onDelete": "PROTECT"
+        },
+        {
+            "source": "board",
+            "sourceFlag": "1",
+            "target": "cardlabel",
+            "targetFlag": "0..n",
+            "field": "board",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "card",
+            "sourceFlag": "1",
+            "target": "cardactivity",
+            "targetFlag": "0..n",
+            "field": "card",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "user",
+            "sourceFlag": "0..1",
+            "target": "cardactivity",
+            "targetFlag": "0..n",
+            "field": "actor",
+            "relationType": "many-to-one",
+            "onDelete": "SET_NULL"
+        },
+        {
+            "source": "board",
+            "sourceFlag": "1",
+            "target": "boardactivity",
+            "targetFlag": "0..n",
+            "field": "board",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "user",
+            "sourceFlag": "0..1",
+            "target": "boardactivity",
+            "targetFlag": "0..n",
+            "field": "actor",
+            "relationType": "many-to-one",
+            "onDelete": "SET_NULL"
+        },
+        {
+            "source": "card",
+            "sourceFlag": "1",
+            "target": "cardreminder",
+            "targetFlag": "0..n",
+            "field": "card",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "user",
+            "sourceFlag": "1",
+            "target": "cardreminder",
+            "targetFlag": "0..n",
+            "field": "user",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "user",
+            "sourceFlag": "1",
+            "target": "profile",
+            "targetFlag": "0..1",
+            "field": "user",
+            "relationType": "one-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "board",
+            "sourceFlag": "1",
+            "target": "burndownsprintaccess",
+            "targetFlag": "0..n",
+            "field": "board",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "board",
+            "sourceFlag": "1",
+            "target": "burndownchart",
+            "targetFlag": "0..n",
+            "field": "board",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "user",
+            "sourceFlag": "1",
+            "target": "burndownchart",
+            "targetFlag": "0..n",
+            "field": "user",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "burndownchart",
+            "sourceFlag": "1",
+            "target": "burndowndayreport",
+            "targetFlag": "0..n",
+            "field": "burndown_chart",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "board",
+            "sourceFlag": "1",
+            "target": "burndowndailyentry",
+            "targetFlag": "0..n",
+            "field": "board",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "user",
+            "sourceFlag": "1",
+            "target": "burndowndailyentry",
+            "targetFlag": "0..n",
+            "field": "member",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "board",
+            "sourceFlag": "1",
+            "target": "retrospective",
+            "targetFlag": "0..n",
+            "field": "board",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "user",
+            "sourceFlag": "1",
+            "target": "retrospective",
+            "targetFlag": "0..n",
+            "field": "user",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "retrospective",
+            "sourceFlag": "1",
+            "target": "retrospectivelist",
+            "targetFlag": "0..n",
+            "field": "retrospective",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "retrospectivelist",
+            "sourceFlag": "1",
+            "target": "retrospectiveentry",
+            "targetFlag": "0..n",
+            "field": "retrospective_list",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "user",
+            "sourceFlag": "1",
+            "target": "retrospectiveentry",
+            "targetFlag": "0..n",
+            "field": "created_by_user",
+            "relationType": "many-to-one",
+            "onDelete": "PROTECT"
+        },
+        {
+            "source": "user",
+            "sourceFlag": "0..1",
+            "target": "retrospectiveentry",
+            "targetFlag": "0..n",
+            "field": "published_by_user",
+            "relationType": "many-to-one",
+            "onDelete": "SET_NULL"
+        },
+        {
+            "source": "user",
+            "sourceFlag": "0..1",
+            "target": "retrospectiveentry",
+            "targetFlag": "0..n",
+            "field": "assigned_to_user",
+            "relationType": "many-to-one",
+            "onDelete": "SET_NULL"
+        },
+        {
+            "source": "retrospectiveentry",
+            "sourceFlag": "1",
+            "target": "retrospectivereaction",
+            "targetFlag": "0..n",
+            "field": "entry",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "user",
+            "sourceFlag": "1",
+            "target": "retrospectivereaction",
+            "targetFlag": "0..n",
+            "field": "user",
+            "relationType": "many-to-one",
+            "onDelete": "CASCADE"
+        },
+        {
+            "source": "board",
+            "sourceFlag": "0..n",
+            "target": "user",
+            "targetFlag": "0..n",
+            "field": "FavoriteBy",
+            "relationType": "many-to-many",
+            "through": "boards.Board_favorite_by"
+        },
+        {
+            "source": "card",
+            "sourceFlag": "0..n",
+            "target": "user",
+            "targetFlag": "0..n",
+            "field": "Assignees",
+            "relationType": "many-to-many",
+            "through": "boards.Card_assignees"
+        },
+        {
+            "source": "card",
+            "sourceFlag": "0..n",
+            "target": "cardlabel",
+            "targetFlag": "0..n",
+            "field": "Labels",
+            "relationType": "many-to-many",
+            "through": "boards.Card_labels"
+        },
+        {
+            "source": "retrospective",
+            "sourceFlag": "0..n",
+            "target": "user",
+            "targetFlag": "0..n",
+            "field": "ListManagers",
+            "relationType": "many-to-many",
+            "through": "retrospectives.Retrospective_list_managers"
+        }
     ],
-
-    enums: [
+    "enums": [
         {
-            id: "board-member-role",
-            name: "BoardMemberRole",
-            values: [
-                { name: "ADMIN", value: "admin" },
-                { name: "OBSERVER", value: "observer" }
+            "id": "workspace-icon-id-choices",
+            "name": "WorkspaceIconIdChoices",
+            "values": [
+                {
+                    "name": "1",
+                    "value": 1
+                },
+                {
+                    "name": "2",
+                    "value": 2
+                },
+                {
+                    "name": "3",
+                    "value": 3
+                },
+                {
+                    "name": "4",
+                    "value": 4
+                },
+                {
+                    "name": "5",
+                    "value": 5
+                },
+                {
+                    "name": "6",
+                    "value": 6
+                },
+                {
+                    "name": "7",
+                    "value": 7
+                },
+                {
+                    "name": "8",
+                    "value": 8
+                },
+                {
+                    "name": "9",
+                    "value": 9
+                },
+                {
+                    "name": "10",
+                    "value": 10
+                },
+                {
+                    "name": "11",
+                    "value": 11
+                },
+                {
+                    "name": "12",
+                    "value": 12
+                },
+                {
+                    "name": "13",
+                    "value": 13
+                },
+                {
+                    "name": "14",
+                    "value": 14
+                },
+                {
+                    "name": "15",
+                    "value": 15
+                },
+                {
+                    "name": "16",
+                    "value": 16
+                },
+                {
+                    "name": "17",
+                    "value": 17
+                },
+                {
+                    "name": "18",
+                    "value": 18
+                },
+                {
+                    "name": "19",
+                    "value": 19
+                },
+                {
+                    "name": "20",
+                    "value": 20
+                }
             ],
-            usedBy: ["BoardMember.Role"]
+            "usedBy": [
+                "Workspace.IconId"
+            ]
         },
         {
-            id: "board-invitation-status",
-            name: "BoardInvitationStatus",
-            values: [
-                { name: "PENDING", value: "pending" },
-                { name: "ACCEPTED", value: "accepted" },
-                { name: "REJECTED", value: "rejected" },
-                { name: "CANCELLED", value: "cancelled" },
-                { name: "EXPIRED", value: "expired" }
+            "id": "board-icon-id-choices",
+            "name": "BoardIconIdChoices",
+            "values": [
+                {
+                    "name": "1",
+                    "value": 1
+                },
+                {
+                    "name": "2",
+                    "value": 2
+                },
+                {
+                    "name": "3",
+                    "value": 3
+                },
+                {
+                    "name": "4",
+                    "value": 4
+                },
+                {
+                    "name": "5",
+                    "value": 5
+                },
+                {
+                    "name": "6",
+                    "value": 6
+                },
+                {
+                    "name": "7",
+                    "value": 7
+                },
+                {
+                    "name": "8",
+                    "value": 8
+                },
+                {
+                    "name": "9",
+                    "value": 9
+                },
+                {
+                    "name": "10",
+                    "value": 10
+                },
+                {
+                    "name": "11",
+                    "value": 11
+                },
+                {
+                    "name": "12",
+                    "value": 12
+                },
+                {
+                    "name": "13",
+                    "value": 13
+                },
+                {
+                    "name": "14",
+                    "value": 14
+                },
+                {
+                    "name": "15",
+                    "value": 15
+                },
+                {
+                    "name": "16",
+                    "value": 16
+                },
+                {
+                    "name": "17",
+                    "value": 17
+                },
+                {
+                    "name": "18",
+                    "value": 18
+                },
+                {
+                    "name": "19",
+                    "value": 19
+                },
+                {
+                    "name": "20",
+                    "value": 20
+                }
             ],
-            usedBy: ["BoardInvitation.Status"]
+            "usedBy": [
+                "Board.IconId"
+            ]
         },
         {
-            id: "board-list-type",
-            name: "BoardListType",
-            values: [
-                { name: "TODO", value: "todo" },
-                { name: "IN_PROGRESS", value: "in_progress" },
-                { name: "REVIEW", value: "review" },
-                { name: "DONE", value: "done" },
-                { name: "CUSTOM", value: "custom" }
+            "id": "board-cover-image-id-choices",
+            "name": "BoardCoverImageIdChoices",
+            "values": [
+                {
+                    "name": "1",
+                    "value": 1
+                },
+                {
+                    "name": "2",
+                    "value": 2
+                },
+                {
+                    "name": "3",
+                    "value": 3
+                },
+                {
+                    "name": "4",
+                    "value": 4
+                },
+                {
+                    "name": "5",
+                    "value": 5
+                },
+                {
+                    "name": "6",
+                    "value": 6
+                },
+                {
+                    "name": "7",
+                    "value": 7
+                },
+                {
+                    "name": "8",
+                    "value": 8
+                },
+                {
+                    "name": "9",
+                    "value": 9
+                },
+                {
+                    "name": "10",
+                    "value": 10
+                },
+                {
+                    "name": "11",
+                    "value": 11
+                },
+                {
+                    "name": "12",
+                    "value": 12
+                },
+                {
+                    "name": "13",
+                    "value": 13
+                },
+                {
+                    "name": "14",
+                    "value": 14
+                },
+                {
+                    "name": "15",
+                    "value": 15
+                },
+                {
+                    "name": "16",
+                    "value": 16
+                },
+                {
+                    "name": "17",
+                    "value": 17
+                },
+                {
+                    "name": "18",
+                    "value": 18
+                },
+                {
+                    "name": "19",
+                    "value": 19
+                },
+                {
+                    "name": "20",
+                    "value": 20
+                }
             ],
-            usedBy: ["BoardList.ListType"]
+            "usedBy": [
+                "Board.CoverImageId"
+            ]
         },
         {
-            id: "card-reminder-status",
-            name: "CardReminderStatus",
-            values: [
-                { name: "PENDING", value: "pending" },
-                { name: "SENT", value: "sent" },
-                { name: "CANCELLED", value: "cancelled" }
+            "id": "boardmember-role-choices",
+            "name": "BoardMemberRoleChoices",
+            "values": [
+                {
+                    "name": "ADMIN",
+                    "value": "admin"
+                },
+                {
+                    "name": "OBSERVER",
+                    "value": "observer"
+                }
             ],
-            usedBy: ["CardReminder.Status"]
+            "usedBy": [
+                "BoardMember.Role"
+            ]
         },
         {
-            id: "otp-purpose",
-            name: "OTPPurpose",
-            values: [
-                { name: "REGISTRATION", value: "registration" },
-                { name: "LOGIN", value: "login" },
-                { name: "EMAIL_VERIFICATION", value: "email_verification" },
-                { name: "PHONE_VERIFICATION", value: "phone_verification" },
-                { name: "PASSWORD_RESET", value: "password_reset" }
+            "id": "boardinvitation-status-choices",
+            "name": "BoardInvitationStatusChoices",
+            "values": [
+                {
+                    "name": "PENDING",
+                    "value": "pending"
+                },
+                {
+                    "name": "ACCEPTED",
+                    "value": "accepted"
+                },
+                {
+                    "name": "REJECTED",
+                    "value": "rejected"
+                },
+                {
+                    "name": "CANCELLED",
+                    "value": "cancelled"
+                },
+                {
+                    "name": "EXPIRED",
+                    "value": "expired"
+                }
             ],
-            usedBy: ["OTP.Purpose"]
+            "usedBy": [
+                "BoardInvitation.Status"
+            ]
         },
         {
-            id: "reaction-type",
-            name: "ReactionType",
-            values: [
-                { name: "LIKE", value: "like" },
-                { name: "DISLIKE", value: "dislike" }
+            "id": "notification-notification-type-choices",
+            "name": "NotificationNotificationTypeChoices",
+            "values": [
+                {
+                    "name": "BOARD_INVITATION",
+                    "value": "board_invitation"
+                },
+                {
+                    "name": "INVITATION_ACCEPTED",
+                    "value": "invitation_accepted"
+                },
+                {
+                    "name": "INVITATION_REJECTED",
+                    "value": "invitation_rejected"
+                },
+                {
+                    "name": "MEMBER_ROLE_CHANGED",
+                    "value": "member_role_changed"
+                },
+                {
+                    "name": "CARD_ASSIGNED",
+                    "value": "card_assigned"
+                },
+                {
+                    "name": "CARD_COMMENT",
+                    "value": "card_comment"
+                },
+                {
+                    "name": "CARD_REMINDER",
+                    "value": "card_reminder"
+                },
+                {
+                    "name": "GENERAL",
+                    "value": "general"
+                }
             ],
-            usedBy: ["RetrospectiveReaction.Reaction"]
+            "usedBy": [
+                "Notification.NotificationType"
+            ]
+        },
+        {
+            "id": "card-priority-choices",
+            "name": "CardPriorityChoices",
+            "values": [
+                {
+                    "name": "HIGH",
+                    "value": "high"
+                },
+                {
+                    "name": "MEDIUM",
+                    "value": "medium"
+                },
+                {
+                    "name": "LOW",
+                    "value": "low"
+                }
+            ],
+            "usedBy": [
+                "Card.Priority"
+            ]
+        },
+        {
+            "id": "cardreminder-status-choices",
+            "name": "CardReminderStatusChoices",
+            "values": [
+                {
+                    "name": "PENDING",
+                    "value": "pending"
+                },
+                {
+                    "name": "SENT",
+                    "value": "sent"
+                },
+                {
+                    "name": "CANCELLED",
+                    "value": "cancelled"
+                }
+            ],
+            "usedBy": [
+                "CardReminder.Status"
+            ]
+        },
+        {
+            "id": "profile-theme-choices",
+            "name": "ProfileThemeChoices",
+            "values": [
+                {
+                    "name": "THEME_1",
+                    "value": "theme_1"
+                },
+                {
+                    "name": "THEME_2",
+                    "value": "theme_2"
+                },
+                {
+                    "name": "THEME_3",
+                    "value": "theme_3"
+                }
+            ],
+            "usedBy": [
+                "Profile.Theme"
+            ]
+        },
+        {
+            "id": "profile-theme-mode-choices",
+            "name": "ProfileThemeModeChoices",
+            "values": [
+                {
+                    "name": "LIGHT",
+                    "value": "light"
+                },
+                {
+                    "name": "DARK",
+                    "value": "dark"
+                }
+            ],
+            "usedBy": [
+                "Profile.ThemeMode"
+            ]
+        },
+        {
+            "id": "otp-purpose-choices",
+            "name": "OTPPurposeChoices",
+            "values": [
+                {
+                    "name": "REGISTRATION",
+                    "value": "registration"
+                },
+                {
+                    "name": "LOGIN",
+                    "value": "login"
+                },
+                {
+                    "name": "EMAIL_VERIFICATION",
+                    "value": "email_verification"
+                },
+                {
+                    "name": "PHONE_VERIFICATION",
+                    "value": "phone_verification"
+                },
+                {
+                    "name": "PASSWORD_RESET",
+                    "value": "password_reset"
+                },
+                {
+                    "name": "FORGOT_PASSWORD",
+                    "value": "forgot_password"
+                }
+            ],
+            "usedBy": [
+                "OTP.Purpose"
+            ]
+        },
+        {
+            "id": "burndownsprintaccess-access-state-choices",
+            "name": "BurndownSprintAccessAccessStateChoices",
+            "values": [
+                {
+                    "name": "DISABLED",
+                    "value": "disabled"
+                },
+                {
+                    "name": "VIEW_ONLY",
+                    "value": "view_only"
+                },
+                {
+                    "name": "EDITABLE",
+                    "value": "editable"
+                }
+            ],
+            "usedBy": [
+                "BurndownSprintAccess.AccessState"
+            ]
+        },
+        {
+            "id": "retrospectiveentry-status-choices",
+            "name": "RetrospectiveEntryStatusChoices",
+            "values": [
+                {
+                    "name": "PENDING",
+                    "value": "pending"
+                },
+                {
+                    "name": "ACCEPTED",
+                    "value": "accepted"
+                },
+                {
+                    "name": "REJECTED",
+                    "value": "rejected"
+                }
+            ],
+            "usedBy": [
+                "RetrospectiveEntry.Status"
+            ]
+        },
+        {
+            "id": "retrospectivereaction-reaction-choices",
+            "name": "RetrospectiveReactionReactionChoices",
+            "values": [
+                {
+                    "name": "LIKE",
+                    "value": "like"
+                },
+                {
+                    "name": "DISLIKE",
+                    "value": "dislike"
+                }
+            ],
+            "usedBy": [
+                "RetrospectiveReaction.Reaction"
+            ]
         }
     ]
-};
-
-/* Colors are defined for every group used by the model. */
-const COLORS = {
-    identity: "#3b82f6",
-    workspace: "#8b5cf6",
-    tasks: "#10b981",
-    activity: "#f59e0b",
-    reporting: "#ec4899",
-    retrospective: "#06b6d4",
-    Enums: "#a78bfa",
-    Other: "#64748b"
-};
-
-const $ = selector => document.querySelector(selector);
-
-let cy = null;
-let selectedNodeId = null;
-let activeGroups = new Set();
-let searchTerm = "";
+}
 
 function normalizeName(value) {
     return String(value ?? "").trim();
