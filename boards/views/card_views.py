@@ -261,7 +261,7 @@ def _persist_card_order(cards):
         Card.objects.bulk_update(cards, ["position", "updated_at"])
 
 
-@extend_schema(methods=["GET"], tags=["Cards"], summary="List cards in a board", description="GET /api/boards/{board_id}/cards/ — returns cards the user can access. Set assigned_to_me=true to return cards assigned to the authenticated user. No request body.", parameters=[OpenApiParameter("list_id", int, required=False, location=OpenApiParameter.QUERY, description="Optional board-list ID to filter cards."), OpenApiParameter("assigned_to_me", bool, required=False, location=OpenApiParameter.QUERY, description="When true, return only cards assigned to the authenticated user; defaults to false.")], responses={200: CardSerializer(many=True), 400: OpenApiResponse(description="Invalid list_id or assigned_to_me filter."), 403: OpenApiResponse(description="User is not a board member."), 404: OpenApiResponse(description="Board not found.")}, examples=[OpenApiExample("Card list response", value=[{"id": 18, "board_id": 3, "card_number": 4, "board_list_id": 7, "title": "Implement retries", "description": "", "priority": "medium", "assignees": [], "labels": [], "sprint_number": 1, "story_point": None, "position": 0, "due_date": None, "completed_at": None, "is_archived": False, "checklist": None}], response_only=True, status_codes=["200"]), OpenApiExample("Invalid list filter", value={"list_id": ["Choose a list from this board."]}, response_only=True, status_codes=["400"])])
+@extend_schema(methods=["GET"], tags=["Cards"], summary="List cards in a board", description="GET /api/boards/{board_id}/cards/ — returns cards the user can access. Set assigned_to_me=true to return cards assigned to the authenticated user. No request body.", parameters=[OpenApiParameter("list_id", int, required=False, location=OpenApiParameter.QUERY, description="Optional board-list ID to filter cards."), OpenApiParameter("assigned_to_me", bool, required=False, location=OpenApiParameter.QUERY, description="When true, return only cards assigned to the authenticated user; defaults to false.")], responses={200: CardSerializer(many=True), 400: OpenApiResponse(description="Invalid list_id or assigned_to_me filter."), 403: OpenApiResponse(description="User is not a board member."), 404: OpenApiResponse(description="Board not found.")}, examples=[OpenApiExample("Card list response", value=[{"id": 18, "board_id": 3, "card_number": 4, "board_list_id": 7, "title": "Implement retries", "description": "", "priority": "medium", "assignees": [], "labels": [], "sprint_number": 1, "story_point": None, "position": 0, "due_date": None, "completed_at": None, "is_archived": False, "checklists": [], "attachments": []}], response_only=True, status_codes=["200"]), OpenApiExample("Invalid list filter", value={"list_id": ["Choose a list from this board."]}, response_only=True, status_codes=["400"])])
 @extend_schema(
     methods=["POST"],
     tags=["Cards"],
@@ -321,7 +321,8 @@ def _persist_card_order(cards):
                 "due_date": "2026-11-18T17:00:00Z",
                 "completed_at": None,
                 "is_archived": False,
-                "checklist": None,
+                "checklists": [],
+                "attachments": [],
             },
             response_only=True,
             status_codes=["201"],
@@ -351,7 +352,7 @@ def board_cards(request, board_id):
             .prefetch_related(
                 "assignees",
                 "labels",
-                "checklist__items",
+                "checklists__items",
                 "attachments",
             )
         )
@@ -524,7 +525,8 @@ def board_cards(request, board_id):
                 "due_date": None,
                 "completed_at": None,
                 "is_archived": False,
-                "checklist": None,
+                "checklists": [],
+                "attachments": [],
             },
             response_only=True,
             status_codes=["200"],
@@ -608,7 +610,8 @@ def board_cards(request, board_id):
                 "due_date": "2026-11-18T17:00:00Z",
                 "completed_at": None,
                 "is_archived": False,
-                "checklist": None,
+                "checklists": [],
+                "attachments": [],
             },
             response_only=True,
             status_codes=["200"],
@@ -1005,19 +1008,60 @@ def board_card_label_detail(request, board_id, label_id):
     return Response(CardLabelSerializer(label).data)
 
 
-@extend_schema(methods=["GET"], tags=["Card Checklists"], summary="Get a card checklist", description="GET /api/boards/cards/{card_id}/checklist/ — no request body; returns null when the card has no checklist.", responses={200: CardChecklistSerializer, 403: OpenApiResponse(description="User is not a board member."), 404: OpenApiResponse(description="Card not found.")}, examples=[OpenApiExample("Checklist response", value={"id": 15, "title": "Verification", "items": [{"id": 21, "content": "Run retry tests", "story_point": 1, "is_completed": False, "position": 0, "completed_by_user": None, "completed_at": None, "created_at": "2026-11-09T10:00:00Z"}], "created_at": "2026-11-09T10:00:00Z"}, response_only=True, status_codes=["200"]), OpenApiExample("No checklist", value=None, response_only=True, status_codes=["200"])])
-@extend_schema(methods=["POST"], tags=["Card Checklists"], summary="Create a card checklist", description="POST /api/boards/cards/{card_id}/checklist/. Creates the card's only checklist. Send title only; add items through the checklist item endpoint.", request=CardChecklistSerializer, responses={201: CardChecklistSerializer, 400: OpenApiResponse(description="Invalid checklist title."), 403: OpenApiResponse(description="Only owner/admin can manage checklists."), 404: OpenApiResponse(description="Card not found."), 409: OpenApiResponse(description="Card already has a checklist.")}, examples=[OpenApiExample("Create checklist", value={"title": "Verification"}, request_only=True), OpenApiExample("Checklist created", value={"id": 15, "title": "Verification", "items": [], "created_at": "2026-11-09T10:00:00Z"}, response_only=True, status_codes=["201"]), OpenApiExample("Invalid title", value={"title": ["This field may not be blank."]}, response_only=True, status_codes=["400"])])
+@extend_schema(
+    methods=["GET"],
+    tags=["Card Checklists"],
+    summary="List checklists on a card",
+    description="GET /api/boards/cards/{card_id}/checklists/ — returns an empty array when the card has no checklists.",
+    responses={
+        200: CardChecklistSerializer(many=True),
+        403: OpenApiResponse(description="User is not a board member."),
+        404: OpenApiResponse(description="Card not found."),
+    },
+    examples=[OpenApiExample(
+        "Checklists",
+        value=[{
+            "id": 15,
+            "title": "Verification",
+            "items": [],
+            "created_at": "2026-11-09T10:00:00Z",
+        }],
+        response_only=True,
+        status_codes=["200"],
+    ), OpenApiExample("No checklists", value=[], response_only=True, status_codes=["200"])],
+)
+@extend_schema(
+    methods=["POST"],
+    tags=["Card Checklists"],
+    summary="Create a checklist on a card",
+    description="POST /api/boards/cards/{card_id}/checklists/. Creates another checklist; send title only and add items through its checklist item endpoint.",
+    request=CardChecklistSerializer,
+    responses={
+        201: CardChecklistSerializer,
+        400: OpenApiResponse(description="Invalid checklist title."),
+        403: OpenApiResponse(description="Only owner/admin can manage checklists."),
+        404: OpenApiResponse(description="Card not found."),
+    },
+    examples=[
+        OpenApiExample("Create checklist", value={"title": "Verification"}, request_only=True),
+        OpenApiExample(
+            "Checklist created",
+            value={"id": 15, "title": "Verification", "items": [], "created_at": "2026-11-09T10:00:00Z"},
+            response_only=True,
+            status_codes=["201"],
+        ),
+        OpenApiExample("Invalid title", value={"title": ["This field may not be blank."]}, response_only=True, status_codes=["400"]),
+    ],
+)
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated])
 def card_checklist(request, card_id):
     card, _, error = _card_access(request, card_id, editable=request.method == "POST")
     if error:
         return error
-    checklist = CardChecklist.objects.filter(card=card).first()
     if request.method == "GET":
-        return Response(CardChecklistSerializer(checklist).data if checklist else None)
-    if checklist:
-        return Response({"detail": "This card already has a checklist."}, status=409)
+        checklists = card.checklists.prefetch_related("items").all()
+        return Response(CardChecklistSerializer(checklists, many=True).data)
     serializer = CardChecklistSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     with transaction.atomic():

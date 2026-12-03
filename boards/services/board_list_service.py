@@ -130,7 +130,7 @@ class BoardListService:
                 "label_of_done",
             )
             .prefetch_related(
-                "checklist__items",
+                "checklists__items",
                 "labels",
                 "assignees",
             )
@@ -450,7 +450,7 @@ class BoardListService:
                 "label_of_done",
             )
             .prefetch_related(
-                "checklist__items",
+                "checklists__items",
                 "labels",
                 "assignees",
             )

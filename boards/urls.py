@@ -192,9 +192,9 @@ urlpatterns = [
     # =====================================================
 
     path(
-        "cards/<int:card_id>/checklist/",
+        "cards/<int:card_id>/checklists/",
         card_checklist,
-        name="card-checklist",
+        name="card-checklists",
     ),
 
     path(

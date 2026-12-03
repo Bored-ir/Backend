@@ -11,7 +11,6 @@ from boards.models import (
     Board,
     BoardList,
     Card,
-    CardChecklist,
     CardLabel,
     DoneLabel,
 )
@@ -477,11 +476,7 @@ class BoardCardSerializer(serializers.ModelSerializer):
     # -----------------------------------------------------
 
     def _get_checklists(self, obj):
-
-        try:
-            return [obj.checklist]
-        except CardChecklist.DoesNotExist:
-            return []
+        return list(obj.checklists.all())
 
     def _get_checklist_items(self, obj):
 

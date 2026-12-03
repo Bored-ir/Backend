@@ -1,7 +1,6 @@
 """Build a portable JSON snapshot of a board, grouped by sprint and list."""
 
 from django.core.serializers.json import DjangoJSONEncoder
-from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Prefetch
 
 from boards.models import BoardList, Card, CardActivity, ChecklistItem, Comment
@@ -17,10 +16,7 @@ def _user_data(user):
 
 
 def _card_data(card):
-    try:
-        checklist = card.checklist
-    except ObjectDoesNotExist:
-        checklist = None
+    checklists = card.checklists.all()
 
     return {
         "id": card.pk,
@@ -58,7 +54,7 @@ def _card_data(card):
             }
             for attachment in card.attachments.all()
         ],
-        "checklist": (
+        "checklists": [
             {
                 "id": checklist.pk,
                 "title": checklist.title,
@@ -74,8 +70,8 @@ def _card_data(card):
                     for item in checklist.items.all()
                 ],
             }
-            if checklist else None
-        ),
+            for checklist in checklists
+        ],
         "comments": [
             {
                 "id": comment.pk,
@@ -125,7 +121,7 @@ def build_board_export(board, start_sprint, end_sprint):
                 to_attr="export_comments",
             ),
             Prefetch(
-                "checklist__items",
+                "checklists__items",
                 queryset=ChecklistItem.objects.order_by("position", "id"),
             ),
         )
