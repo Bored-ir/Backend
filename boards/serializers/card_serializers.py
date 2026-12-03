@@ -184,7 +184,7 @@ class CardSerializer(serializers.ModelSerializer):
     sprint_number = serializers.IntegerField(
         min_value=1, required=False, help_text="Defaults to this board's current sprint number."
     )
-    checklist = serializers.SerializerMethodField()
+    checklists = serializers.SerializerMethodField()
     attachments = CardAttachmentSerializer(many=True, read_only=True)
 
     class Meta:
@@ -192,16 +192,13 @@ class CardSerializer(serializers.ModelSerializer):
         fields = [
             "id", "board_id", "card_number", "board_list_id", "title", "description", "priority",
             "assignees", "assignee_ids", "labels", "label_ids", "sprint_number", "story_point",
-            "position", "due_date", "is_completed", "completed_at", "is_archived", "checklist", "attachments", "created_at", "updated_at",
+            "position", "due_date", "is_completed", "completed_at", "is_archived", "checklists", "attachments", "created_at", "updated_at",
         ]
         read_only_fields = ["id", "board_id", "card_number", "assignees", "completed_at", "created_at", "updated_at"]
 
-    @extend_schema_field(CardChecklistSerializer)
-    def get_checklist(self, obj):
-        try:
-            return CardChecklistSerializer(obj.checklist).data
-        except CardChecklist.DoesNotExist:
-            return None
+    @extend_schema_field(CardChecklistSerializer(many=True))
+    def get_checklists(self, obj):
+        return CardChecklistSerializer(obj.checklists.all(), many=True).data
 
     def validate(self, attrs):
         board = self.context["board"]

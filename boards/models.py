@@ -384,10 +384,10 @@ class CardAttachment(models.Model):
 
 
 class CardChecklist(models.Model):
-    card = models.OneToOneField(
+    card = models.ForeignKey(
         Card,
         on_delete=models.CASCADE,
-        related_name="checklist",
+        related_name="checklists",
     )
     title = models.CharField(max_length=255)
     created_by_user = models.ForeignKey(
