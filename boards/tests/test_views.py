@@ -1,8 +1,11 @@
+import json
+
 import pytest
 
 from django.urls import reverse
 from rest_framework.test import APIClient
 
+from boards.models import BoardList, Card
 from boards.tests.factories import (
     BoardFactory,
     BoardMemberFactory,
@@ -796,6 +799,199 @@ class TestBoardWorkspaceSidebarAPI:
                 "boards:board-workspace-sidebar",
                 kwargs={"workspace_id": 999999},
             )
+        )
+
+        assert response.status_code == 404
+
+
+# =========================================================
+# BOARD LIST SEARCH AND MUTATIONS
+# =========================================================
+
+class TestBoardListWorkflowAPI:
+
+    def board_lists_url(self, board):
+        return reverse("boards:board-list-collection", kwargs={"board_id": board.pk})
+
+    def board_list_url(self, board, board_list):
+        return reverse(
+            "boards:board-list-detail",
+            kwargs={"board_id": board.pk, "list_id": board_list.pk},
+        )
+
+    def test_owner_creates_list_and_response_has_empty_cards(
+        self, authenticated_client, board
+    ):
+        response = authenticated_client.post(
+            self.board_lists_url(board),
+            {"name": "Ready", "description": "Finished work", "position": 0},
+            format="json",
+        )
+
+        assert response.status_code == 201
+        assert response.data["name"] == "Ready"
+        assert response.data["cards"] == []
+        assert BoardList.objects.filter(board=board, name="Ready").exists()
+
+    def test_regular_member_cannot_create_list(
+        self, authenticated_client, board
+    ):
+        member = UserFactory()
+        BoardMemberFactory(board=board, user=member)
+        authenticated_client.force_authenticate(user=member)
+
+        response = authenticated_client.post(
+            self.board_lists_url(board), {"name": "Blocked"}, format="json"
+        )
+
+        assert response.status_code == 403
+        assert not BoardList.objects.filter(board=board, name="Blocked").exists()
+
+    def test_semantic_search_groups_matching_cards_by_board_list(
+        self, authenticated_client, board, user
+    ):
+        from unittest.mock import patch
+
+        first_list = BoardList.objects.create(board=board, name="Todo", position=0)
+        second_list = BoardList.objects.create(board=board, name="Doing", position=1)
+        first = Card.objects.create(
+            board=board, board_list=first_list, created_by_user=user,
+            card_number=1, title="Matching card",
+        )
+        Card.objects.create(
+            board=board, board_list=second_list, created_by_user=user,
+            card_number=2, title="Another result",
+        )
+
+        with patch(
+            "boards.views.board_list_view.SemanticSearchService.search_cards",
+            return_value=[first],
+        ) as search:
+            response = authenticated_client.get(
+                self.board_lists_url(board),
+                {"search": "similar work", "use_embedding": "true", "priority": "high"},
+            )
+
+        assert response.status_code == 200
+        assert [item["id"] for item in response.data["lists"][0]["cards"]] == [first.pk]
+        assert response.data["lists"][1]["cards"] == []
+        search.assert_called_once_with(
+            board_id=board.pk,
+            query="similar work",
+            filters={"priority": "high"},
+        )
+
+    def test_semantic_search_requires_nonempty_search(
+        self, authenticated_client, board
+    ):
+        response = authenticated_client.get(
+            self.board_lists_url(board), {"use_embedding": "true"}
+        )
+
+        assert response.status_code == 400
+        assert "search" in response.data
+
+    def test_semantic_search_provider_error_returns_503(
+        self, authenticated_client, board
+    ):
+        from unittest.mock import patch
+        from boards.services.semantic_search_service import SemanticSearchUnavailable
+
+        with patch(
+            "boards.views.board_list_view.SemanticSearchService.search_cards",
+            side_effect=SemanticSearchUnavailable(),
+        ):
+            response = authenticated_client.get(
+                self.board_lists_url(board),
+                {"search": "similar work", "use_embedding": "true"},
+            )
+
+        assert response.status_code == 503
+
+    def test_owner_can_update_and_delete_board_list(
+        self, authenticated_client, board
+    ):
+        first = BoardList.objects.create(board=board, name="First", position=0)
+        BoardList.objects.create(board=board, name="Second", position=1)
+
+        updated = authenticated_client.patch(
+            self.board_list_url(board, first), {"name": "Renamed"}, format="json"
+        )
+        deleted = authenticated_client.delete(self.board_list_url(board, first))
+
+        assert updated.status_code == 200
+        assert updated.data["name"] == "Renamed"
+        assert deleted.status_code == 204
+        assert not BoardList.objects.filter(pk=first.pk).exists()
+
+    def test_list_update_rejects_unknown_fields(self, authenticated_client, board):
+        board_list = BoardList.objects.create(board=board, name="First", position=0)
+
+        response = authenticated_client.patch(
+            self.board_list_url(board, board_list), {"color": "#ffffff"}, format="json"
+        )
+
+        assert response.status_code == 400
+
+
+# =========================================================
+# BOARD JSON EXPORT
+# =========================================================
+
+class TestBoardJSONExportAPI:
+
+    def export_url(self, board):
+        return reverse("boards:board-export-json", kwargs={"board_id": board.pk})
+
+    def test_requires_authentication(self, api_client, board):
+        response = api_client.get(self.export_url(board))
+
+        assert response.status_code == 401
+
+    def test_owner_downloads_default_sprint_range(self, authenticated_client, board):
+        board.name = "Backend Project"
+        board.current_sprint_number = 2
+        board.save(update_fields=["name", "current_sprint_number"])
+        board_list = BoardList.objects.create(board=board, name="Todo")
+        Card.objects.create(
+            board=board, board_list=board_list, created_by_user=board.owner,
+            card_number=1, title="First sprint card", sprint_number=1,
+        )
+
+        response = authenticated_client.get(self.export_url(board))
+
+        assert response.status_code == 200
+        assert response["Content-Type"].startswith("application/json")
+        assert 'attachment; filename="backend-project.json"' == response["Content-Disposition"]
+        data = json.loads(response.content)
+        assert data["sprint_range"] == {"start": 1, "end": 2}
+        assert data["sprints"][0]["lists"][0]["cards"][0]["title"] == "First sprint card"
+
+    @pytest.mark.parametrize(
+        "params",
+        [
+            {"start_sprint": "1"},
+            {"start_sprint": "0", "end_sprint": "1"},
+            {"start_sprint": "2", "end_sprint": "1"},
+            {"start_sprint": "1", "end_sprint": "2"},
+        ],
+    )
+    def test_invalid_sprint_range_returns_400(self, authenticated_client, board, params):
+        response = authenticated_client.get(self.export_url(board), params)
+
+        assert response.status_code == 400
+
+    def test_outsider_cannot_download_board_export(self, api_client, board):
+        outsider = UserFactory()
+        api_client.force_authenticate(user=outsider)
+
+        response = api_client.get(self.export_url(board))
+
+        assert response.status_code == 403
+
+    def test_missing_board_returns_404(self, authenticated_client):
+        response = authenticated_client.get(
+            reverse("boards:board-export-json", kwargs={"board_id": 999999})
         )
 
         assert response.status_code == 404
