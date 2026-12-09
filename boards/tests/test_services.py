@@ -1,21 +1,27 @@
 
-from datetime import timezone as datetime_timezone
+from datetime import timedelta, timezone as datetime_timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
 from django.utils import timezone
-from rest_framework.exceptions import PermissionDenied, NotFound
+from django.test import override_settings
+from rest_framework.exceptions import PermissionDenied, NotFound, ValidationError
 
 from boards.models import (
     Board,
     BoardActivity,
+    BoardList,
     BoardMember,
+    Card,
+    CardEmbedding,
+    CardLabel,
     CardActivity,
     Workspace,
 )
 from boards.services.activity_service import ActivityService
 from boards.services.board_dashboard_service import BoardDashboardService
+from boards.services.board_export_service import build_board_export, encode_board_export
 from boards.services.board_list_service import BoardListService
 from boards.services.board_service import BoardService
 from boards.services.board_workspace_sidebar_service import (
@@ -26,6 +32,10 @@ from boards.services.notification_service import (
     notify_user,
 )
 from boards.services.recent_service import RecentService
+from boards.services.semantic_search_service import (
+    SemanticSearchService,
+    SemanticSearchUnavailable,
+)
 from boards.services.workspace_service import WorkspaceService
 
 from boards.tests.factories import (
@@ -68,6 +78,17 @@ def board(users, workspace):
         workspace=workspace,
         name="Backend Project",
         description="Backend development project",
+    )
+
+
+def create_board_card(board, board_list, user, card_number, **fields):
+    return Card.objects.create(
+        board=board,
+        board_list=board_list,
+        created_by_user=user,
+        card_number=card_number,
+        title=fields.pop("title", f"Card {card_number}"),
+        **fields,
     )
 
 
@@ -1022,3 +1043,345 @@ class TestBoardListServiceAccess:
                 user=users["outsider"],
                 board=board,
             )
+
+
+# =========================================================
+# BOARD LIST SERVICE OPERATIONS
+# =========================================================
+
+class TestBoardListServiceOperations:
+
+    def test_get_board_lists_applies_search_priority_label_and_story_point_filters(
+        self, users, board
+    ):
+        board_list = BoardList.objects.create(board=board, name="Todo", position=0)
+        empty_list = BoardList.objects.create(board=board, name="Empty", position=1)
+        label = CardLabel.objects.create(board=board, name="Backend")
+        matching = create_board_card(
+            board, board_list, users["owner"], 1,
+            title="API work", description="Authentication endpoint",
+            priority=Card.Priority.HIGH, story_point=5,
+        )
+        matching.labels.add(label)
+        create_board_card(
+            board, board_list, users["owner"], 2,
+            title="UI work", priority=Card.Priority.LOW, story_point=3,
+        )
+        archived = create_board_card(
+            board, board_list, users["owner"], 3,
+            title="Archived API", priority=Card.Priority.HIGH,
+            story_point=5, is_archived=True,
+        )
+        BoardList.objects.create(board=board, name="Archived", is_archived=True)
+
+        result = BoardListService.get_board_lists(
+            user=users["owner"],
+            board_id=board.pk,
+            filters={
+                "search": "authentication",
+                "priority": Card.Priority.HIGH,
+                "label": "Backend",
+                "story_point": 5,
+            },
+        )
+
+        lists = list(result["lists"])
+        assert [item.name for item in lists] == ["Todo", "Empty"]
+        assert [card.pk for card in lists[0].api_cards] == [matching.pk]
+        assert lists[1].api_cards == []
+        assert archived.pk not in [card.pk for card in lists[0].api_cards]
+
+    def test_get_filter_options_uses_active_cards_and_board_labels(self, users, board):
+        board.category = "Engineering"
+        board.save(update_fields=["category"])
+        board_list = BoardList.objects.create(board=board, name="Todo")
+        label = CardLabel.objects.create(board=board, name="Backend")
+        card = create_board_card(
+            board, board_list, users["owner"], 1,
+            priority=Card.Priority.HIGH, story_point=8,
+        )
+        card.labels.add(label)
+        archived_list = BoardList.objects.create(board=board, name="Archived", is_archived=True)
+        create_board_card(
+            board, archived_list, users["owner"], 2,
+            priority=Card.Priority.LOW, story_point=13,
+        )
+
+        result = BoardListService.get_filter_options(users["owner"], board.pk)
+
+        assert result["board_category"] == "Engineering"
+        assert result["priorities"] == [{"value": "high", "label": "High"}]
+        assert result["labels"] == ["Backend"]
+        assert result["story_points"] == [8]
+
+    def test_get_board_status_calculates_progress_and_over_capacity(
+        self, users, board
+    ):
+        now = timezone.now()
+        board.sprint_duration_days = 14
+        board.sprint_capacity = 1
+        board.sprint_started_at = now - timedelta(days=15)
+        board.save(update_fields=["sprint_duration_days", "sprint_capacity", "sprint_started_at"])
+        board_list = BoardList.objects.create(board=board, name="Todo")
+        create_board_card(
+            board, board_list, users["owner"], 1,
+            sprint_number=2, is_completed=True,
+        )
+        create_board_card(board, board_list, users["owner"], 2, sprint_number=2)
+
+        with patch("boards.services.board_list_service.timezone.now", return_value=now):
+            result = BoardListService.get_board_status(users["owner"], board.pk)
+
+        assert result["sprint_number"] == 2
+        assert result["sprint_number_source"] == "calculated"
+        assert result["selected_sprint_is_current"] is True
+        assert result["sprint_progress"] == {
+            "total_cards": 2, "completed_cards": 1, "percentage": 50.0,
+        }
+        assert result["capacity"] == {
+            "capacity": 1,
+            "cards_in_sprint": 2,
+            "remaining_capacity": 0,
+            "over_capacity_by": 1,
+            "percentage": 200.0,
+        }
+
+    def test_get_board_status_supports_future_sprint_and_unlimited_capacity(
+        self, users, board
+    ):
+        now = timezone.now()
+        board.sprint_duration_days = 14
+        board.sprint_capacity = None
+        board.sprint_started_at = now
+        board.save(update_fields=["sprint_duration_days", "sprint_capacity", "sprint_started_at"])
+
+        with patch("boards.services.board_list_service.timezone.now", return_value=now):
+            result = BoardListService.get_board_status(users["owner"], board.pk, sprint_number=2)
+
+        assert result["sprint_number_source"] == "query"
+        assert result["is_sprint_started"] is False
+        assert result["sprint_day"] == 0
+        assert result["elapsed_percentage"] == 0.0
+        assert result["capacity"]["remaining_capacity"] is None
+        assert result["capacity"]["percentage"] is None
+
+    def test_create_board_list_creates_activity(self, users, board):
+        result = BoardListService.create_board_list(
+            users["owner"], board.pk, {"name": "Ready", "position": 0}
+        )
+
+        assert result.name == "Ready"
+        assert result.api_cards == []
+        assert BoardActivity.objects.filter(
+            board=board, action="list.created", actor=users["owner"]
+        ).exists()
+
+    def test_observer_cannot_create_board_list(self, users, board):
+        BoardMemberFactory(board=board, user=users["observer"])
+
+        with pytest.raises(PermissionDenied):
+            BoardListService.create_board_list(
+                users["observer"], board.pk, {"name": "Blocked"}
+            )
+
+    def test_update_board_list_renames_and_reorders_lists(self, users, board):
+        first = BoardList.objects.create(board=board, name="First", position=0)
+        second = BoardList.objects.create(board=board, name="Second", position=1)
+        third = BoardList.objects.create(board=board, name="Third", position=2)
+
+        result = BoardListService.update_board_list(
+            users["owner"], board.pk, first.pk, {"name": "Renamed", "position": 2}
+        )
+
+        assert result.name == "Renamed"
+        assert list(
+            BoardList.objects.filter(board=board, is_archived=False)
+            .order_by("position").values_list("name", flat=True)
+        ) == ["Second", "Third", "Renamed"]
+        assert BoardActivity.objects.filter(board=board, action="list.updated.name").exists()
+
+    @pytest.mark.parametrize(
+        "payload",
+        [{}, {"color": "#ffffff"}, {"position": 1}],
+    )
+    def test_update_board_list_rejects_empty_unsupported_or_out_of_range_data(
+        self, users, board, payload
+    ):
+        board_list = BoardList.objects.create(board=board, name="Only", position=0)
+
+        with pytest.raises(ValidationError):
+            BoardListService.update_board_list(
+                users["owner"], board.pk, board_list.pk, payload
+            )
+
+    def test_delete_board_list_deletes_its_cards_and_records_activity(
+        self, users, board
+    ):
+        board_list = BoardList.objects.create(board=board, name="Remove me")
+        card = create_board_card(board, board_list, users["owner"], 1)
+
+        BoardListService.delete_board_list(users["owner"], board.pk, board_list.pk)
+
+        assert not BoardList.objects.filter(pk=board_list.pk).exists()
+        assert not Card.objects.filter(pk=card.pk).exists()
+        assert BoardActivity.objects.filter(board=board, action="list.deleted").exists()
+
+
+# =========================================================
+# SEMANTIC SEARCH SERVICE
+# =========================================================
+
+class TestSemanticSearchService:
+
+    @pytest.mark.parametrize(
+        ("vector", "expected"),
+        [([1, 2.5], [1.0, 2.5]), (("3", 4), [3.0, 4.0]), ([], None), (["x"], None), ([float("inf")], None)],
+    )
+    def test_normalize_vector_accepts_only_finite_numeric_values(self, vector, expected):
+        assert SemanticSearchService._normalize_vector(vector) == expected
+
+    def test_cosine_similarity_handles_valid_zero_and_mismatched_vectors(self):
+        assert SemanticSearchService._cosine_similarity([1, 0], [0, 1]) == 0
+        assert SemanticSearchService._cosine_similarity([1, 0], [-1, 0]) == -1
+        assert SemanticSearchService._cosine_similarity([0, 0], [1, 0]) is None
+        assert SemanticSearchService._cosine_similarity([1], [1, 0]) is None
+
+    @pytest.mark.parametrize("value", ["bad", 0, 1.1, float("nan")])
+    def test_invalid_result_percentage_falls_back_to_default(self, settings, value):
+        settings.SEMANTIC_SEARCH_RESULT_PERCENTAGE = value
+
+        assert SemanticSearchService._get_result_percentage() == 0.5
+
+    @pytest.mark.parametrize("value", ["bad", -1.1, 1.1, float("nan")])
+    def test_invalid_minimum_similarity_falls_back_to_default(self, settings, value):
+        settings.SEMANTIC_SEARCH_MIN_SIMILARITY = value
+
+        assert SemanticSearchService._get_min_similarity() == 0.0
+
+    def test_missing_embedding_model_is_reported_as_service_unavailable(self, settings):
+        settings.AI_EMBEDDING_MODEL = ""
+
+        with pytest.raises(SemanticSearchUnavailable):
+            SemanticSearchService._get_embedding_model()
+
+    def test_search_rejects_missing_board_query_and_invalid_similarity(self):
+        with pytest.raises(ValueError, match="board_id"):
+            SemanticSearchService.search_cards(None, "query")
+        with pytest.raises(ValueError, match="non-empty"):
+            SemanticSearchService.search_cards(1, "  ")
+        with pytest.raises(ValueError, match="min_similarity"):
+            SemanticSearchService.search_cards(1, "query", min_similarity=2)
+
+    def test_search_translates_embedding_provider_failure(self):
+        with patch(
+            "boards.services.semantic_search_service.generate_embedding",
+            side_effect=RuntimeError("provider down"),
+        ), override_settings(AI_EMBEDDING_MODEL="test-model"):
+            with pytest.raises(SemanticSearchUnavailable):
+                SemanticSearchService._generate_query_embedding("query")
+
+    def test_search_returns_cards_ranked_by_cosine_similarity(self, users, board):
+        board_list = BoardList.objects.create(board=board, name="Todo")
+        best = create_board_card(
+            board, board_list, users["owner"], 1, title="Best"
+        )
+        other = create_board_card(
+            board, board_list, users["owner"], 2, title="Other"
+        )
+        CardEmbedding.objects.create(
+            card=best, embedding=[1, 0], model_name="test-model", source_title=best.title
+        )
+        CardEmbedding.objects.create(
+            card=other, embedding=[0, 1], model_name="test-model", source_title=other.title
+        )
+
+        with patch.object(SemanticSearchService, "_generate_query_embedding", return_value=[1, 0]), \
+             patch.object(SemanticSearchService, "_get_result_percentage", return_value=1.0), \
+             patch.object(SemanticSearchService, "_get_embedding_model", return_value="test-model"):
+            results = SemanticSearchService.search_cards(board.pk, " query ")
+
+        assert [card.pk for card in results] == [best.pk, other.pk]
+
+    def test_search_skips_corrupt_and_incompatible_stored_vectors(self, users, board):
+        board_list = BoardList.objects.create(board=board, name="Todo")
+        card = create_board_card(
+            board, board_list, users["owner"], 1
+        )
+        CardEmbedding.objects.create(
+            card=card, embedding=[1, 2, 3], model_name="test-model", source_title=card.title
+        )
+
+        with patch.object(SemanticSearchService, "_generate_query_embedding", return_value=[1, 0]), \
+             patch.object(SemanticSearchService, "_get_result_percentage", return_value=1.0), \
+             patch.object(SemanticSearchService, "_get_embedding_model", return_value="test-model"):
+            assert SemanticSearchService.search_cards(board.pk, "query") == []
+
+
+# =========================================================
+# BOARD EXPORT SERVICE
+# =========================================================
+
+class TestBoardExportService:
+
+    def test_export_groups_sprint_cards_and_unassigned_cards(self, users, board):
+        board.current_sprint_number = 2
+        board.save(update_fields=["current_sprint_number"])
+        board_list = BoardList.objects.create(board=board, name="Todo", position=0)
+        sprint_one = create_board_card(
+            board, board_list, users["owner"], 1, sprint_number=1
+        )
+        sprint_three = create_board_card(
+            board, board_list, users["owner"], 2, sprint_number=3
+        )
+        unassigned = create_board_card(
+            board, board_list, users["owner"], 3, sprint_number=None
+        )
+
+        result = build_board_export(board, 1, 2)
+
+        assert result["format_version"] == 1
+        assert result["sprint_range"] == {"start": 1, "end": 2}
+        assert [item["number"] for item in result["sprints"]] == [1, 2]
+        assert [card["id"] for card in result["sprints"][0]["lists"][0]["cards"]] == [sprint_one.pk]
+        assert result["sprints"][1]["lists"][0]["cards"] == []
+        assert [card["id"] for card in result["unassigned_cards"][0]["cards"]] == [unassigned.pk]
+        assert sprint_three.pk not in {
+            card["id"]
+            for sprint in result["sprints"]
+            for item in sprint["lists"]
+            for card in item["cards"]
+        }
+
+    def test_export_includes_card_metadata_and_only_active_comments(self, users, board):
+        from boards.models import Comment
+
+        board_list = BoardList.objects.create(board=board, name="Todo")
+        card = create_board_card(
+            board, board_list, users["owner"], 1, sprint_number=1,
+            description="Card description",
+        )
+        card.assignees.add(users["observer"])
+        Comment.objects.create(card=card, user=users["owner"], content="Keep this")
+        Comment.objects.create(
+            card=card, user=users["owner"], content="Deleted",
+            deleted_at=timezone.now(),
+        )
+
+        result = build_board_export(board, 1, 1)
+        card_data = result["sprints"][0]["lists"][0]["cards"][0]
+
+        assert card_data["description"] == "Card description"
+        assert card_data["created_by"]["id"] == users["owner"].pk
+        assert card_data["assignees"] == [
+            {"id": users["observer"].pk, "display_name": users["observer"].display_name}
+        ]
+        assert [item["content"] for item in card_data["comments"]] == ["Keep this"]
+
+    def test_encode_board_export_serializes_dates_and_unicode(self):
+        import json
+        from datetime import date
+
+        encoded = encode_board_export({"date": date(2026, 1, 2), "title": "فارسی"})
+
+        assert "فارسی" in encoded
+        assert json.loads(encoded) == {"date": "2026-01-02", "title": "فارسی"}

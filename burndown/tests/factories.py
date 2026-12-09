@@ -1,15 +1,9 @@
 from boards.models import BoardList, Card
-from boards.tests.factories import (
-    create_board,
-    create_board_member,
-    create_user,
-    create_workspace,
-)
+from boards.tests.factories import BoardFactory, BoardMemberFactory, UserFactory
 
 
 def create_burndown_board(owner, *, name="Burndown Board"):
-    workspace = create_workspace(owner, name=f"{name} Workspace")
-    return create_board(owner, workspace, name=name)
+    return BoardFactory(owner=owner, name=name)
 
 
 def create_card(board, creator, *, sprint_number=1, story_point=1, is_completed=False):
@@ -25,5 +19,8 @@ def create_card(board, creator, *, sprint_number=1, story_point=1, is_completed=
         is_completed=is_completed,
     )
 
+
+create_board_member = BoardMemberFactory
+create_user = UserFactory
 
 __all__ = ["create_burndown_board", "create_board_member", "create_card", "create_user"]
