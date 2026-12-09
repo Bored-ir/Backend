@@ -158,6 +158,10 @@ class BoardService:
             user=user,
             board_id=board_id,
         )
+        if board.owner_id != user.pk and {"name", "description"} & set(data):
+            raise PermissionDenied(
+                "Only the board owner can change its name or description."
+            )
         board = Board.objects.select_for_update().select_related("workspace", "owner").get(pk=board.pk)
         old_current_sprint_number = board.current_sprint_number
         old_values = {field: getattr(board, field) for field in data}

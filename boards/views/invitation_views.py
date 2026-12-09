@@ -62,12 +62,12 @@ def _get_managed_board(request, board_id):
 @extend_schema(
     tags=["Board Members"],
     summary="Update a board member's role",
-    description="Change a board member's role to admin or observer. The board owner cannot have their role changed. Only the owner or a board admin can perform this operation.",
+    description="Change a board member's role to admin or observer. Only the board owner can assign or remove the admin role; board admins cannot change an admin's role or promote a member to admin.",
     request=BoardMemberRoleUpdateSerializer,
     responses={
         200: MemberRoleResponseSerializer,
         400: OpenApiResponse(description="The owner role cannot be changed or the request is invalid."),
-        403: OpenApiResponse(description="Only the owner or a board admin can manage members."),
+        403: OpenApiResponse(description="Only the owner can assign or remove the admin role."),
         404: OpenApiResponse(description="Board or member not found."),
     },
 )
@@ -90,6 +90,14 @@ def update_board_member_role(request, board_id, member_id):
         return Response({"detail": "Board member not found."}, status=404)
 
     new_role = serializer.validated_data["role"]
+    if board.owner_id != request.user.id and (
+        new_role == BoardMember.Role.ADMIN
+        or member.role == BoardMember.Role.ADMIN
+    ):
+        return Response(
+            {"detail": "Only the board owner can assign or remove the admin role."},
+            status=403,
+        )
     role_changed = member.role != new_role
     if role_changed:
         old_role = member.role

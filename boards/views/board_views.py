@@ -247,7 +247,8 @@ def list_board_members(request, board_id):
     summary="Update my board",
     description=(
         "Partially updates a board owned by the authenticated user or "
-        "managed by them as a board admin. "
+        "managed by them as a board admin. Only the owner may change the "
+        "board name or description. "
         "Only the supplied editable fields change. The name, "
         "description, sprint duration, fixed sprint-one start date, category, background color, "
         "icon ID and cover_image_id from 1 through 20, archive status, and public/private visibility may be changed. "
