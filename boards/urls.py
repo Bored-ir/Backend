@@ -18,6 +18,7 @@ from boards.views.board_views import (
     retrieve_board,
     update_board,
     update_board_visibility,
+    board_background,
 )
 
 from boards.views.board_workspace_sidebar_view import (
@@ -407,6 +408,12 @@ urlpatterns = [
         "<int:board_id>/visibility/",
         update_board_visibility,
         name="board-visibility-update",
+    ),
+
+    path(
+        "<int:board_id>/background/",
+        board_background,
+        name="board-background",
     ),
 
     path(

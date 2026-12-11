@@ -1,13 +1,20 @@
 
+import mimetypes
+
+from django.http import FileResponse
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
+    OpenApiRequest,
     OpenApiResponse,
     extend_schema,
 )
 from rest_framework import serializers, status
 from rest_framework.decorators import (
     api_view,
+    parser_classes,
     permission_classes,
 )
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
@@ -18,6 +25,7 @@ from boards.serializers.board_serializer import (
     BoardSerializer,
     BoardUpdateSerializer,
     BoardVisibilityUpdateSerializer,
+    BoardBackgroundUploadSerializer,
 )
 from boards.services.board_service import BoardService
 from boards.services.recent_service import RecentService
@@ -345,6 +353,104 @@ def update_board_visibility(request, board_id):
         )
 
     return Response(BoardSerializer(board).data, status=status.HTTP_200_OK)
+
+
+@extend_schema(
+    methods=["PUT"],
+    tags=["Boards"],
+    summary="Upload a board background image",
+    description=(
+        "Uploads a JPEG, PNG, GIF, or WEBP image up to 10 MB. The board owner "
+        "or an admin may replace the uploaded image. This does not change the "
+        "predefined cover_image_id."
+    ),
+    request=OpenApiRequest(
+        request=BoardBackgroundUploadSerializer,
+        encoding={"image": {"contentType": "image/*"}},
+    ),
+    responses={
+        200: BoardSerializer,
+        400: OpenApiResponse(description="Invalid image or image exceeds 10 MB."),
+        403: OpenApiResponse(description="Only the board owner or an admin can update its background."),
+        404: OpenApiResponse(description="Board not found."),
+    },
+)
+@extend_schema(
+    methods=["GET"],
+    tags=["Boards"],
+    summary="Get a board background image",
+    description="Streams the uploaded image to a user who can access the board.",
+    responses={
+        200: OpenApiResponse(response=OpenApiTypes.BINARY, description="Board background image."),
+        403: OpenApiResponse(description="User cannot access this board."),
+        404: OpenApiResponse(description="Board or background image not found."),
+    },
+)
+@extend_schema(
+    methods=["DELETE"],
+    tags=["Boards"],
+    summary="Delete a board background image",
+    description="Deletes the uploaded background image. The predefined cover_image_id is unchanged.",
+    request=None,
+    responses={
+        204: OpenApiResponse(description="Background image deleted."),
+        403: OpenApiResponse(description="Only the board owner or an admin can update its background."),
+        404: OpenApiResponse(description="Board or background image not found."),
+    },
+)
+@api_view(["GET", "PUT", "DELETE"])
+@permission_classes([IsAuthenticated])
+@parser_classes([MultiPartParser, FormParser])
+def board_background(request, board_id):
+    if request.method == "GET":
+        try:
+            board = BoardService.get_accessible_board(request.user, board_id)
+        except Board.DoesNotExist:
+            return board_not_found_response()
+        if not board.background_image:
+            return Response({"detail": "Board background image not found."}, status=404)
+        try:
+            image_file = board.background_image.open("rb")
+        except (FileNotFoundError, OSError):
+            return Response({"detail": "Board background image not found."}, status=404)
+        content_type = mimetypes.guess_type(board.background_image.name)[0] or "application/octet-stream"
+        response = FileResponse(image_file, content_type=content_type, as_attachment=False)
+        response["Cache-Control"] = "private, no-store"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
+
+    try:
+        board = BoardService.get_editable_board(request.user, board_id)
+    except Board.DoesNotExist:
+        return board_not_found_response()
+
+    if request.method == "PUT":
+        serializer = BoardBackgroundUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        old_image = board.background_image
+        old_name = old_image.name if old_image else None
+        try:
+            board.background_image.save(
+                serializer.validated_data["image"].name,
+                serializer.validated_data["image"],
+                save=False,
+            )
+            board.save(update_fields=["background_image", "updated_at"])
+        except Exception:
+            if board.background_image and board.background_image.name != old_name:
+                board.background_image.delete(save=False)
+            raise
+        if old_name:
+            old_image.storage.delete(old_name)
+        return Response(BoardSerializer(board).data, status=200)
+
+    if not board.background_image:
+        return Response({"detail": "Board background image not found."}, status=404)
+    old_image = board.background_image
+    board.background_image = None
+    board.save(update_fields=["background_image", "updated_at"])
+    old_image.storage.delete(old_image.name)
+    return Response(status=204)
 
 
 @extend_schema(

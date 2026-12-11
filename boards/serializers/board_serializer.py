@@ -1,5 +1,6 @@
 
 from datetime import date, datetime, time
+from pathlib import Path
 
 from django.utils import timezone
 from rest_framework import serializers
@@ -34,6 +35,14 @@ class BoardSerializer(serializers.ModelSerializer):
 
     workspace_id = serializers.IntegerField(read_only=True)
     owner = serializers.PrimaryKeyRelatedField(read_only=True)
+    background_image_url = serializers.SerializerMethodField()
+
+    def get_background_image_url(self, obj):
+        if not obj.background_image:
+            return None
+        from django.urls import reverse
+
+        return reverse("boards:board-background", args=[obj.pk])
 
     class Meta:
         model = Board
@@ -49,6 +58,7 @@ class BoardSerializer(serializers.ModelSerializer):
             "category",
             "icon_id",
             "cover_image_id",
+            "background_image_url",
             "created_at",
             "updated_at",
             "is_archived",
@@ -255,3 +265,23 @@ class BoardVisibilityUpdateSerializer(StrictInputMixin, serializers.Serializer):
         required=True,
         help_text="Whether authenticated users without board membership can view this board.",
     )
+
+
+class BoardBackgroundUploadSerializer(serializers.Serializer):
+    MAX_FILE_SIZE = 10 * 1024 * 1024
+    ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
+
+    image = serializers.ImageField(
+        required=True,
+        allow_empty_file=False,
+        help_text="Upload a JPEG, PNG, GIF, or WEBP image up to 10 MB.",
+    )
+
+    def validate_image(self, value):
+        if value.size > self.MAX_FILE_SIZE:
+            raise serializers.ValidationError("Image size must not exceed 10 MB.")
+        if Path(value.name).suffix.lower() not in self.ALLOWED_EXTENSIONS:
+            raise serializers.ValidationError(
+                "Allowed image extensions are JPG, JPEG, PNG, GIF, and WEBP."
+            )
+        return value
