@@ -13,6 +13,11 @@ def card_attachment_upload_to(instance, filename):
     return f"card_attachments/{instance.card_id}/{uuid4().hex}{extension}"
 
 
+def board_background_upload_to(instance, filename):
+    extension = PurePosixPath(filename.replace("\\", "/")).suffix[:20].lower()
+    return f"board_backgrounds/{instance.pk or 'new'}/{uuid4().hex}{extension}"
+
+
 class Workspace(models.Model):
     ICON_CHOICES = [(value, f"Icon {value}") for value in range(1, 21)]
     name = models.CharField(max_length=150)
@@ -67,6 +72,12 @@ class Board(models.Model):
         blank=True,
         choices=COVER_IMAGE_CHOICES,
         help_text="Optional ID of a predefined board cover image.",
+    )
+    background_image = models.ImageField(
+        upload_to=board_background_upload_to,
+        null=True,
+        blank=True,
+        help_text="Optional uploaded board background image.",
     )
     is_active = models.BooleanField(default=True)
     is_public = models.BooleanField(
