@@ -259,7 +259,8 @@ def list_board_members(request, board_id):
         "board name or description. "
         "Only the supplied editable fields change. The name, "
         "description, sprint duration, fixed sprint-one start date, category, background color, "
-        "icon ID and cover_image_id from 1 through 20, archive status, and public/private visibility may be changed. "
+        "icon ID and cover_image_id from 1 through 20 and archive status may be changed by an owner or admin; "
+        "only the owner may change public/private visibility. "
         "Public boards can be viewed by authenticated non-members; only board owners/admins or members with existing write permission can change content. "
         "Setting the sprint-one start date recalculates current_sprint_number "
         "from the start date and sprint duration. The workspace and current "
@@ -321,14 +322,14 @@ def update_board(request, board_id):
     description=(
         "Changes only the board's public/private visibility. Public boards "
         "can be viewed by authenticated users without board membership. "
-        "Only the board owner or a board admin can change this setting."
+        "Only the board owner can change this setting."
     ),
     request=BoardVisibilityUpdateSerializer,
     responses={
         200: BoardSerializer,
         400: OpenApiResponse(description="Invalid request body."),
         401: OpenApiResponse(description="Authentication required."),
-        403: OpenApiResponse(description="Only the board owner or a board admin can change visibility."),
+        403: OpenApiResponse(description="Only the board owner can change visibility."),
         404: OpenApiResponse(description="Board not found."),
     },
 )
