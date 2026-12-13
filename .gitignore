@@ -9,6 +9,7 @@ __pycache__/
 
 # Virtual environments
 .venv/
+.venv-load/
 venv/
 env/
 ENV/
@@ -89,3 +90,8 @@ temp/
 plans/
 wheelhouse/
 .coverage-data/
+
+# ==========================================
+# Load test generated reports
+# ==========================================
+load_tests/reports/*.csv
