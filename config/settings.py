@@ -189,6 +189,38 @@ FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:3000")
 # Celery configuration
 # ---------------------------------------------------------------------
 
+# Burndown display cache uses a bounded Redis service so cache eviction cannot
+# affect the Celery broker or result backend.
+BURNDOWN_CACHE_ENABLED = env.bool("BURNDOWN_CACHE_ENABLED", default=True)
+BURNDOWN_CACHE_TTL_SECONDS = env.int("BURNDOWN_CACHE_TTL_SECONDS", default=30)
+BURNDOWN_CACHE_MAX_ENTRY_BYTES = env.int(
+    "BURNDOWN_CACHE_MAX_ENTRY_BYTES", default=131072
+)
+
+CACHES = {
+    # Preserve Django's normal local-memory default; burndown opts in
+    # explicitly to the separate Redis alias below.
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "karboard-default-cache",
+    },
+    "burndown": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": env(
+            "BURNDOWN_CACHE_URL",
+            default="redis://redis-cache:6379/0",
+        ),
+        "KEY_PREFIX": "karboard",
+        "TIMEOUT": BURNDOWN_CACHE_TTL_SECONDS,
+        "OPTIONS": {
+            "serializer": "core.cache_helper.JSONSerializer",
+            "socket_connect_timeout": 0.25,
+            "socket_timeout": 0.25,
+            "max_connections": 20,
+        },
+    },
+}
+
 CELERY_BROKER_URL = env(
     "CELERY_BROKER_URL",
     default="redis://redis:6379/0",
