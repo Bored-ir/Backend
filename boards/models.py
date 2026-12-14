@@ -7,6 +7,8 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 
+from boards.avatar_colors import AVATAR_COLOR_CHOICES, random_avatar_color
+
 
 def card_attachment_upload_to(instance, filename):
     extension = PurePosixPath(filename.replace("\\", "/")).suffix[:20]
@@ -55,6 +57,11 @@ class Board(models.Model):
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="owned_boards",
+    )
+    owner_avatar_color = models.CharField(
+        max_length=7,
+        choices=AVATAR_COLOR_CHOICES,
+        default=random_avatar_color,
     )
     current_sprint_number = models.PositiveIntegerField(default=1)
     sprint_started_at = models.DateTimeField(default=timezone.now)
@@ -106,6 +113,11 @@ class BoardMember(models.Model):
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="board_memberships",
+    )
+    avatar_color = models.CharField(
+        max_length=7,
+        choices=AVATAR_COLOR_CHOICES,
+        default=random_avatar_color,
     )
     role = models.CharField(
         max_length=10,

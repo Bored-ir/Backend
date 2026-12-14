@@ -13,6 +13,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from boards.models import Board, BoardInvitation, BoardMember, Card, Notification
+from boards.services.board_member_service import get_or_create_board_member
 from boards.serializers.invitation_serializers import (
     BoardMemberRoleUpdateSerializer, DetailResponseSerializer,
     InvitationCreatedSerializer, InviteLinkAcceptedSerializer,
@@ -358,14 +359,14 @@ def accept_invitation(request, invitation_id):
             invitation.status = BoardInvitation.Status.EXPIRED
             invitation.save(update_fields=["status"])
             return Response({"detail": "Invitation has expired."}, status=410)
-        membership, created = BoardMember.objects.get_or_create(
-        board=invitation.board,
-        user=request.user,
-        defaults={
-            "role": BoardMember.Role.OBSERVER,
-            "invited_by_user": invitation.invited_by,
-        },
-    )
+        membership, created = get_or_create_board_member(
+            board=invitation.board,
+            user=request.user,
+            defaults={
+                "role": BoardMember.Role.OBSERVER,
+                "invited_by_user": invitation.invited_by,
+            },
+        )
 
     if created:
         ActivityService.log_board(
@@ -509,14 +510,14 @@ def accept_invite_link(request, token):
             invitation.status = BoardInvitation.Status.EXPIRED
             invitation.save(update_fields=["status"])
             return Response({"detail": "Invite link has expired."}, status=410)
-        membership, created = BoardMember.objects.get_or_create(
-        board=invitation.board,
-        user=request.user,
-        defaults={
-            "role": BoardMember.Role.OBSERVER,
-            "invited_by_user": invitation.invited_by,
-        },
-    )
+        membership, created = get_or_create_board_member(
+            board=invitation.board,
+            user=request.user,
+            defaults={
+                "role": BoardMember.Role.OBSERVER,
+                "invited_by_user": invitation.invited_by,
+            },
+        )
 
     if created:
         ActivityService.log_board(
