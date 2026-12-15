@@ -30,6 +30,7 @@ from boards.serializers.card_serializers import (
     CommentSerializer, CommentUpdateSerializer,
 )
 from boards.services.board_service import BoardService
+from boards.services.board_cache import BoardCache
 
 
 from boards.services.activity_service import ActivityService
@@ -142,8 +143,15 @@ def card_attachments(request, card_id):
         return error
 
     if request.method == "GET":
-        attachments = card.attachments.select_related("uploaded_by").all()
-        return Response(CardAttachmentSerializer(attachments, many=True).data)
+        return Response(BoardCache.remember_board_response(
+            board_id=card.board_id,
+            user_id=request.user.pk,
+            endpoint="card-attachments",
+            parameters={"card_id": card.pk},
+            loader=lambda: CardAttachmentSerializer(
+                card.attachments.select_related("uploaded_by").all(), many=True
+            ).data,
+        ))
 
     serializer = CardAttachmentUploadSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
@@ -345,18 +353,6 @@ def board_cards(request, board_id):
 
     # GET: List cards
     if request.method == "GET":
-        cards = (
-            Card.objects
-            .filter(board=board)
-            .select_related("board_list")
-            .prefetch_related(
-                "assignees",
-                "labels",
-                "checklists__items",
-                "attachments",
-            )
-        )
-
         list_id = request.query_params.get("list_id")
 
         if list_id:
@@ -377,8 +373,6 @@ def board_cards(request, board_id):
                     status=400,
                 )
 
-            cards = cards.filter(board_list_id=list_id)
-
         assigned_to_me = request.query_params.get(
             "assigned_to_me", "false"
         ).lower()
@@ -389,16 +383,34 @@ def board_cards(request, board_id):
                 status=400,
             )
 
-        if assigned_to_me == "true":
-            cards = cards.filter(assignees=request.user)
+        def load_cards():
+            cards = (
+                Card.objects
+                .filter(board=board)
+                .select_related("board_list")
+                .prefetch_related(
+                    "assignees",
+                    "labels",
+                    "checklists__items",
+                    "attachments",
+                )
+            )
+            if list_id:
+                cards = cards.filter(board_list_id=list_id)
+            if assigned_to_me == "true":
+                cards = cards.filter(assignees=request.user)
+            return CardSerializer(cards, many=True, context={"board": board}).data
 
-        return Response(
-            CardSerializer(
-                cards,
-                many=True,
-                context={"board": board},
-            ).data
-        )
+        return Response(BoardCache.remember_board_response(
+            board_id=board.pk,
+            user_id=request.user.pk,
+            endpoint="cards",
+            parameters={
+                "list_id": list_id,
+                "assigned_to_me": assigned_to_me == "true",
+            },
+            loader=load_cards,
+        ))
 
     # POST: Create card
     serializer = CardSerializer(
@@ -644,7 +656,13 @@ def card_detail(request, card_id):
         return error
 
     if request.method == "GET":
-        return Response(CardSerializer(card, context={"board": board}).data)
+        return Response(BoardCache.remember_board_response(
+            board_id=board.pk,
+            user_id=request.user.pk,
+            endpoint="card-detail",
+            parameters={"card_id": card.pk},
+            loader=lambda: CardSerializer(card, context={"board": board}).data,
+        ))
 
     # DELETE
     if request.method == "DELETE":
@@ -791,7 +809,16 @@ def card_comments(request, card_id):
     if error:
         return error
     if request.method == "GET":
-        return Response(CommentSerializer(card.comments.filter(deleted_at__isnull=True).select_related("user"), many=True).data)
+        return Response(BoardCache.remember_board_response(
+            board_id=card.board_id,
+            user_id=request.user.pk,
+            endpoint="card-comments",
+            parameters={"card_id": card.pk},
+            loader=lambda: CommentSerializer(
+                card.comments.filter(deleted_at__isnull=True).select_related("user"),
+                many=True,
+            ).data,
+        ))
     serializer = CommentSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
 
@@ -935,7 +962,12 @@ def board_card_labels(request, board_id):
     if error:
         return error
     if request.method == "GET":
-        return Response(CardLabelSerializer(board.card_labels.all(), many=True).data)
+        return Response(BoardCache.remember_board_response(
+            board_id=board.pk,
+            user_id=request.user.pk,
+            endpoint="card-labels",
+            loader=lambda: CardLabelSerializer(board.card_labels.all(), many=True).data,
+        ))
     serializer = CardLabelSerializer(data=request.data, context={"board": board})
     serializer.is_valid(raise_exception=True)
     with transaction.atomic():
@@ -1060,8 +1092,15 @@ def card_checklist(request, card_id):
     if error:
         return error
     if request.method == "GET":
-        checklists = card.checklists.prefetch_related("items").all()
-        return Response(CardChecklistSerializer(checklists, many=True).data)
+        return Response(BoardCache.remember_board_response(
+            board_id=card.board_id,
+            user_id=request.user.pk,
+            endpoint="card-checklists",
+            parameters={"card_id": card.pk},
+            loader=lambda: CardChecklistSerializer(
+                card.checklists.prefetch_related("items").all(), many=True
+            ).data,
+        ))
     serializer = CardChecklistSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     with transaction.atomic():
@@ -1150,7 +1189,15 @@ def checklist_items(request, checklist_id):
     if error:
         return error
     if request.method == "GET":
-        return Response(ChecklistItemSerializer(checklist.items.all(), many=True).data)
+        return Response(BoardCache.remember_board_response(
+            board_id=checklist.card.board_id,
+            user_id=request.user.pk,
+            endpoint="checklist-items",
+            parameters={"checklist_id": checklist.pk},
+            loader=lambda: ChecklistItemSerializer(
+                checklist.items.all(), many=True
+            ).data,
+        ))
     serializer = ChecklistItemSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     if "position" not in serializer.validated_data:
@@ -1271,7 +1318,13 @@ def checklist_item_detail(request, item_id):
     if error:
         return error
     if request.method == "GET":
-        return Response(ChecklistItemSerializer(item).data)
+        return Response(BoardCache.remember_board_response(
+            board_id=card.board_id,
+            user_id=request.user.pk,
+            endpoint="checklist-item-detail",
+            parameters={"item_id": item.pk},
+            loader=lambda: ChecklistItemSerializer(item).data,
+        ))
     if request.method == "DELETE":
 
         with transaction.atomic():

@@ -1,6 +1,7 @@
 import csv
 from io import StringIO
 
+from django.db import transaction
 from django.db.models import Count, Q, Sum
 from django.http import HttpResponse
 from django.utils import timezone
@@ -17,6 +18,7 @@ from ..serializers.burndown_serializers import (
     BurndownDailyEntrySerializer,
     BurndownQuerySerializer,
 )
+from ..services.burndown_cache import BurndownCache
 from ..services.burndown_service import BurndownService
 
 
@@ -31,13 +33,25 @@ def _filtered_entries(board, sprint_number, params):
     return entries.select_related("member").order_by("-report_date", "member__display_name", "id")
 
 
+def _serialized_entries(board, sprint_number, params):
+    return BurndownCache.get_entries(
+        board_id=board.pk,
+        sprint_number=sprint_number,
+        params=params,
+        loader=lambda: list(
+            BurndownDailyEntrySerializer(
+                _filtered_entries(board, sprint_number, params), many=True
+            ).data
+        ),
+    )
+
+
 def _can_view(access_state, admin):
     return admin or access_state != "disabled"
 
 
 def _table_response(request, board, sprint_number, params, admin):
     access_state = BurndownService.get_sprint_access_state(board, sprint_number)
-    entries = _filtered_entries(board, sprint_number, params)
     cards = Card.objects.filter(
         board=board, sprint_number=sprint_number, is_archived=False
     )
@@ -96,7 +110,7 @@ def _table_response(request, board, sprint_number, params, admin):
         "cards": list(cards.order_by("position", "id").values(
             "id", "card_number", "title", "story_point", "is_completed"
         )),
-        "entries": BurndownDailyEntrySerializer(entries, many=True).data,
+        "entries": _serialized_entries(board, sprint_number, params),
     })
 
 
@@ -155,6 +169,12 @@ def burndown_board(request, board_id):
         member=request.user,
         report_date=report_date,
         defaults=values,
+    )
+    transaction.on_commit(
+        lambda: BurndownCache.invalidate_entries(
+            board_id=board.pk,
+            sprint_number=sprint_number,
+        )
     )
     return Response(
         BurndownDailyEntrySerializer(entry).data,
@@ -229,13 +249,13 @@ def burndown_export_csv(request, board_id):
     output = StringIO(newline="")
     writer = csv.writer(output)
     writer.writerow(["Date", "Member", "Estimated", "Done", "Description"])
-    for entry in _filtered_entries(board, sprint_number, params):
+    for entry in _serialized_entries(board, sprint_number, params):
         writer.writerow([
-            entry.report_date.isoformat(),
-            _safe_csv_text(entry.member.display_name),
-            "" if entry.estimated is None else entry.estimated,
-            "" if entry.done is None else entry.done,
-            _safe_csv_text(entry.description),
+            entry["report_date"],
+            _safe_csv_text(entry["member_name"]),
+            "" if entry["estimated"] is None else entry["estimated"],
+            "" if entry["done"] is None else entry["done"],
+            _safe_csv_text(entry["description"]),
         ])
     response = HttpResponse("\ufeff" + output.getvalue(), content_type="text/csv; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="burndown-sprint-{sprint_number}.csv"'

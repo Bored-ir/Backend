@@ -5,7 +5,21 @@ from django.db.models.signals import m2m_changed, post_delete, post_save, pre_sa
 from django.dispatch import receiver
 from django.utils import timezone
 
-from boards.models import Card, CardAttachment, CardReminder, Comment, Notification, NotificationPreference
+from boards.models import (
+    Board,
+    BoardList,
+    BoardMember,
+    Card,
+    CardAttachment,
+    CardChecklist,
+    CardLabel,
+    CardReminder,
+    ChecklistItem,
+    Comment,
+    DoneLabel,
+    Notification,
+    NotificationPreference,
+)
 from boards.services.notification_service import notify_user
 
 from django.db import transaction
@@ -14,6 +28,76 @@ from boards.tasks import generate_card_embedding_task
 import logging
 
 logger = logging.getLogger(__name__)
+
+
+def _invalidate_board_api_cache(sender, instance, **kwargs):
+    from boards.services.board_cache import BoardCache
+
+    if isinstance(instance, Board):
+        board_id = instance.pk
+        owner_id = instance.owner_id
+        transaction.on_commit(lambda: BoardCache.invalidate_board(board_id))
+        transaction.on_commit(lambda: BoardCache.invalidate_owned_boards(owner_id))
+        return
+    if isinstance(instance, BoardMember):
+        board_id = instance.board_id
+    elif isinstance(instance, (BoardList, CardLabel, DoneLabel, Card)):
+        board_id = instance.board_id
+    elif isinstance(instance, (CardAttachment, CardChecklist, Comment)):
+        board_id = Card.objects.filter(pk=instance.card_id).values_list(
+            "board_id", flat=True
+        ).first()
+    elif isinstance(instance, ChecklistItem):
+        board_id = CardChecklist.objects.filter(pk=instance.checklist_id).values_list(
+            "card__board_id", flat=True
+        ).first()
+    else:
+        return
+    if board_id is not None:
+        transaction.on_commit(lambda: BoardCache.invalidate_board(board_id))
+
+
+for _cache_model in (
+    Board,
+    BoardMember,
+    BoardList,
+    DoneLabel,
+    Card,
+    CardAttachment,
+    CardChecklist,
+    ChecklistItem,
+    Comment,
+    CardLabel,
+):
+    post_save.connect(
+        _invalidate_board_api_cache,
+        sender=_cache_model,
+        dispatch_uid=f"boards.api_cache.save.{_cache_model.__name__}",
+    )
+    post_delete.connect(
+        _invalidate_board_api_cache,
+        sender=_cache_model,
+        dispatch_uid=f"boards.api_cache.delete.{_cache_model.__name__}",
+    )
+
+
+@receiver(m2m_changed, sender=Card.assignees.through)
+@receiver(m2m_changed, sender=Card.labels.through)
+@receiver(m2m_changed, sender=Board.favorite_by.through)
+def invalidate_board_api_cache_m2m(sender, instance, action, reverse, pk_set, **kwargs):
+    if not action.startswith("post_"):
+        return
+    if isinstance(instance, Card):
+        _invalidate_board_api_cache(sender, instance)
+    elif isinstance(instance, CardLabel):
+        _invalidate_board_api_cache(sender, instance)
+    elif reverse and sender is Card.assignees.through and pk_set:
+        for board_id in Card.objects.filter(pk__in=pk_set).values_list(
+            "board_id", flat=True
+        ).distinct():
+            from boards.services.board_cache import BoardCache
+
+            transaction.on_commit(lambda board_id=board_id: BoardCache.invalidate_board(board_id))
 
 @receiver(post_delete, sender=CardAttachment)
 def delete_card_attachment_file(sender, instance, **kwargs):

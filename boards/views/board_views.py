@@ -30,6 +30,7 @@ from boards.serializers.board_serializer import (
 )
 from boards.services.board_service import BoardService
 from boards.services.recent_service import RecentService
+from boards.services.board_cache import BoardCache
 
 
 class BoardMemberListItemSerializer(serializers.Serializer):
@@ -110,15 +111,13 @@ def workspace_not_found_response():
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def list_boards(request):
-    boards = BoardService.get_boards(request.user)
-
-    serializer = BoardSerializer(
-        boards,
-        many=True,
-    )
-
     return Response(
-        serializer.data,
+        BoardCache.remember_owned_boards(
+            user_id=request.user.pk,
+            loader=lambda: list(
+                BoardSerializer(BoardService.get_boards(request.user), many=True).data
+            ),
+        ),
         status=status.HTTP_200_OK,
     )
 
@@ -211,12 +210,15 @@ def retrieve_board(request, board_id):
     except Board.DoesNotExist:
         return board_not_found_response()
 
-    serializer = BoardSerializer(board)
-
     RecentService.touch(request.user.pk, "boards", board.pk)
 
     return Response(
-        serializer.data,
+        BoardCache.remember_board_response(
+            board_id=board.pk,
+            user_id=request.user.pk,
+            endpoint="board-detail",
+            loader=lambda: BoardSerializer(board).data,
+        ),
         status=status.HTTP_200_OK,
     )
 
@@ -239,29 +241,38 @@ def list_board_members(request, board_id):
         board = BoardService.get_accessible_board(user=request.user, board_id=board_id)
     except Board.DoesNotExist:
         return board_not_found_response()
+      
+    def load_members():
+        members = [_board_member_data(
+            request,
+            board.owner,
+            member_id=board.owner_id,
+            role="owner",
+            role_display="Owner",
+            joined_at=board.created_at,
+            avatar_color=board.owner_avatar_color,
+        )]
+        memberships = BoardMember.objects.filter(board=board).exclude(
+            user_id=board.owner_id,
+        ).select_related("user", "user__profile").order_by("joined_at", "user_id")
+        members.extend(_board_member_data(
+            request,
+            membership.user,
+            member_id=membership.user_id,
+            role=membership.role,
+            role_display=membership.get_role_display(),
+            joined_at=membership.joined_at,
+            avatar_color=membership.avatar_color,
+        ) for membership in memberships)
+        return members
 
-    members = [_board_member_data(
-        request,
-        board.owner,
-        member_id=board.owner_id,
-        role="owner",
-        role_display="Owner",
-        joined_at=board.created_at,
-        avatar_color=board.owner_avatar_color,
-    )]
-    memberships = BoardMember.objects.filter(board=board).exclude(
-        user_id=board.owner_id,
-    ).select_related("user", "user__profile").order_by("joined_at", "user_id")
-    members.extend(_board_member_data(
-        request,
-        membership.user,
-        member_id=membership.user_id,
-        role=membership.role,
-        role_display=membership.get_role_display(),
-        joined_at=membership.joined_at,
-        avatar_color=membership.avatar_color,
-    ) for membership in memberships)
-    return Response(members)
+    return Response(BoardCache.remember_board_response(
+        board_id=board.pk,
+        user_id=request.user.pk,
+        endpoint="board-members",
+        parameters={"host": request.get_host(), "secure": request.is_secure()},
+        loader=load_members,
+    ))
 
 
 @extend_schema(

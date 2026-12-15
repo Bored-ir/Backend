@@ -18,6 +18,7 @@ from ..serializers.entry_serializers import (
     ReviewEntryRequestSerializer,
 )
 from ..services.retrospective_service import RetrospectiveService
+from ..services.retrospective_cache import RetrospectiveCache
 
 
 @extend_schema(
@@ -103,6 +104,9 @@ def retrospective_entries(request, list_id):
         published_by_user=request.user if admin else None,
         published_at=timezone.now() if admin else None,
     )
+    transaction.on_commit(
+        lambda: RetrospectiveCache.invalidate_board(retrospective.board_id)
+    )
     return Response(
         RetrospectiveEntrySerializer(entry, context={"request": request}).data,
         status=201,
@@ -176,6 +180,9 @@ def reorder_retrospective_entries(request, list_id):
             ).order_by("position", "id")
             for position, entry in enumerate(pending_entries, start=len(entry_ids)):
                 RetrospectiveEntry.objects.filter(pk=entry.pk).update(position=position)
+    transaction.on_commit(
+        lambda: RetrospectiveCache.invalidate_board(retrospective.board_id)
+    )
     return Response(
         RetrospectiveEntrySerializer(
             [entries_by_id[entry_id] for entry_id in entry_ids],
@@ -282,6 +289,11 @@ def review_entry(request, entry_id):
     entry.save(
         update_fields=["status", "published_by_user", "published_at", "is_visible"]
     )
+    transaction.on_commit(
+        lambda: RetrospectiveCache.invalidate_board(
+            entry.retrospective_list.retrospective.board_id
+        )
+    )
     return Response(
         RetrospectiveEntrySerializer(entry, context={"request": request}).data
     )
@@ -318,7 +330,9 @@ def delete_retrospective_entry(request, entry_id):
         return Response({"detail": "You do not have access to this board."}, status=403)
     if entry.created_by_user_id != request.user.pk:
         return Response({"detail": "Only the comment's author can delete it."}, status=403)
+    board_id = entry.retrospective_list.retrospective.board_id
     entry.delete()
+    transaction.on_commit(lambda: RetrospectiveCache.invalidate_board(board_id))
     return Response(status=204)
 
 
@@ -402,6 +416,9 @@ def entry_reaction(request, entry_id):
     if request.method == "DELETE":
         if reaction:
             reaction.delete()
+            transaction.on_commit(
+                lambda: RetrospectiveCache.invalidate_board(retrospective.board_id)
+            )
         return Response(status=204)
 
     kind = request.data.get("reaction")
@@ -414,5 +431,8 @@ def entry_reaction(request, entry_id):
         entry=entry,
         user=request.user,
         defaults={"reaction": kind},
+    )
+    transaction.on_commit(
+        lambda: RetrospectiveCache.invalidate_board(retrospective.board_id)
     )
     return Response({"entry_id": entry.pk, "reaction": reaction.reaction})
