@@ -20,7 +20,7 @@ def avatar_text_color(background_color):
         for channel in channels
     ]
     luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
-    return "#111827" if luminance > 0.179 else "#FFFFFF"
+    return "#000000" if luminance > 0.179 else "#FFFFFF"
 
 
 AVATAR_PALETTE = tuple(
