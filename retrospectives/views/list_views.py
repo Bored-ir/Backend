@@ -13,6 +13,7 @@ from ..serializers.list_serializers import (
     RetrospectiveListUpdateSerializer,
 )
 from ..services.retrospective_service import RetrospectiveService
+from ..services.retrospective_cache import RetrospectiveCache
 
 
 def _retrospective_lists(request, retrospective_id, list_id=None):
@@ -41,6 +42,9 @@ def _retrospective_lists(request, retrospective_id, list_id=None):
         )
         serializer.is_valid(raise_exception=True)
         item = serializer.save()
+        transaction.on_commit(
+            lambda: RetrospectiveCache.invalidate_board(retrospective.board_id)
+        )
         return Response(RetrospectiveListSerializer(item, context={"request": request}).data)
 
     is_list_manager = retrospective.list_managers.filter(pk=request.user.pk).exists()
@@ -80,6 +84,9 @@ def _retrospective_lists(request, retrospective_id, list_id=None):
                 position=0,
                 is_initial=True,
             )
+        transaction.on_commit(
+            lambda: RetrospectiveCache.invalidate_board(retrospective.board_id)
+        )
         return Response(
             RetrospectiveListSerializer(item, context={"request": request}).data,
             status=201,
@@ -89,6 +96,9 @@ def _retrospective_lists(request, retrospective_id, list_id=None):
         return Response({"detail": "Provide a list ID in the URL."}, status=400)
     item = get_object_or_404(RetrospectiveList, pk=list_id, retrospective=retrospective)
     item.delete()
+    transaction.on_commit(
+        lambda: RetrospectiveCache.invalidate_board(retrospective.board_id)
+    )
     return Response(status=204)
 
 

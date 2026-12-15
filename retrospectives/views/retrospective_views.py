@@ -1,4 +1,5 @@
 from django.shortcuts import get_object_or_404
+from django.db import transaction
 from drf_spectacular.utils import OpenApiExample, OpenApiResponse, extend_schema
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
@@ -7,6 +8,7 @@ from rest_framework.response import Response
 from ..models import Retrospective
 from ..serializers.retrospective_serializers import RetrospectiveSerializer
 from ..services.retrospective_service import RetrospectiveService
+from ..services.retrospective_cache import RetrospectiveCache
 from boards.models import BoardMember
 
 RETRO_RESPONSE_EXAMPLE = {
@@ -103,13 +105,26 @@ def retrospectives(request, board_id):
         return Response({"detail": "You do not have access to this board."}, status=403)
 
     if request.method == "GET":
-        retros = Retrospective.objects.filter(board=board)
-        if not admin:
-            retros = retros.filter(is_visible=True)
-        serializer = RetrospectiveSerializer(
-            retros.order_by("-sprint_number"), many=True, context={"request": request}
+        def load_retrospectives():
+            retros = Retrospective.objects.filter(board=board)
+            if not admin:
+                retros = retros.filter(is_visible=True)
+            return list(
+                RetrospectiveSerializer(
+                    retros.order_by("-sprint_number"),
+                    many=True,
+                    context={"request": request},
+                ).data
+            )
+
+        return Response(
+            RetrospectiveCache.get_board_retrospectives(
+                board_id=board.pk,
+                user_id=request.user.pk,
+                is_admin=admin,
+                loader=load_retrospectives,
+            )
         )
-        return Response(serializer.data)
 
     if not admin:
         return Response({"detail": "Only board admins can create retrospectives."}, status=403)
@@ -132,6 +147,7 @@ def retrospectives(request, board_id):
         sprint_date = RetrospectiveService.get_sprint_date(board, sprint_number)
     retrospective = serializer.save(board=board, user=request.user, sprint_date=sprint_date)
     retrospective.list_managers.set(managers)
+    transaction.on_commit(lambda: RetrospectiveCache.invalidate_board(board.pk))
     return Response(RetrospectiveSerializer(retrospective).data, status=201)
 
 
@@ -231,14 +247,23 @@ def retrospective_detail(request, retrospective_id):
                 {"detail": "Only board admins can delete retrospectives."}, status=403
             )
         retrospective.delete()
+        transaction.on_commit(
+            lambda: RetrospectiveCache.invalidate_board(retrospective.board_id)
+        )
         return Response(status=204)
     if not RetrospectiveService.can_view(retrospective, admin):
         return Response({"detail": "This retrospective is not visible yet."}, status=404)
     if request.method == "GET":
         return Response(
-            RetrospectiveSerializer(
-                retrospective, context={"request": request}
-            ).data
+            RetrospectiveCache.get_retrospective(
+                board_id=retrospective.board_id,
+                retrospective_id=retrospective.pk,
+                user_id=request.user.pk,
+                is_admin=admin,
+                loader=lambda: RetrospectiveSerializer(
+                    retrospective, context={"request": request}
+                ).data,
+            )
         )
     if not admin:
         return Response(
@@ -255,4 +280,7 @@ def retrospective_detail(request, retrospective_id):
     ):
         return Response({"list_manager_ids": ["Managers must be board members."]}, status=400)
     updated = serializer.save()
+    transaction.on_commit(
+        lambda: RetrospectiveCache.invalidate_board(retrospective.board_id)
+    )
     return Response(RetrospectiveSerializer(updated, context={"request": request}).data)

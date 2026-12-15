@@ -21,6 +21,7 @@ from boards.serializers.board_list_serializer import (
 
 from boards.services.board_list_service import BoardListService
 from boards.services.semantic_search_service import SemanticSearchService
+from boards.services.board_cache import BoardCache
 
 
 # =========================================================
@@ -49,16 +50,19 @@ from boards.services.semantic_search_service import SemanticSearchService
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def board_filter_options_api(request, board_id):
-
-    data = BoardListService.get_filter_options(
-        user=request.user,
-        board_id=board_id,
-    )
-
-    serializer = BoardFilterOptionsResponseSerializer(data)
-
+    BoardListService._get_accessible_board(request.user, board_id)
     return Response(
-        serializer.data,
+        BoardCache.remember_board_response(
+            board_id=board_id,
+            user_id=request.user.pk,
+            endpoint="filter-options",
+            loader=lambda: BoardFilterOptionsResponseSerializer(
+                BoardListService.get_filter_options(
+                    user=request.user,
+                    board_id=board_id,
+                )
+            ).data,
+        ),
         status=status.HTTP_200_OK,
     )
 
@@ -121,19 +125,22 @@ def board_status_api(request, board_id):
     sprint_number = query_serializer.validated_data.get(
         "sprint_number"
     )
-
-    data = BoardListService.get_board_status(
-        user=request.user,
-        board_id=board_id,
-        sprint_number=sprint_number,
-    )
-
-    response_serializer = BoardStatusResponseSerializer(
-        data,
-    )
+    BoardListService._get_accessible_board(request.user, board_id)
 
     return Response(
-        response_serializer.data,
+        BoardCache.remember_board_response(
+            board_id=board_id,
+            user_id=request.user.pk,
+            endpoint="board-status",
+            parameters={"sprint_number": sprint_number},
+            loader=lambda: BoardStatusResponseSerializer(
+                BoardListService.get_board_status(
+                    user=request.user,
+                    board_id=board_id,
+                    sprint_number=sprint_number,
+                )
+            ).data,
+        ),
         status=status.HTTP_200_OK,
     )
 
@@ -296,6 +303,8 @@ def board_lists_api(request, board_id):
             False,
         )
 
+        search = filters.get("search", "")
+
         if use_embedding:
 
             # Semantic search requires a non-empty query.
@@ -316,6 +325,34 @@ def board_lists_api(request, board_id):
                 user=request.user,
                 board_id=board_id,
                 filters=filters,
+            )
+
+        elif not search:
+
+            # Validate board access before any cached response is returned.
+            BoardListService._get_accessible_board(request.user, board_id)
+
+            def load_board_lists():
+                data = BoardListService.get_board_lists(
+                    user=request.user,
+                    board_id=board_id,
+                    filters=filters,
+                )
+                return BoardKanbanResponseSerializer(data).data
+
+            return Response(
+                BoardCache.remember_board_response(
+                    board_id=board_id,
+                    user_id=request.user.pk,
+                    endpoint="board-lists",
+                    parameters={
+                        key: value
+                        for key, value in filters.items()
+                        if value not in (None, "")
+                    },
+                    loader=load_board_lists,
+                ),
+                status=status.HTTP_200_OK,
             )
 
         else:
