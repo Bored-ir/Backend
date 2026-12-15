@@ -4,10 +4,10 @@ import random
 
 
 AVATAR_BACKGROUND_COLORS = (
-    "#FCA5A5", "#FDBA74", "#FDE68A", "#D9F99D", "#BBF7D0",
-    "#A7F3D0", "#99F6E4", "#A5F3FC", "#BAE6FD", "#BFDBFE",
-    "#B91C1C", "#C2410C", "#A16207", "#4D7C0F", "#15803D",
-    "#047857", "#0F766E", "#0E7490", "#0369A1", "#1D4ED8",
+    "#FCA5A5", "#86EFAC", "#6EE7B7", "#047857", "#5EEAD4",
+    "#0F766E", "#67E8F9", "#0E7490", "#7DD3FC", "#0369A1",
+    "#93C5FD", "#1D4ED8", "#A5B4FC", "#4338CA", "#C4B5FD",
+    "#7E22CE", "#D8B4FE", "#A21CAF", "#F0ABFC", "#BE185D",
 )
 
 
