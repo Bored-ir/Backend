@@ -199,6 +199,13 @@
           "primaryKey": false,
           "nullable": false,
           "required": false
+        },
+        {
+          "name": "OwnerAvatarColor",
+          "dataType": "AvatarColor",
+          "primaryKey": false,
+          "nullable": false,
+          "required": false
         }
       ]
     },
@@ -254,6 +261,13 @@
           "required": false,
           "foreignKey": true,
           "references": "user"
+        },
+        {
+          "name": "AvatarColor",
+          "dataType": "AvatarColor",
+          "primaryKey": false,
+          "nullable": false,
+          "required": false
         }
       ]
     },
@@ -3223,6 +3237,96 @@
       ],
       "usedBy": [
         "RetrospectiveReaction.Reaction"
+      ]
+    },
+    {
+      "id": "avatar-color",
+      "name": "AvatarColor",
+      "values": [
+        {
+          "name": "FCA5A5",
+          "value": "#FCA5A5"
+        },
+        {
+          "name": "FDBA74",
+          "value": "#FDBA74"
+        },
+        {
+          "name": "FDE68A",
+          "value": "#FDE68A"
+        },
+        {
+          "name": "D9F99D",
+          "value": "#D9F99D"
+        },
+        {
+          "name": "BBF7D0",
+          "value": "#BBF7D0"
+        },
+        {
+          "name": "A7F3D0",
+          "value": "#A7F3D0"
+        },
+        {
+          "name": "99F6E4",
+          "value": "#99F6E4"
+        },
+        {
+          "name": "A5F3FC",
+          "value": "#A5F3FC"
+        },
+        {
+          "name": "BAE6FD",
+          "value": "#BAE6FD"
+        },
+        {
+          "name": "BFDBFE",
+          "value": "#BFDBFE"
+        },
+        {
+          "name": "B91C1C",
+          "value": "#B91C1C"
+        },
+        {
+          "name": "C2410C",
+          "value": "#C2410C"
+        },
+        {
+          "name": "A16207",
+          "value": "#A16207"
+        },
+        {
+          "name": "4D7C0F",
+          "value": "#4D7C0F"
+        },
+        {
+          "name": "15803D",
+          "value": "#15803D"
+        },
+        {
+          "name": "047857",
+          "value": "#047857"
+        },
+        {
+          "name": "0F766E",
+          "value": "#0F766E"
+        },
+        {
+          "name": "0E7490",
+          "value": "#0E7490"
+        },
+        {
+          "name": "0369A1",
+          "value": "#0369A1"
+        },
+        {
+          "name": "1D4ED8",
+          "value": "#1D4ED8"
+        }
+      ],
+      "usedBy": [
+        "Board.OwnerAvatarColor",
+        "BoardMember.AvatarColor"
       ]
     }
   ]

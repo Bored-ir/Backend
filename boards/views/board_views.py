@@ -20,6 +20,7 @@ from rest_framework.response import Response
 
 from accounts.models import Profile
 from boards.models import Board, BoardMember, Workspace
+from boards.avatar_colors import AVATAR_PALETTE, avatar_text_color
 from boards.serializers.board_serializer import (
     BoardCreateSerializer,
     BoardSerializer,
@@ -36,6 +37,8 @@ class BoardMemberListItemSerializer(serializers.Serializer):
     member_id = serializers.IntegerField()
     display_name = serializers.CharField()
     avatar = serializers.URLField(allow_null=True)
+    avatar_color = serializers.CharField()
+    avatar_text_color = serializers.CharField()
     bio = serializers.CharField(allow_blank=True)
     skills = serializers.CharField(allow_blank=True)
     role = serializers.CharField()
@@ -43,7 +46,14 @@ class BoardMemberListItemSerializer(serializers.Serializer):
     joined_at = serializers.DateTimeField()
 
 
-def _board_member_data(request, user, *, member_id, role, role_display, joined_at):
+class AvatarColorSerializer(serializers.Serializer):
+    avatar_color = serializers.CharField()
+    avatar_text_color = serializers.CharField()
+
+
+def _board_member_data(
+    request, user, *, member_id, role, role_display, joined_at, avatar_color
+):
     """Return the identity and board role fields used by the member list."""
     from django.urls import reverse
 
@@ -61,6 +71,8 @@ def _board_member_data(request, user, *, member_id, role, role_display, joined_a
         "member_id": member_id,
         "display_name": user.display_name,
         "avatar": avatar,
+        "avatar_color": avatar_color,
+        "avatar_text_color": avatar_text_color(avatar_color),
         "bio": profile.bio if profile else "",
         "skills": profile.skills if profile else "",
         "role": role,
@@ -229,7 +241,7 @@ def list_board_members(request, board_id):
         board = BoardService.get_accessible_board(user=request.user, board_id=board_id)
     except Board.DoesNotExist:
         return board_not_found_response()
-
+      
     def load_members():
         members = [_board_member_data(
             request,
@@ -238,6 +250,7 @@ def list_board_members(request, board_id):
             role="owner",
             role_display="Owner",
             joined_at=board.created_at,
+            avatar_color=board.owner_avatar_color,
         )]
         memberships = BoardMember.objects.filter(board=board).exclude(
             user_id=board.owner_id,
@@ -249,6 +262,7 @@ def list_board_members(request, board_id):
             role=membership.role,
             role_display=membership.get_role_display(),
             joined_at=membership.joined_at,
+            avatar_color=membership.avatar_color,
         ) for membership in memberships)
         return members
 
@@ -259,6 +273,18 @@ def list_board_members(request, board_id):
         parameters={"host": request.get_host(), "secure": request.is_secure()},
         loader=load_members,
     ))
+
+
+@extend_schema(
+    tags=["Board Members"],
+    summary="Get the avatar color palette",
+    description="Returns the 20 supported avatar background colors and their readable text colors.",
+    responses={200: AvatarColorSerializer(many=True)},
+)
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def avatar_color_palette(request):
+    return Response(AVATAR_PALETTE)
 
 
 @extend_schema(

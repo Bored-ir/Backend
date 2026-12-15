@@ -15,6 +15,7 @@ from boards.views.board_views import (
     delete_board,
     list_boards,
     list_board_members,
+    avatar_color_palette,
     retrieve_board,
     update_board,
     update_board_visibility,
@@ -73,7 +74,11 @@ app_name = "boards"
 
 
 urlpatterns = [
-
+    path(
+        "avatar-colors/",
+        avatar_color_palette,
+        name="avatar-color-palette",
+    ),
     path(
         "<int:board_id>/export/json/",
         export_board_json,
