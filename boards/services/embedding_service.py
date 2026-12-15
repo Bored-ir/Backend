@@ -41,10 +41,8 @@ def generate_embedding(text):
         raise ValueError("Cannot generate an embedding from empty text.")
 
     logger.info(
-        "[CARD EMBEDDING] Preparing AI API request. "
-        "model=%s text_length=%s",
-        settings.AI_EMBEDDING_MODEL,
-        len(text),
+        "Preparing embedding request",
+        extra={"event": "embedding.provider.started", "model": settings.AI_EMBEDDING_MODEL, "text_length": len(text)},
     )
 
     try:
@@ -58,8 +56,8 @@ def generate_embedding(text):
         embedding = response.data[0].embedding
 
         logger.info(
-            "[CARD EMBEDDING] AI API response received. dimensions=%s",
-            len(embedding),
+            "Embedding response received",
+            extra={"event": "embedding.provider.completed", "dimensions": len(embedding)},
         )
 
         if len(embedding) != settings.AI_EMBEDDING_DIMENSIONS:
@@ -78,17 +76,15 @@ def create_card_embedding(card):
     from boards.models import CardEmbedding
 
     logger.info(
-        "[CARD EMBEDDING] Starting embedding creation. card_id=%s",
-        card.pk,
+        "Starting card embedding",
+        extra={"event": "embedding.started", "card_id": card.pk},
     )
 
     text = build_card_embedding_text(card)
 
     logger.info(
-        "[CARD EMBEDDING] Embedding text prepared. "
-        "card_id=%s text_length=%s",
-        card.pk,
-        len(text),
+        "Embedding text prepared",
+        extra={"event": "embedding.text.prepared", "card_id": card.pk, "text_length": len(text)},
     )
 
     vector = generate_embedding(text)
@@ -104,11 +100,8 @@ def create_card_embedding(card):
     )
 
     logger.info(
-        "[CARD EMBEDDING] Database operation completed. "
-        "card_id=%s created=%s dimensions=%s",
-        card.pk,
-        created,
-        len(embedding.embedding),
+        "Embedding database operation completed",
+        extra={"event": "embedding.saved", "card_id": card.pk, "embedding_created": created, "dimensions": len(embedding.embedding)},
     )
 
     return embedding

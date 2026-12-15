@@ -61,12 +61,12 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    "core.middleware.request_logging_middleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
-    "core.middleware.request_logging_middleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -273,7 +273,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "core.authentication.LoggingJWTAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
@@ -375,20 +375,13 @@ LOGGING = {
     },
 
     "formatters": {
-        "standard": {
-            "format": (
-                "%(asctime)s | %(levelname)s | "
-                "%(name)s | "
-                "request_id=%(request_id)s | "
-                "user_id=%(user_id)s | "
-                "%(message)s"
-            ),
-        },
+        "standard": {"()": "core.logging.JSONFormatter"},
     },
 
     "handlers": {
         "console": {
             "class": "logging.StreamHandler",
+            "stream": "ext://sys.stdout",
             "formatter": "standard",
             "filters": ["request_context"],
         },
@@ -397,6 +390,10 @@ LOGGING = {
     "root": {
         "handlers": ["console"],
         "level": env("DJANGO_LOG_LEVEL", default="INFO").upper(),
+    },
+    "loggers": {
+        "django": {"handlers": [], "propagate": True},
+        "django.server": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
 }
 

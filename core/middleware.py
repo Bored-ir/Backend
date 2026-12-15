@@ -21,11 +21,14 @@ def get_request_user_id(request):
     if user and getattr(user, "is_authenticated", False):
         return str(user.pk)
 
-    return "-"
+    return None
 
 
 def log_response(request, response, start_time):
     duration_ms = (time.perf_counter() - start_time) * 1000
+
+    if user_id_context.get() is None:
+        user_id_context.set(get_request_user_id(request))
 
     status_code = response.status_code
 
@@ -38,13 +41,14 @@ def log_response(request, response, start_time):
 
     logger.log(
         log_level,
-        "HTTP request completed | "
-        "method=%s | path=%s | "
-        "status_code=%s | duration_ms=%.2f",
-        request.method,
-        request.path_info,
-        status_code,
-        duration_ms,
+        "HTTP request completed",
+        extra={
+            "event": "http.request.completed",
+            "method": request.method,
+            "path": request.resolver_match.route if request.resolver_match else "[unresolved]",
+            "status_code": status_code,
+            "duration_ms": round(duration_ms, 2),
+        },
     )
 
     # Return the request ID to the client

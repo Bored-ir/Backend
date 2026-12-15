@@ -106,32 +106,23 @@ def advance_expired_board_sprints():
 )
 def generate_card_embedding_task(self, card_id):
     logger.info(
-        "[CARD EMBEDDING] Celery task started. "
-        "card_id=%s task_id=%s retry=%s",
-        card_id,
-        self.request.id,
-        self.request.retries,
+        "Card embedding task started",
+        extra={"event": "embedding.task.started", "card_id": card_id, "retry": self.request.retries},
     )
 
     try:
         card = Card.objects.get(pk=card_id)
 
         logger.info(
-            "[CARD EMBEDDING] Card loaded. "
-            "card_id=%s title=%r description_length=%s",
-            card.id,
-            card.title,
-            len(card.description or ""),
+            "Card loaded for embedding",
+            extra={"event": "embedding.card.loaded", "card_id": card.id, "description_length": len(card.description or "")},
         )
 
         embedding = create_card_embedding(card)
 
         logger.info(
-            "[CARD EMBEDDING] Embedding saved successfully. "
-            "card_id=%s dimensions=%s created_at=%s",
-            card_id,
-            len(embedding.embedding),
-            embedding.created_at,
+            "Embedding saved successfully",
+            extra={"event": "embedding.task.saved", "card_id": card_id, "dimensions": len(embedding.embedding), "created_at": embedding.created_at.isoformat()},
         )
 
         return {
@@ -143,10 +134,8 @@ def generate_card_embedding_task(self, card_id):
 
     except Exception:
         logger.exception(
-            "[CARD EMBEDDING] Task failed. "
-            "card_id=%s task_id=%s",
-            card_id,
-            self.request.id,
+            "Card embedding task failed",
+            extra={"event": "embedding.task.failed", "card_id": card_id},
         )
         raise
 
