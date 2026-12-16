@@ -8,7 +8,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from boards.models import Board
+from boards.models import Board, BoardMember
 from boards.services.board_export_service import (
     build_board_export,
     encode_board_export,
@@ -82,7 +82,10 @@ def export_board_json(request, board_id):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-    export_data = build_board_export(board, start_sprint, end_sprint)
+    include_activities = board.owner_id == request.user.pk or BoardMember.objects.filter(
+        board=board, user=request.user
+    ).exists()
+    export_data = build_board_export(board, start_sprint, end_sprint, include_activities=include_activities)
     response = HttpResponse(
         encode_board_export(export_data),
         content_type="application/json; charset=utf-8",

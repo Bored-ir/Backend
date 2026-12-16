@@ -3,8 +3,9 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from boards.models import BoardActivity
-from boards.services.board_service import BoardService
+from django.contrib.auth import get_user_model
+
+from boards.models import Board, BoardActivity, BoardMember
 from boards.serializers.activity_serializers import (
     BoardActivityPageSerializer,
     BoardActivitySerializer,
@@ -30,10 +31,13 @@ from boards.serializers.activity_serializers import (
 @permission_classes([IsAuthenticated])
 def board_activities(request, board_id):
 
-    board = BoardService.get_accessible_board(
-        user=request.user,
-        board_id=board_id,
-    )
+    board = Board.objects.filter(pk=board_id).first()
+    if board is None:
+        return Response({"detail": "Board not found."}, status=404)
+    if board.owner_id != request.user.pk and not BoardMember.objects.filter(
+        board=board, user=request.user
+    ).exists():
+        return Response({"detail": "You do not have access to this board."}, status=403)
 
     try:
         limit = int(request.query_params.get("limit", 50))
@@ -60,11 +64,14 @@ def board_activities(request, board_id):
 
     total_count = activities.count()
 
-    activities = activities[offset : offset + limit]
+    activities = list(activities[offset : offset + limit])
+    member_ids = [activity.target_id for activity in activities if activity.target_type == "member" and activity.target_id]
+    member_names = dict(get_user_model().objects.filter(pk__in=member_ids).values_list("pk", "display_name"))
 
     serializer = BoardActivitySerializer(
         activities,
         many=True,
+        context={"member_names": member_names},
     )
 
     return Response(
