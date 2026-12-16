@@ -41,6 +41,7 @@ def _unassign_member_from_board_cards(board, member, actor):
             field_name="assignee",
             old_value=old_names,
             new_value=new_names,
+            changes={"added": [], "removed": [member.display_name]},
         )
 
 
@@ -74,6 +75,7 @@ def _get_managed_board(request, board_id):
 )
 @api_view(["PATCH"])
 @permission_classes([IsAuthenticated])
+@transaction.atomic
 def update_board_member_role(request, board_id, member_id):
     board, error = _get_managed_board(request, board_id)
     if error:
@@ -108,6 +110,8 @@ def update_board_member_role(request, board_id, member_id):
             board=board,
             actor=request.user,
             action="board.member_role_changed",
+            target_type="member",
+            target_id=member.user_id,
             description=(
                 f"Changed {member.user.display_name}'s role "
                 f"from '{old_role}' to '{new_role}'."
@@ -186,6 +190,8 @@ def remove_board_member(request, board_id, member_id):
             board=board,
             actor=request.user,
             action="board.member_removed",
+            target_type="member",
+            target_id=member.user_id,
             description=f"Removed {member_name} from the board.",
             field_name="member",
             old_value=member_name,
@@ -242,6 +248,8 @@ def leave_board(request, board_id):
             board=board,
             actor=request.user,
             action="board.member_left",
+            target_type="member",
+            target_id=request.user.pk,
             description=f"{request.user.display_name} left the board.",
             field_name="member",
             old_value=request.user.display_name,
@@ -373,6 +381,8 @@ def accept_invitation(request, invitation_id):
             board=invitation.board,
             actor=request.user,
             action="board.member_joined",
+            target_type="member",
+            target_id=request.user.pk,
             description=(
                 f"{request.user.display_name} joined the board."
             ),
@@ -524,6 +534,8 @@ def accept_invite_link(request, token):
             board=invitation.board,
             actor=request.user,
             action="board.member_joined",
+            target_type="member",
+            target_id=request.user.pk,
             description=f"{request.user.display_name} joined the board.",
             new_value=request.user.display_name,
         )

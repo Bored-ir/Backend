@@ -4,6 +4,7 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db.models import Prefetch
 
 from boards.models import BoardList, Card, CardActivity, ChecklistItem, Comment
+from boards.services.activity_service import activity_description
 
 
 def _user_data(user):
@@ -87,9 +88,9 @@ def _card_data(card):
                 "id": activity.pk,
                 "action": activity.action,
                 "field_name": activity.field_name,
-                "old_value": activity.old_value,
-                "new_value": activity.new_value,
-                "description": activity.description,
+                "old_value": activity.details.get("old_value"),
+                "new_value": activity.details.get("new_value"),
+                "description": activity_description(activity.action, details=activity.details),
                 "created_at": activity.created_at,
                 "actor": _user_data(activity.actor),
             }
@@ -98,7 +99,7 @@ def _card_data(card):
     }
 
 
-def build_board_export(board, start_sprint, end_sprint):
+def build_board_export(board, start_sprint, end_sprint, include_activities=True):
     cards = (
         Card.objects.filter(board_id=board.pk)
         .select_related("created_by_user", "label_of_done", "board_list")
@@ -130,6 +131,8 @@ def build_board_export(board, start_sprint, end_sprint):
     cards_by_sprint_and_list = {}
     unassigned_by_list = {}
     for card in cards:
+        if not include_activities:
+            card.export_activities = []
         if card.sprint_number is None:
             unassigned_by_list.setdefault(card.board_list_id, []).append(_card_data(card))
         elif start_sprint <= card.sprint_number <= end_sprint:

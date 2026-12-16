@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.contrib.auth import get_user_model
 from django.db.models import Max
 from django.http import FileResponse
 from django.utils import timezone
@@ -247,15 +248,15 @@ def card_attachment_detail(request, attachment_id):
     if attachment.uploaded_by_id != request.user.pk and not is_admin:
         return Response({"detail": "You cannot delete this attachment."}, status=403)
 
-    ActivityService.log_card_event(
-        card=attachment.card,
-        actor=request.user,
-        action="card.attachment.deleted",
-        description=f"Deleted attachment '{attachment.original_name}' from card '{attachment.card.title}'.",
-        field_name="attachment",
-        old_value=attachment.original_name,
-    )
-    attachment.delete()
+    with transaction.atomic():
+        ActivityService.log_card_event(
+            card=attachment.card,
+            actor=request.user,
+            action="card.attachment.deleted",
+            description="Deleted an attachment.",
+            field_name="attachment",
+        )
+        attachment.delete()
     return Response(status=204)
 
 
@@ -667,15 +668,14 @@ def card_detail(request, card_id):
     # DELETE
     if request.method == "DELETE":
 
-        ActivityService.log_board(
-            board=board,
-            actor=request.user,
-            action="card.deleted",
-            description=(f"Deleted card '{card.title}' " f"(#{card.card_number})."),
-            old_value=card.title,
-        )
-
-        card.delete()
+        with transaction.atomic():
+            ActivityService.log_card_event(
+                card=card,
+                actor=request.user,
+                action="card.deleted",
+                description="Deleted a card.",
+            )
+            card.delete()
 
         return Response(status=204)
 
@@ -754,7 +754,7 @@ def card_detail(request, card_id):
             "description": locked_card.description,
             "priority": locked_card.priority,
             "assignee": sorted(locked_card.assignees.values_list("pk", flat=True)),
-            "board_list": locked_card.board_list.name,
+            "board_list": locked_card.board_list_id,
             "position": locked_card.position,
             "sprint_number": locked_card.sprint_number,
             "story_point": locked_card.story_point,
@@ -780,7 +780,7 @@ def card_detail(request, card_id):
             "description": updated.description,
             "priority": updated.priority,
             "assignee": sorted(updated.assignees.values_list("pk", flat=True)),
-            "board_list": updated.board_list.name,
+            "board_list": updated.board_list_id,
             "position": updated.position,
             "sprint_number": updated.sprint_number,
             "story_point": updated.story_point,
@@ -795,6 +795,10 @@ def card_detail(request, card_id):
             actor=request.user,
             old_values=old_values,
             new_values=new_values,
+            list_names={source_list.pk: source_list.name, destination_list.pk: destination_list.name},
+            assignee_names=dict(get_user_model().objects.filter(
+                pk__in=set(old_values["assignee"]) | set(new_values["assignee"])
+            ).values_list("pk", "display_name")),
         )
 
     return Response(CardSerializer(updated, context={"board": board}).data)
@@ -978,6 +982,8 @@ def board_card_labels(request, board_id):
             board=board,
             actor=request.user,
             action="board.label.created",
+            target_type="label",
+            target_id=label.pk,
             description=f"Created label '{label.name}'.",
             field_name="label",
             new_value=label.name,
@@ -1005,6 +1011,8 @@ def board_card_label_detail(request, board_id, label_id):
                 board=board,
                 actor=request.user,
                 action="board.label.deleted",
+                target_type="label",
+                target_id=label.pk,
                 description=f"Deleted label '{label.name}'.",
                 field_name="label",
                 old_value=label.name,
@@ -1031,6 +1039,8 @@ def board_card_label_detail(request, board_id, label_id):
                 board=board,
                 actor=request.user,
                 action="board.label.updated",
+                target_type="label",
+                target_id=label.pk,
                 description=f"Renamed label from '{old_name}' to '{label.name}'.",
                 field_name="label_name",
                 old_value=old_name,

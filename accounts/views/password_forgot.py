@@ -42,10 +42,8 @@ class ForgotPasswordView(CreateAPIView):
 
         try:
             send_otp_sms(phone, otp)
-        except Exception as e:
-            logger.error(
-                f"Failed to send forgot-password OTP to {phone}: {e}", exc_info=True
-            )
+        except Exception:
+            logger.exception("Failed to send password-reset OTP SMS", extra={"event": "otp.send.failed", "purpose": "forgot_password"})
             return Response(
                 {
                     "message": "There was a problem sending the OTP SMS. Please try again later."

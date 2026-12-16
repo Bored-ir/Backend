@@ -282,11 +282,7 @@ def notify_assignee_about_card_comment(sender, instance, created, raw=False, **k
 def remember_card_embedding_fields(sender, instance, **kwargs):
     if not instance.pk:
         instance._embedding_previous = None
-        logger.info(
-            "[CARD EMBEDDING] New card detected. "
-            "title=%r",
-            instance.title,
-        )
+        logger.debug("[CARD EMBEDDING] New card detected.")
         return
 
     instance._embedding_previous = (
@@ -308,8 +304,8 @@ def generate_embedding_when_card_changes(
 ):
     if raw:
         logger.info(
-            "[CARD EMBEDDING] Skipping raw save. card_id=%s",
-            instance.pk,
+            "Skipping embedding for raw save",
+            extra={"event": "embedding.raw_save.skipped", "card_id": instance.pk},
         )
         return
 
@@ -346,12 +342,8 @@ def generate_embedding_when_card_changes(
             reason = "no_embedding_fields_changed"
 
     logger.info(
-        "[CARD EMBEDDING] Signal triggered. "
-        "card_id=%s created=%s should_generate=%s reason=%s",
-        instance.pk,
-        created,
-        should_generate,
-        reason,
+        "Card embedding signal triggered",
+        extra={"event": "embedding.signal", "card_id": instance.pk, "card_created": created, "should_generate": should_generate, "reason": reason},
     )
 
     if not should_generate:
@@ -362,23 +354,21 @@ def generate_embedding_when_card_changes(
     def enqueue_embedding():
         try:
             logger.info(
-                "[CARD EMBEDDING] Sending task to Celery. card_id=%s",
-                card_id,
+                "Sending embedding task",
+                extra={"event": "embedding.task.sending", "card_id": card_id},
             )
 
             task_result = generate_card_embedding_task.delay(card_id)
 
             logger.info(
-                "[CARD EMBEDDING] Task queued successfully. "
-                "card_id=%s task_id=%s",
-                card_id,
-                task_result.id,
+                "Card embedding task queued",
+                extra={"event": "embedding.task.queued", "card_id": card_id, "queued_task_id": task_result.id},
             )
 
         except Exception:
             logger.exception(
-                "[CARD EMBEDDING] Failed to enqueue task. card_id=%s",
-                card_id,
+                "Failed to enqueue embedding task",
+                extra={"event": "embedding.task.enqueue_failed", "card_id": card_id},
             )
             raise
 

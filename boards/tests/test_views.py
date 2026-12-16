@@ -1,11 +1,13 @@
 import json
+from unittest.mock import patch
 
 import pytest
 
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from boards.models import BoardList, Card
+from boards.models import BoardActivity, BoardList, BoardMember, Card, CardActivity, CardLabel
+from boards.services.activity_service import ActivityService
 from boards.tests.factories import (
     BoardFactory,
     BoardMemberFactory,
@@ -693,6 +695,113 @@ class TestBoardListDetailAPI:
 
 class TestBoardActivitiesAPI:
 
+    def test_card_title_change_records_old_and_new_titles(self, authenticated_client, board):
+        board_list = BoardList.objects.create(board=board, name="Todo")
+        card = Card.objects.create(board=board, board_list=board_list, created_by_user=board.owner,
+                                   card_number=17, title="private new title")
+        ActivityService.log_card_update(card, board.owner, {"title": "private old title"},
+                                        {"title": card.title})
+        response = authenticated_client.get(reverse("boards:board-activities", kwargs={"board_id": board.pk}))
+        activity = response.data["results"][0]
+        assert activity["description"] == "Changed card title from 'private old title' to 'private new title'."
+        assert activity["old_value"] == "private old title"
+        assert activity["new_value"] == "private new title"
+
+    def test_card_update_captures_members_lists_labels_and_values(self, authenticated_client, board):
+        first_list = BoardList.objects.create(board=board, name="Todo")
+        second_list = BoardList.objects.create(board=board, name="Done")
+        previous_user = UserFactory(display_name="Sara")
+        next_user = UserFactory(display_name="Ali")
+        previous_label = CardLabel.objects.create(board=board, name="Bug", color="#ff0000")
+        next_label = CardLabel.objects.create(board=board, name="Feature", color="#00ff00")
+        BoardMemberFactory(board=board, user=previous_user)
+        BoardMemberFactory(board=board, user=next_user)
+        card = Card.objects.create(board=board, board_list=first_list, created_by_user=board.owner,
+                                   card_number=1, title="Fix login", priority="low")
+        card.assignees.add(previous_user)
+        card.labels.add(previous_label)
+        response = authenticated_client.patch(
+            reverse("boards:card-detail", kwargs={"card_id": card.pk}),
+            {"title": "Fix signup", "board_list_id": second_list.pk, "priority": "high",
+             "assignee_ids": [next_user.pk], "label_ids": [next_label.pk]}, format="json",
+        )
+        assert response.status_code == 200, response.data
+        activities = {item.action: item for item in BoardActivity.objects.filter(board=board)}
+        from boards.services.activity_service import activity_description
+        descriptions = {action: activity_description(action, details=item.details) for action, item in activities.items()}
+        assert descriptions["card.updated.title"] == "Changed card title from 'Fix login' to 'Fix signup'."
+        assert descriptions["card.updated.priority"] == "Changed the priority of card 'Fix signup' from 'low' to 'high'."
+        assert descriptions["card.moved"] == "Moved card 'Fix signup' from list 'Todo' to 'Done'."
+        assert "added Ali" in descriptions["card.updated.assignee"]
+        assert "removed Sara" in descriptions["card.updated.assignee"]
+        assert "added Feature" in descriptions["card.updated.labels"]
+        assert "removed Bug" in descriptions["card.updated.labels"]
+
+    def test_card_title_snapshot_survives_rename_and_deletion(self, authenticated_client, board):
+        board_list = BoardList.objects.create(board=board, name="Todo")
+        card = Card.objects.create(board=board, board_list=board_list, created_by_user=board.owner,
+                                   card_number=1, title="Original")
+        ActivityService.log_card_event(card, board.owner, "card.created", "ignored")
+        card.title = "Renamed"
+        card.save(update_fields=["title"])
+        card.delete()
+        response = authenticated_client.get(reverse("boards:board-activities", kwargs={"board_id": board.pk}))
+        assert response.data["results"][0]["description"] == "Created card 'Original'."
+
+    def test_removed_member_name_is_shown_when_account_exists(self, authenticated_client, board):
+        member = UserFactory(display_name="Sara")
+        ActivityService.log_board(board, board.owner, "board.member_removed", "ignored",
+                                  target_type="member", target_id=member.pk)
+        response = authenticated_client.get(reverse("boards:board-activities", kwargs={"board_id": board.pk}))
+        assert response.data["results"][0]["description"] == "Removed Sara from the board."
+
+    def test_missing_card_has_safe_generic_description(self, authenticated_client, board):
+        BoardActivity.objects.create(board=board, actor=board.owner, action="card.updated.title",
+                                     target_type="card", target_id=99999999)
+        response = authenticated_client.get(reverse("boards:board-activities", kwargs={"board_id": board.pk}))
+        assert response.data["results"][0]["description"] == "Updated the card's title."
+
+    def test_card_delete_rolls_back_activity_if_delete_fails(self, authenticated_client, board):
+        board_list = BoardList.objects.create(board=board, name="Todo")
+        card = Card.objects.create(board=board, board_list=board_list, created_by_user=board.owner,
+                                   card_number=1, title="Card")
+        with patch.object(Card, "delete", side_effect=RuntimeError("failure")):
+            with pytest.raises(RuntimeError):
+                authenticated_client.delete(reverse("boards:card-detail", kwargs={"card_id": card.pk}))
+        assert Card.objects.filter(pk=card.pk).exists()
+        assert not BoardActivity.objects.filter(board=board, action="card.deleted").exists()
+        assert not CardActivity.objects.filter(card=card, action="card.deleted").exists()
+
+    @pytest.mark.parametrize("is_public", [True, False])
+    @pytest.mark.parametrize("role", [BoardMember.Role.ADMIN, BoardMember.Role.OBSERVER])
+    def test_members_can_see_sanitized_history(self, api_client, board, is_public, role):
+        board.is_public = is_public
+        board.save(update_fields=["is_public"])
+        member = BoardMemberFactory(board=board, role=role)
+        BoardActivity.objects.create(
+            board=board, actor=board.owner, action="board.updated.is_public",
+            description="private secret", old_value="private secret", new_value="private secret",
+        )
+        api_client.force_authenticate(user=member.user)
+        response = api_client.get(reverse("boards:board-activities", kwargs={"board_id": board.pk}))
+        assert response.status_code == 200
+        activity = response.data["results"][0]
+        assert activity["description"] == "Updated the board's visibility."
+        assert activity["old_value"] is None and activity["new_value"] is None
+        assert "private secret" not in str(response.data)
+
+    @pytest.mark.parametrize("is_public", [True, False])
+    def test_outsiders_cannot_see_history(self, api_client, board, is_public):
+        board.is_public = is_public
+        board.save(update_fields=["is_public"])
+        api_client.force_authenticate(user=UserFactory())
+        response = api_client.get(reverse("boards:board-activities", kwargs={"board_id": board.pk}))
+        assert response.status_code == 403
+
+    def test_missing_board_returns_404(self, authenticated_client):
+        response = authenticated_client.get(reverse("boards:board-activities", kwargs={"board_id": 99999999}))
+        assert response.status_code == 404
+
     def test_requires_authentication(
         self,
         api_client,
@@ -939,6 +1048,25 @@ class TestBoardListWorkflowAPI:
 # =========================================================
 
 class TestBoardJSONExportAPI:
+
+    @pytest.mark.parametrize("is_member", [True, False])
+    def test_public_export_protects_activity(self, api_client, board, is_member):
+        board.is_public = True
+        board.save(update_fields=["is_public"])
+        board_list = BoardList.objects.create(board=board, name="Todo")
+        card = Card.objects.create(board=board, board_list=board_list, created_by_user=board.owner,
+                                   card_number=1, title="Card", sprint_number=1)
+        CardActivity.objects.create(card=card, actor=board.owner, action="card.comment.deleted",
+                                    description="old secret", old_value="old secret")
+        user = UserFactory()
+        if is_member:
+            BoardMemberFactory(board=board, user=user)
+        api_client.force_authenticate(user=user)
+        response = api_client.get(self.export_url(board))
+        assert response.status_code == 200
+        activities = json.loads(response.content)["sprints"][0]["lists"][0]["cards"][0]["activities"]
+        assert len(activities) == int(is_member)
+        assert b"old secret" not in response.content
 
     def export_url(self, board):
         return reverse("boards:board-export-json", kwargs={"board_id": board.pk})

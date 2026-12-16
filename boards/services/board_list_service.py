@@ -683,6 +683,8 @@ class BoardListService:
             board=board,
             actor=user,
             action="list.created",
+            target_type="list",
+            target_id=board_list.pk,
             description=f"Created list '{board_list.name}'.",
             new_value=board_list.name,
         )
@@ -838,6 +840,8 @@ class BoardListService:
                 board=board,
                 actor=user,
                 action="list.updated.name",
+                target_type="list",
+                target_id=board_list.pk,
                 description=(
                     f"Changed list name from "
                     f"'{old_name}' to '{new_name}'."
@@ -953,6 +957,8 @@ class BoardListService:
             board=board,
             actor=user,
             action="list.deleted",
+            target_type="list",
+            target_id=board_list.pk,
             description=(
                 f"Deleted list '{board_list.name}' "
                 f"and its {board_list.cards.count()} cards."

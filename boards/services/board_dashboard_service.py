@@ -29,9 +29,8 @@ class BoardDashboardService:
         start_time = perf_counter()
 
         logger.info(
-            "Board dashboard started | user_id=%s | access=%s",
-            user.pk,
-            access,
+            "Board dashboard started",
+            extra={"event": "dashboard.started", "access": access},
         )
 
         try:
@@ -125,11 +124,8 @@ class BoardDashboardService:
             duration_ms = (perf_counter() - start_time) * 1000
 
             logger.info(
-                "Board dashboard completed | "
-                "user_id=%s | board_count=%s | duration_ms=%.2f",
-                user.pk,
-                total_board_count,
-                duration_ms,
+                "Board dashboard completed",
+                extra={"event": "dashboard.completed", "board_count": total_board_count, "duration_ms": round(duration_ms, 2)},
             )
 
             return result
@@ -138,10 +134,8 @@ class BoardDashboardService:
             duration_ms = (perf_counter() - start_time) * 1000
 
             logger.exception(
-                "Board dashboard failed | "
-                "user_id=%s | duration_ms=%.2f",
-                user.pk,
-                duration_ms,
+                "Board dashboard failed",
+                extra={"event": "dashboard.failed", "duration_ms": round(duration_ms, 2)},
             )
 
             raise

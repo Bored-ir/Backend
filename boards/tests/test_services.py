@@ -19,7 +19,7 @@ from boards.models import (
     CardActivity,
     Workspace,
 )
-from boards.services.activity_service import ActivityService
+from boards.services.activity_service import ActivityService, activity_description, activity_details
 from boards.services.board_dashboard_service import BoardDashboardService
 from boards.services.board_export_service import build_board_export, encode_board_export
 from boards.services.board_list_service import BoardListService
@@ -98,13 +98,72 @@ def create_board_card(board, board_list, user, card_number, **fields):
 
 class TestActivityService:
 
+    @pytest.mark.parametrize("action,old,new,title,expected", [
+        ("board.updated.name", "Old", "New", None, "Changed the name of the board from 'Old' to 'New'."),
+        ("board.updated.category", "Work", "Personal", None, "Changed the category of the board from 'Work' to 'Personal'."),
+        ("board.updated.sprint_duration_days", 7, 14, None, "Changed the sprint duration of the board from '7' to '14'."),
+        ("board.updated.sprint_started_at", "2026-01-01", "2026-01-02", None, "Changed the sprint start date of the board from '2026-01-01' to '2026-01-02'."),
+        ("board.updated.current_sprint_number", 1, 2, None, "Changed the current sprint of the board from '1' to '2'."),
+        ("list.created", "", "Todo", None, "Created list 'Todo'."),
+        ("list.updated.name", "Todo", "Done", None, "Renamed list from 'Todo' to 'Done'."),
+        ("list.deleted", "Todo", "", None, "Deleted list 'Todo'."),
+        ("board.label.created", "", "Bug", None, "Created label 'Bug'."),
+        ("board.label.updated", "Bug", "Feature", None, "Renamed label from 'Bug' to 'Feature'."),
+        ("board.label.deleted", "Bug", "", None, "Deleted label 'Bug'."),
+        ("card.moved", "Todo", "Done", "Fix login", "Moved card 'Fix login' from list 'Todo' to 'Done'."),
+        ("card.updated.story_point", 2, 5, "Fix login", "Changed the story points of card 'Fix login' from '2' to '5'."),
+        ("card.updated.sprint_number", 1, 2, "Fix login", "Changed the sprint of card 'Fix login' from '1' to '2'."),
+        ("card.updated.due_date", None, "2026-12-18", "Fix login", "Changed the due date of card 'Fix login' from 'not set' to '2026-12-18'."),
+        ("card.updated.is_completed", False, True, "Fix login", "Completed card 'Fix login'."),
+        ("card.updated.is_completed", True, False, "Fix login", "Reopened card 'Fix login'."),
+        ("card.updated.is_archived", False, True, "Fix login", "Archived card 'Fix login'."),
+        ("card.updated.is_archived", True, False, "Fix login", "Restored card 'Fix login'."),
+        ("card.checklist.item.updated.content", "Before", "After", "Fix login", "Changed a checklist item on card 'Fix login' from 'Before' to 'After'."),
+    ])
+    def test_approved_event_descriptions(self, action, old, new, title, expected):
+        details = activity_details(action, old, new, title)
+        assert activity_description(action, details=details) == expected
+
+    def test_private_comment_and_descriptions_are_not_stored(self, board, users):
+        board_list = BoardList.objects.create(board=board, name="Todo")
+        card = create_board_card(board, board_list, users["owner"], 1)
+        ActivityService.log_card_event(card, users["owner"], "card.comment.updated", "ignored",
+                                       old_value="private old comment", new_value="private new comment")
+        activity = BoardActivity.objects.get(board=board)
+        assert activity.details == {"card_title": card.title}
+        assert "private" not in activity.description
+
+    def test_history_survives_card_and_board_deletion(self, board, users):
+        board_list = BoardList.objects.create(board=board, name="Todo")
+        card = create_board_card(board, board_list, users["owner"], 1)
+        card_id, board_id = card.pk, board.pk
+        ActivityService.log_card_event(card, users["owner"], "card.created", "ignored", new_value="secret")
+        board_activity = BoardActivity.objects.get(board=board)
+        card_activity = CardActivity.objects.get(card=card)
+        assert board_activity.target_type == "card" and board_activity.target_id == card_id
+        assert board_activity.new_value == card_activity.new_value == ""
+        card.delete()
+        card_activity.refresh_from_db()
+        assert card_activity.card_id is None and card_activity.card_identifier == card_id
+        board.delete()
+        board_activity.refresh_from_db()
+        assert board_activity.board_id is None and board_activity.board_identifier == board_id
+
+    def test_card_event_rolls_back_if_second_record_fails(self, board, users):
+        board_list = BoardList.objects.create(board=board, name="Todo")
+        card = create_board_card(board, board_list, users["owner"], 1)
+        with patch.object(ActivityService, "log_card", side_effect=RuntimeError("failure")):
+            with pytest.raises(RuntimeError):
+                ActivityService.log_card_event(card, users["owner"], "card.created", "ignored")
+        assert not BoardActivity.objects.filter(board=board).exists()
+
     @patch("boards.services.activity_service.BoardActivity.objects.create")
     def test_log_board_creates_activity(self, mock_create, board, users):
         ActivityService.log_board(
             board=board,
             actor=users["owner"],
             action="board.created",
-            description="Created board",
+            description="Created the board.",
             field_name="name",
             old_value=None,
             new_value="Backend Project",
@@ -114,10 +173,14 @@ class TestActivityService:
             board=board,
             actor=users["owner"],
             action="board.created",
-            description="Created board",
+            description="Created the board.",
             field_name="name",
             old_value="",
-            new_value="Backend Project",
+            new_value="",
+            board_identifier=board.pk,
+            target_type="",
+            target_id=None,
+            details={},
         )
 
     @patch("boards.services.activity_service.CardActivity.objects.create")
@@ -126,13 +189,13 @@ class TestActivityService:
         mock_create,
         users,
     ):
-        card = SimpleNamespace()
+        card = SimpleNamespace(pk=1)
 
         ActivityService.log_card(
             card=card,
             actor=users["owner"],
             action="card.updated.priority",
-            description="Changed priority",
+            description="Changed the priority of the card from '1' to '2'.",
             old_value=1,
             new_value=2,
         )
@@ -141,10 +204,12 @@ class TestActivityService:
             card=card,
             actor=users["owner"],
             action="card.updated.priority",
-            description="Changed priority",
+            description="Changed the priority of the card from '1' to '2'.",
             field_name="",
-            old_value="1",
-            new_value="2",
+            old_value="",
+            new_value="",
+            card_identifier=1,
+            details={"old_value": 1, "new_value": 2},
         )
 
     @patch.object(ActivityService, "log_card")
@@ -159,6 +224,7 @@ class TestActivityService:
         card = SimpleNamespace(
             board=board,
             title="Test card",
+            pk=1,
         )
 
         ActivityService.log_card_event(
@@ -235,8 +301,7 @@ class TestActivityService:
 
         assert kwargs["action"] == "card.moved"
         assert kwargs["field_name"] == "board_list"
-        assert "TODO" in kwargs["description"]
-        assert "DONE" in kwargs["description"]
+        assert kwargs["description"] == "Moved a card to another list."
 
 
 # =========================================================

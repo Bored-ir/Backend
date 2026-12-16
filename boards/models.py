@@ -3,6 +3,7 @@ from pathlib import PurePosixPath
 from uuid import uuid4
 
 from django.conf import settings
+from django.core.serializers.json import DjangoJSONEncoder
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
@@ -536,9 +537,11 @@ class CardLabel(models.Model):
 class CardActivity(models.Model):
     card = models.ForeignKey(
         Card,
-        on_delete=models.CASCADE,
+        on_delete=models.SET_NULL,
+        null=True,
         related_name="activities",
     )
+    card_identifier = models.PositiveBigIntegerField(null=True, blank=True)
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -551,6 +554,7 @@ class CardActivity(models.Model):
     old_value = models.TextField(blank=True)
     new_value = models.TextField(blank=True)
     description = models.TextField(blank=True)
+    details = models.JSONField(default=dict, blank=True, encoder=DjangoJSONEncoder)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -563,9 +567,13 @@ class CardActivity(models.Model):
 class BoardActivity(models.Model):
     board = models.ForeignKey(
         Board,
-        on_delete=models.CASCADE,
+        on_delete=models.SET_NULL,
+        null=True,
         related_name="activities",
     )
+    board_identifier = models.PositiveBigIntegerField(null=True, blank=True)
+    target_type = models.CharField(max_length=32, blank=True)
+    target_id = models.PositiveBigIntegerField(null=True, blank=True)
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -578,6 +586,7 @@ class BoardActivity(models.Model):
     old_value = models.TextField(blank=True)
     new_value = models.TextField(blank=True)
     description = models.TextField(blank=True)
+    details = models.JSONField(default=dict, blank=True, encoder=DjangoJSONEncoder)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

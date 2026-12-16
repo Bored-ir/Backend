@@ -64,10 +64,8 @@ class SemanticSearchService:
 
         if not math.isfinite(value) or not 0 < value <= 1:
             logger.warning(
-                "[SEMANTIC SEARCH] Invalid result percentage: %r. "
-                "Using default=%s",
-                value,
-                cls.RESULT_PERCENTAGE,
+                "Invalid result percentage",
+                extra={"event": "search.invalid_percentage", "value": value, "default_value": cls.RESULT_PERCENTAGE},
             )
             return cls.RESULT_PERCENTAGE
 
@@ -95,10 +93,8 @@ class SemanticSearchService:
 
         if not math.isfinite(value) or not -1.0 <= value <= 1.0:
             logger.warning(
-                "[SEMANTIC SEARCH] Invalid minimum similarity: %r. "
-                "Using default=%s",
-                value,
-                cls.DEFAULT_MIN_SIMILARITY,
+                "Invalid minimum similarity",
+                extra={"event": "search.invalid_similarity", "value": value, "default_value": cls.DEFAULT_MIN_SIMILARITY},
             )
             return cls.DEFAULT_MIN_SIMILARITY
 
@@ -209,9 +205,8 @@ class SemanticSearchService:
             )
 
         logger.info(
-            "[SEMANTIC SEARCH] Generating query embedding. "
-            "query_length=%s",
-            len(query),
+            "Generating query embedding",
+            extra={"event": "search.embedding.started", "query_length": len(query)},
         )
 
         try:
@@ -246,10 +241,8 @@ class SemanticSearchService:
             and len(vector) != expected_dimensions
         ):
             logger.error(
-                "[SEMANTIC SEARCH] Query embedding dimension mismatch. "
-                "expected=%s actual=%s",
-                expected_dimensions,
-                len(vector),
+                "Query embedding dimension mismatch",
+                extra={"event": "search.embedding.dimension_mismatch", "expected": expected_dimensions, "actual": len(vector)},
             )
 
             raise SemanticSearchUnavailable(
@@ -257,9 +250,8 @@ class SemanticSearchService:
             )
 
         logger.info(
-            "[SEMANTIC SEARCH] Query embedding generated. "
-            "dimensions=%s",
-            len(vector),
+            "Query embedding generated",
+            extra={"event": "search.embedding.completed", "dimensions": len(vector)},
         )
 
         return vector
@@ -356,10 +348,8 @@ class SemanticSearchService:
         )
 
         logger.info(
-            "[SEMANTIC SEARCH] Retrieving board embeddings. "
-            "board_id=%s model=%s",
-            board_id,
-            model_name,
+            "Retrieving board embeddings",
+            extra={"event": "search.embeddings.retrieving", "board_id": board_id, "model": model_name},
         )
 
         return embeddings_queryset
@@ -419,11 +409,8 @@ class SemanticSearchService:
         model_name = cls._get_embedding_model()
 
         logger.info(
-            "[SEMANTIC SEARCH] Starting search. "
-            "board_id=%s percentage=%s min_similarity=%s",
-            board_id,
-            result_percentage,
-            min_similarity,
+            "Starting semantic search",
+            extra={"event": "search.started", "board_id": board_id, "percentage": result_percentage, "min_similarity": min_similarity},
         )
 
         # -------------------------------------------------
@@ -513,24 +500,14 @@ class SemanticSearchService:
         ]
 
         logger.info(
-            "[SEMANTIC SEARCH] Similarity calculation completed. "
-            "board_id=%s valid=%s invalid=%s incompatible=%s "
-            "matching=%s percentage=%s selected=%s",
-            board_id,
-            valid_embeddings,
-            invalid_embeddings,
-            incompatible_embeddings,
-            matching_count,
-            result_percentage,
-            len(ranked_card_ids),
+            "Similarity calculation completed",
+            extra={"event": "search.similarity.completed", "board_id": board_id, "valid": valid_embeddings, "invalid": invalid_embeddings, "incompatible": incompatible_embeddings, "matching": matching_count, "percentage": result_percentage, "selected": len(ranked_card_ids)},
         )
 
         if not ranked_card_ids:
             logger.info(
-                "[SEMANTIC SEARCH] No cards selected. "
-                "board_id=%s matching=%s",
-                board_id,
-                matching_count,
+                "No cards selected",
+                extra={"event": "search.no_results", "board_id": board_id, "matching": matching_count},
             )
 
             return []
@@ -570,11 +547,8 @@ class SemanticSearchService:
         ]
 
         logger.info(
-            "[SEMANTIC SEARCH] Search completed successfully. "
-            "board_id=%s matching=%s returned=%s",
-            board_id,
-            matching_count,
-            len(results),
+            "Semantic search completed",
+            extra={"event": "search.completed", "board_id": board_id, "matching": matching_count, "returned": len(results)},
         )
 
         return results

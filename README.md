@@ -460,3 +460,25 @@ Open Swagger:
 8. Send a request from Swagger and inspect execution when the breakpoint is reached.
 
 For normal API exploration, you only need Docker Compose and the Swagger URL. VS Code and the debugger are optional and are needed when you want to inspect or troubleshoot the backend code.
+
+## Board activity
+
+Board activity is a separate history available to the board owner and members through
+`GET /api/boards/{board_id}/activities/`, including for public boards. Activity
+descriptions are generated from action codes and event snapshots. Approved values,
+including names, card titles, checklist item text, and selected old and new values,
+are retained in activity history and returned in the API and card activity export.
+Comment text and board and card descriptions are not retained in new activity snapshots.
+Historical legacy values remain in the database but are suppressed in these outputs. The response
+includes `target_type` and `target_id` when the target is known; older records may not
+have these fields populated. Public board exports omit card activity for nonmembers.
+New card activities include the card title at the time of the event. Older activities
+without a snapshot use a generic description; member display names may reflect later changes.
+Activity records are retained after board or card deletion, but deleted boards have no
+activity API. Apply the Django migrations before deploying this change.
+
+## Application logging
+
+Application logs are JSON lines on stdout. Set `DJANGO_LOG_LEVEL` (default `INFO`) to control verbosity. Each record includes a UTC timestamp, level, logger, request ID, user ID and Celery task ID where available. HTTP completion records include a route template, status and duration. The server generates the request ID and returns it in `X-Request-ID`; client-supplied IDs are not trusted. Tasks published during a request carry its ID, while scheduled tasks have no request ID.
+
+Do not log request bodies, credentials, OTPs, tokens, phone numbers or private card content. Sensitive structured field names and common secret patterns are redacted as a safeguard; arbitrary free text cannot be guaranteed safe. Exception logs contain the exception type and stack locations, but omit exception messages and source lines. Existing Celery Compose loglevel flags remain unchanged; application logging uses `DJANGO_LOG_LEVEL`.

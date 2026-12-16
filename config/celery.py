@@ -7,6 +7,7 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 app = Celery("config")
 app.config_from_object("django.conf:settings", namespace="CELERY")
 app.autodiscover_tasks()
+
 import os
 
 from celery import Celery
@@ -50,3 +51,5 @@ app.config_from_object("django.conf:settings", namespace="CELERY")
 
 # Automatically discover tasks.py files in installed Django apps.
 app.autodiscover_tasks()
+
+from core import celery_logging
