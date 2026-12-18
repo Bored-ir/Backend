@@ -17,8 +17,12 @@ class RegisterResponseSerializer(serializers.Serializer):
 
 
 class CaptchaResponseSerializer(serializers.Serializer):
-    captcha_key = serializers.CharField()
-    captcha_image = serializers.URLField()
+    provider = serializers.ChoiceField(choices=["local", "turnstile"])
+    # Local provider fields
+    captcha_key = serializers.CharField(required=False)
+    captcha_image = serializers.URLField(required=False)
+    # External provider fields
+    site_key = serializers.CharField(required=False)
 
 
 class TokenRefreshResponseSerializer(serializers.Serializer):

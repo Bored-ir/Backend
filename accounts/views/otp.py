@@ -36,12 +36,22 @@ class SendOTPView(CreateAPIView):
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        captcha_valid = CaptchaService.verify_and_consume(
-            captcha_key=serializer.validated_data["captcha_key"],
-            captcha_value=serializer.validated_data["captcha_value"],
+        verification = CaptchaService.verify(
+            captcha_key=serializer.validated_data.get("captcha_key"),
+            captcha_value=serializer.validated_data.get("captcha_value"),
+            captcha_token=serializer.validated_data.get("captcha_token"),
         )
 
-        if not captcha_valid:
+        if verification.provider_unavailable:
+            return Response(
+                {
+                    "message": "The CAPTCHA service is temporarily unavailable. Please try again.",
+                    "fallback_provider": "local",
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        if not verification.valid:
             raise ValidationError({
                 "captcha_value": "The security code is incorrect, or it has expired."
             })
