@@ -356,6 +356,30 @@ CAPTCHA_FILTER_FUNCTIONS = ("captcha.helpers.post_smooth",)
 CAPTCHA_TEST_MODE = False
 
 # ---------------------------------------------------------------------
+# CAPTCHA provider configuration
+# ---------------------------------------------------------------------
+
+# Active provider: "local" (django-simple-captcha) or "turnstile" (Cloudflare).
+CAPTCHA_PROVIDER = env("CAPTCHA_PROVIDER", default="local")
+
+TURNSTILE_SITE_KEY = env("TURNSTILE_SITE_KEY", default="")
+TURNSTILE_SECRET_KEY = env("TURNSTILE_SECRET_KEY", default="")
+TURNSTILE_VERIFY_URL = env(
+    "TURNSTILE_VERIFY_URL",
+    default="https://challenges.cloudflare.com/turnstile/v0/siteverify",
+)
+TURNSTILE_TIMEOUT_SECONDS = env.float("TURNSTILE_TIMEOUT_SECONDS", default=5.0)
+
+# When the external provider is unreachable, fall back to the local captcha.
+CAPTCHA_FALLBACK_TO_LOCAL = env.bool("CAPTCHA_FALLBACK_TO_LOCAL", default=True)
+
+# How long the circuit breaker keeps routing new challenges to the local captcha
+# after the external provider reports an outage.
+CAPTCHA_PROVIDER_OUTAGE_SECONDS = env.int(
+    "CAPTCHA_PROVIDER_OUTAGE_SECONDS", default=60
+)
+
+# ---------------------------------------------------------------------
 # Logging configuration
 # ---------------------------------------------------------------------
 
