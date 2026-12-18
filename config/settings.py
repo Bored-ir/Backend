@@ -33,9 +33,11 @@ DEBUG = env.bool("DEBUG", default=False)
 
 ALLOWED_HOSTS = ["*"]
 
-CSRF_TRUSTED_ORIGINS = [
-    "https://api.karboard.fpna.ir",
-    "https://karboard.fpna.ir",
+FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:3000")
+BACKEND_URL = env("BACKEND_URL", default="http://localhost:8000")
+
+CORS_ALLOWED_ORIGINS = [
+    FRONTEND_URL,
 ]
 # ---------------------------------------------------------------------
 # Application definition
@@ -58,9 +60,11 @@ INSTALLED_APPS = [
     "retrospectives",
     "core",
     "captcha",
+    "corsheaders",
 ]
 
 MIDDLEWARE = [
+    "corsheaders.middleware.CorsMiddleware",
     "core.middleware.request_logging_middleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
