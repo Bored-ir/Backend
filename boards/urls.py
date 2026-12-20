@@ -68,6 +68,14 @@ from boards.views.workspace_view import (
 from boards.views.recent_view import recent_api
 from boards.views.activity_views import board_activities
 from boards.views.export_views import export_board_json
+from boards.views.imported_card_views import (
+    board_my_role,
+    import_template_csv,
+    imported_cards,
+    import_cards_csv,
+    imported_card_detail,
+    transfer_imported_cards,
+)
 
 
 app_name = "boards"
@@ -83,6 +91,46 @@ urlpatterns = [
         "<int:board_id>/export/json/",
         export_board_json,
         name="board-export-json",
+    ),
+
+    # =====================================================
+    # CSV TO CARD
+    # =====================================================
+
+    path(
+        "import/template/",
+        import_template_csv,
+        name="import-template",
+    ),
+
+    path(
+        "imported-cards/<int:imported_card_id>/",
+        imported_card_detail,
+        name="imported-card-detail",
+    ),
+
+    path(
+        "<int:board_id>/my-role/",
+        board_my_role,
+        name="board-my-role",
+    ),
+
+    path(
+        "<int:board_id>/imported-cards/import/",
+        import_cards_csv,
+        name="imported-cards-import",
+    ),
+
+    path(
+        "<int:board_id>/imported-cards/transfer/",
+        transfer_imported_cards,
+        name="imported-cards-transfer",
+    ),
+
+    path(
+        "<int:board_id>/imported-cards/",
+        imported_cards,
+        name="imported-cards",
     ),
 
     # =====================================================
