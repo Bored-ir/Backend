@@ -1,7 +1,25 @@
 
 # syntax=docker/dockerfile:1
 
-FROM python:3.12-slim
+FROM python:3.12-slim AS dependencies
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_NO_INDEX=1
+
+WORKDIR /build
+
+# Install dependencies from the local wheelhouse so builds remain offline.
+COPY requirements.txt /build/requirements.txt
+COPY wheelhouse/ /wheelhouse/
+
+RUN python -m pip install --no-cache-dir --prefix=/install \
+        --no-index \
+        --find-links=/wheelhouse \
+        -r /build/requirements.txt
+
+FROM python:3.12-slim AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -10,16 +28,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Copy dependency definitions and local packages.
-COPY requirements.txt /app/requirements.txt
-COPY wheelhouse/ /wheelhouse/
+# Keep installed packages and console scripts, without the wheel archives.
+COPY --from=dependencies /install/ /usr/local/
 
-# Install exclusively from the local wheelhouse.
-RUN python -m pip install \
-        --no-index \
-        --find-links=/wheelhouse \
-        -r /app/requirements.txt \
-    && useradd --create-home --uid 10001 appuser
+RUN useradd --create-home --uid 10001 appuser
 
 # Copy the application.
 COPY --chown=appuser:appuser . /app/

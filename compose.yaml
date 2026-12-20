@@ -1,5 +1,5 @@
-
 x-app: &app
+  image: karboard:latest
   build:
     context: .
     dockerfile: Dockerfile
@@ -109,6 +109,8 @@ services:
 
   test:
     <<: *app
+    # Match the host ownership of the bind-mounted coverage report directory.
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     environment:
       DJANGO_SETTINGS_MODULE: config.test_settings
       COVERAGE_FILE: /tmp/karboard-coverage
