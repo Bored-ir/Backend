@@ -28,6 +28,8 @@ jobs:
       POSTGRES_DB: karboard_test
       POSTGRES_USER: karboard_user
       POSTGRES_PASSWORD: ci_test_password
+      HOST_UID: 10001
+      HOST_GID: 10001
 
       # Use the CI Compose configuration.
       COMPOSE_FILE: compose.yaml:compose.ci.yaml
