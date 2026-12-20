@@ -1,5 +1,7 @@
 # KarBoard Backend
 
+Architecture decisions and the required system diagrams and workflows are documented in [docs/software-architecture.md](docs/software-architecture.md) and [docs/sequence-diagrams.md](docs/sequence-diagrams.md).
+
 Django REST API backend for KarBoard, running with Docker Compose.
 
 This repository provides a ready-to-use development environment for running the backend, exploring its APIs through Swagger UI, and debugging Django code directly from Visual Studio Code.
