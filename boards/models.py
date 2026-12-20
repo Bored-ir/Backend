@@ -534,6 +534,53 @@ class CardLabel(models.Model):
         return f"{self.board.name} - {self.name}"
 
 
+class ImportedCard(models.Model):
+    """Staging record for a card extracted from an uploaded CSV file.
+
+    Imported cards belong to a board but not to any board list. They hold the
+    parsed CSV values (labels are stored by name so missing labels are only
+    created when the card is actually transferred into a list) until an
+    owner/admin moves them into a real list, at which point a ``Card`` is
+    created and the staging row is removed.
+    """
+
+    board = models.ForeignKey(
+        Board,
+        on_delete=models.CASCADE,
+        related_name="imported_cards",
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="created_imported_cards",
+    )
+    title = models.CharField(max_length=255)
+    description = models.TextField(blank=True)
+    priority = models.CharField(
+        max_length=10,
+        choices=Card.Priority.choices,
+        default=Card.Priority.MEDIUM,
+    )
+    story_point = models.PositiveIntegerField(null=True, blank=True)
+    due_date = models.DateTimeField(null=True, blank=True)
+    label_names = models.JSONField(default=list, blank=True)
+    checklist_items = models.JSONField(default=list, blank=True)
+    assignees = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        blank=True,
+        related_name="assigned_imported_cards",
+    )
+    position = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["position", "id"]
+
+    def __str__(self):
+        return self.title
+
+
 class CardActivity(models.Model):
     card = models.ForeignKey(
         Card,
