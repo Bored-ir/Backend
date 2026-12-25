@@ -151,6 +151,36 @@ def build_health_report():
     }
 
 
+def build_readiness_report():
+    """Check dependencies required for the web app to serve requests."""
+    checks = {
+        "database": check_database(),
+        "redis": check_redis(),
+    }
+
+    healthy = all(
+        check.get("status") == "healthy"
+        for check in checks.values()
+    )
+
+    return {
+        "status": "healthy" if healthy else "unhealthy",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "checks": checks,
+    }
+
+
+def health_report_response(report):
+    return Response(
+        report,
+        status=(
+            status.HTTP_200_OK
+            if report["status"] == "healthy"
+            else status.HTTP_503_SERVICE_UNAVAILABLE
+        ),
+    )
+
+
 @extend_schema(
     tags=["Health"],
     summary="Check service health",
@@ -162,95 +192,29 @@ def build_health_report():
 )
 @api_view(["GET"])
 def health_check(request):
-    report = build_health_report()
-
-    response_status = (
-        status.HTTP_200_OK
-        if report["status"] == "healthy"
-        else status.HTTP_503_SERVICE_UNAVAILABLE
-    )
-
-    return Response(report, status=response_status)
+    return health_report_response(build_health_report())
 
 
 @extend_schema(
     tags=["Health"],
-    summary="Check Django health",
-    description="Confirms that the Django application is responding.",
+    summary="Check service liveness",
+    description="Confirms that the Django application process is responding without checking dependencies.",
     responses={200: ComponentHealthSerializer},
 )
 @api_view(["GET"])
-def django_health(request):
-    return Response({
-        "status": "healthy",
-        "service": "django",
-    })
+def liveness_check(request):
+    return Response(check_django())
 
 
 @extend_schema(
     tags=["Health"],
-    summary="Check database health",
-    description="Runs a lightweight query to verify database connectivity.",
+    summary="Check service readiness",
+    description="Checks the database and Redis broker required by the web application. Returns 503 if either dependency is unavailable.",
     responses={
-        200: ComponentHealthSerializer,
-        503: OpenApiResponse(response=ComponentHealthSerializer, description="Database is unavailable."),
+        200: HealthReportSerializer,
+        503: OpenApiResponse(response=HealthReportSerializer, description="A required dependency is unavailable."),
     },
 )
 @api_view(["GET"])
-def database_health(request):
-    result = check_database()
-
-    return Response(
-        result,
-        status=(
-            status.HTTP_200_OK
-            if result["status"] == "healthy"
-            else status.HTTP_503_SERVICE_UNAVAILABLE
-        ),
-    )
-
-
-@extend_schema(
-    tags=["Health"],
-    summary="Check Redis health",
-    description="Pings the configured Redis service.",
-    responses={
-        200: ComponentHealthSerializer,
-        503: OpenApiResponse(response=ComponentHealthSerializer, description="Redis is unavailable or not configured."),
-    },
-)
-@api_view(["GET"])
-def redis_health(request):
-    result = check_redis()
-
-    return Response(
-        result,
-        status=(
-            status.HTTP_200_OK
-            if result["status"] == "healthy"
-            else status.HTTP_503_SERVICE_UNAVAILABLE
-        ),
-    )
-
-
-@extend_schema(
-    tags=["Health"],
-    summary="Check Celery worker health",
-    description="Pings Celery workers and reports the workers that respond.",
-    responses={
-        200: ComponentHealthSerializer,
-        503: OpenApiResponse(response=ComponentHealthSerializer, description="No Celery worker responded."),
-    },
-)
-@api_view(["GET"])
-def celery_health(request):
-    result = check_celery()
-
-    return Response(
-        result,
-        status=(
-            status.HTTP_200_OK
-            if result["status"] == "healthy"
-            else status.HTTP_503_SERVICE_UNAVAILABLE
-        ),
-    )
+def readiness_check(request):
+    return health_report_response(build_readiness_report())
