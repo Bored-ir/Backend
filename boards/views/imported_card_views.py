@@ -122,11 +122,24 @@ def board_my_role(request, board_id):
     tags=["CSV to Card"],
     summary="Download the CSV-to-card template",
     description=(
-        "Streams the fixed CSV template used to import cards. Columns: Title "
-        "(required), Description, Priority (high/medium/low or "
-        "زیاد/متوسط/کم), Story Points, Labels (separated by ';'), and "
-        "Checklist (items separated by '|')."
+        "Streams the fixed CSV template used to import cards. Use the 'lang' "
+        "query parameter to choose the template language: 'en' (default) or "
+        "'fa'. The Persian template uses Persian column headers (عنوان, "
+        "توضیحات, اولویت, امتیاز, برچسب, چک لیست) and Persian sample rows. "
+        "English columns: Title (required), Description, Priority "
+        "(high/medium/low or زیاد/متوسط/کم), Story Points, Labels (separated "
+        "by ';'), and Checklist (items separated by '|')."
     ),
+    parameters=[
+        OpenApiParameter(
+            name="lang",
+            type=str,
+            location=OpenApiParameter.QUERY,
+            required=False,
+            enum=["en", "fa"],
+            description="Template language: 'en' (default) or 'fa'.",
+        )
+    ],
     responses={
         200: OpenApiResponse(description="A downloadable CSV file."),
         401: OpenApiResponse(description="Authentication required."),
@@ -135,10 +148,18 @@ def board_my_role(request, board_id):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def import_template_csv(request):
-    content = "\ufeff\ufeff" + build_template_csv()
+    lang = (request.query_params.get("lang") or "en").strip().lower()
+    if lang not in ("en", "fa"):
+        lang = "en"
+    content = "\ufeff\ufeff" + build_template_csv(lang)
     response = HttpResponse(content, content_type="text/csv; charset=utf-8")
+    filename = (
+        "card-import-template-fa.csv"
+        if lang == "fa"
+        else "card-import-template.csv"
+    )
     response["Content-Disposition"] = (
-        'attachment; filename="card-import-template.csv"'
+        f'attachment; filename="{filename}"'
     )
     return response
 
@@ -185,7 +206,9 @@ def imported_cards(request, board_id):
         "rows are appended to any previously imported staged cards. Only the "
         "board owner or an admin may import. Only genuine .csv files are "
         "accepted (validated by extension, Content-Type, and content); the "
-        "maximum file size is 50 MB."
+        "maximum file size is 50 MB. Column headers may be English or "
+        "Persian (e.g. Title/عنوان, Priority/اولویت); they are detected "
+        "automatically, so no language parameter is required."
     ),
     request=CsvImportUploadSerializer,
     responses={

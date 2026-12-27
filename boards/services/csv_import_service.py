@@ -28,6 +28,15 @@ TEMPLATE_COLUMNS = [
     "Checklist",
 ]
 
+TEMPLATE_COLUMNS_FA = [
+    "عنوان",
+    "توضیحات",
+    "اولویت",
+    "امتیاز",
+    "برچسب",
+    "چک لیست",
+]
+
 MAX_FILE_SIZE = 50 * 1024 * 1024
 MAX_ROWS = 1000
 LABEL_SEPARATOR = ";"
@@ -42,6 +51,43 @@ PRIORITY_ALIASES = {
     "زیاد": Card.Priority.HIGH,
     "متوسط": Card.Priority.MEDIUM,
     "کم": Card.Priority.LOW,
+}
+
+
+def _normalize_header(name):
+    """Normalize a CSV header so English/Persian spellings match aliases."""
+    value = name.replace("\ufeff", "").strip().lower()
+    value = value.replace("ي", "ی").replace("ك", "ک")
+    value = value.replace("\u200c", "")
+    return "".join(value.split())
+
+
+# Maps normalized header names (English and Persian) to the canonical field
+# keys used by the parser. Persian headers are matched with or without ZWNJ
+# and spaces, e.g. "چک‌لیست", "چک لیست", and "چکلیست" all resolve to
+# "checklist".
+HEADER_ALIASES = {
+    _normalize_header(name): canonical
+    for name, canonical in {
+        "title": "title",
+        "عنوان": "title",
+        "description": "description",
+        "توضیحات": "description",
+        "priority": "priority",
+        "اولویت": "priority",
+        "story points": "story points",
+        "story point": "story points",
+        "امتیاز": "story points",
+        "استوری پوینت": "story points",
+        "labels": "labels",
+        "label": "labels",
+        "برچسب": "labels",
+        "برچسب‌ها": "labels",
+        "لیبل": "labels",
+        "لیبل‌ها": "labels",
+        "checklist": "checklist",
+        "چک‌لیست": "checklist",
+    }.items()
 }
 
 # Byte signatures of common non-CSV file formats. A CSV file is plain UTF-8
@@ -66,10 +112,39 @@ class CsvImportError(Exception):
     """Raised when the uploaded CSV file cannot be parsed as a whole."""
 
 
-def build_template_csv():
-    """Return the fixed, downloadable CSV template as text."""
+def build_template_csv(lang="en"):
+    """Return the fixed, downloadable CSV template as text.
+
+    ``lang`` selects the English template (default) or the Persian one
+    (``"fa"``), which has Persian column headers and Persian sample rows.
+    """
+    persian = lang == "fa"
     buffer = io.StringIO()
     writer = csv.writer(buffer)
+    if persian:
+        writer.writerow(TEMPLATE_COLUMNS_FA)
+        writer.writerow(
+            [
+                "رفع باگ ورود",
+                "بررسی تلاش‌های ورود کاربر",
+                "زیاد",
+                "5",
+                "بک‌اند;باگ",
+                "تکرار مشکل|نوشتن فیکس|افزودن تست",
+            ]
+        )
+        writer.writerow(
+            [
+                "به‌روزرسانی داشبورد",
+                "افزودن نمودارهای جدید",
+                "متوسط",
+                "3",
+                "فرانت‌اند",
+                "",
+            ]
+        )
+        return buffer.getvalue()
+
     writer.writerow(TEMPLATE_COLUMNS)
     writer.writerow(
         [
@@ -176,12 +251,14 @@ def parse_import_csv(uploaded_file):
 
     header_map = {}
     for index, name in enumerate(header_row):
-        key = name.replace("\ufeff", "").strip().lower()
-        if key and key not in header_map:
-            header_map[key] = index
+        canonical = HEADER_ALIASES.get(_normalize_header(name))
+        if canonical and canonical not in header_map:
+            header_map[canonical] = index
 
     if "title" not in header_map:
-        raise CsvImportError("The CSV file must contain a 'Title' column.")
+        raise CsvImportError(
+            "The CSV file must contain a 'Title' (عنوان) column."
+        )
 
     valid_rows = []
     errors = []
