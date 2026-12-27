@@ -109,8 +109,9 @@ def board_my_role(request, board_id):
     summary="Download the CSV-to-card template",
     description=(
         "Streams the fixed CSV template used to import cards. Columns: Title "
-        "(required), Description, Priority, Story Points, Due Date, Labels "
-        "(separated by ';'), and Checklist (items separated by '|')."
+        "(required), Description, Priority (high/medium/low or "
+        "زیاد/متوسط/کم), Story Points, Labels (separated by ';'), and "
+        "Checklist (items separated by '|')."
     ),
     responses={
         200: OpenApiResponse(description="A downloadable CSV file."),
@@ -120,7 +121,7 @@ def board_my_role(request, board_id):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def import_template_csv(request):
-    content = "\ufeff" + build_template_csv()
+    content = "\ufeff\ufeff" + build_template_csv()
     response = HttpResponse(content, content_type="text/csv; charset=utf-8")
     response["Content-Disposition"] = (
         'attachment; filename="card-import-template.csv"'
@@ -249,7 +250,6 @@ def import_cards_csv(request, board_id):
                         description=row["description"],
                         priority=row["priority"],
                         story_point=row["story_point"],
-                        due_date=row["due_date"],
                         label_names=row["label_names"],
                         checklist_items=row["checklist_items"],
                         position=start_position + offset,

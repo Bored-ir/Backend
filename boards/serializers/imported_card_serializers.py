@@ -201,7 +201,7 @@ class TransferImportedCardsSerializer(serializers.Serializer):
 class CsvImportUploadSerializer(serializers.Serializer):
     file = serializers.FileField(
         help_text=(
-            "A UTF-8 .csv file (max 50 MB) following the CSV-to-card template. "
-            "Only CSV files are accepted."
+            "A UTF-8 or Windows-1256 .csv file (max 50 MB) following the "
+            "CSV-to-card template. Only CSV files are accepted."
         )
     )
