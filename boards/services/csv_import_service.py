@@ -271,6 +271,7 @@ def parse_import_csv(uploaded_file):
 
         valid_rows.append(
             {
+                "line": line_number,
                 "title": title,
                 "description": description,
                 "priority": priority,

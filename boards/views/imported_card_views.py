@@ -42,6 +42,20 @@ ALLOWED_CSV_CONTENT_TYPES = {
 }
 
 
+def _import_dedup_key(title, description, label_names):
+    return (
+        (title or "").strip().casefold(),
+        (description or "").strip().casefold(),
+        tuple(
+            sorted(
+                label.strip().casefold()
+                for label in (label_names or [])
+                if label and label.strip()
+            )
+        ),
+    )
+
+
 def _editable_board_or_error(request, board_id):
     try:
         board = BoardService.get_editable_board(request.user, board_id)
@@ -165,15 +179,22 @@ def imported_cards(request, board_id):
     description=(
         "Uploads a CSV file (multipart field 'file') and creates staged cards "
         "for every valid row. Invalid rows are skipped and reported in "
-        "'errors' with their line number. Valid rows are appended to any "
-        "previously imported staged cards. Only the board owner or an admin "
-        "may import. Only genuine .csv files are accepted (validated by "
-        "extension, Content-Type, and content); the maximum file size is "
-        "50 MB."
+        "'errors' with their line number. Rows that match an already staged "
+        "card on the board by title, description, and labels "
+        "(case-insensitive) are skipped and reported in 'skipped'. Valid "
+        "rows are appended to any previously imported staged cards. Only the "
+        "board owner or an admin may import. Only genuine .csv files are "
+        "accepted (validated by extension, Content-Type, and content); the "
+        "maximum file size is 50 MB."
     ),
     request=CsvImportUploadSerializer,
     responses={
-        200: OpenApiResponse(description="{imported_count, error_count, errors, imported_cards}"),
+        200: OpenApiResponse(
+            description=(
+                "{imported_count, error_count, skipped_count, skipped, "
+                "errors, imported_cards}"
+            )
+        ),
         400: OpenApiResponse(description="Missing/invalid file or unreadable CSV."),
         401: OpenApiResponse(description="Authentication required."),
         403: OpenApiResponse(description="Only the board owner or an admin can import."),
@@ -233,15 +254,39 @@ def import_cards_csv(request, board_id):
         )
 
     created_cards = []
+    skipped = []
     if valid_rows:
         with transaction.atomic():
+            seen_keys = {
+                _import_dedup_key(title, description, label_names)
+                for title, description, label_names in ImportedCard.objects.filter(
+                    board=board
+                ).values_list("title", "description", "label_names")
+            }
             max_position = ImportedCard.objects.filter(board=board).aggregate(
                 value=Max("position")
             )["value"]
             start_position = (
                 max_position + 1 if max_position is not None else 0
             )
-            for offset, row in enumerate(valid_rows):
+            for row in valid_rows:
+                key = _import_dedup_key(
+                    row["title"], row["description"], row["label_names"]
+                )
+                if key in seen_keys:
+                    skipped.append(
+                        {
+                            "line": row["line"],
+                            "title": row["title"],
+                            "reason": (
+                                "A staged card with the same title, "
+                                "description, and labels already exists on "
+                                "the board."
+                            ),
+                        }
+                    )
+                    continue
+                seen_keys.add(key)
                 created_cards.append(
                     ImportedCard.objects.create(
                         board=board,
@@ -252,7 +297,7 @@ def import_cards_csv(request, board_id):
                         story_point=row["story_point"],
                         label_names=row["label_names"],
                         checklist_items=row["checklist_items"],
-                        position=start_position + offset,
+                        position=start_position + len(created_cards),
                     )
                 )
 
@@ -260,6 +305,8 @@ def import_cards_csv(request, board_id):
         {
             "imported_count": len(created_cards),
             "error_count": len(errors),
+            "skipped_count": len(skipped),
+            "skipped": skipped,
             "errors": errors,
             "imported_cards": ImportedCardSerializer(
                 created_cards, many=True
