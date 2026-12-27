@@ -153,13 +153,8 @@ def import_template_csv(request):
         lang = "en"
     content = "\ufeff\ufeff" + build_template_csv(lang)
     response = HttpResponse(content, content_type="text/csv; charset=utf-8")
-    filename = (
-        "card-import-template-fa.csv"
-        if lang == "fa"
-        else "card-import-template.csv"
-    )
     response["Content-Disposition"] = (
-        f'attachment; filename="{filename}"'
+        'attachment; filename="card-import-template.csv"'
     )
     return response
 
