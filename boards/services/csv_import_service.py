@@ -2,12 +2,9 @@
 
 import csv
 import io
-from datetime import datetime, time
 
 from django.db import transaction
 from django.db.models import Max
-from django.utils import timezone
-from django.utils.dateparse import parse_date, parse_datetime
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
 from boards.models import (
@@ -27,15 +24,71 @@ TEMPLATE_COLUMNS = [
     "Description",
     "Priority",
     "Story Points",
-    "Due Date",
     "Labels",
     "Checklist",
+]
+
+TEMPLATE_COLUMNS_FA = [
+    "عنوان",
+    "توضیحات",
+    "اولویت",
+    "امتیاز",
+    "برچسب",
+    "چک لیست",
 ]
 
 MAX_FILE_SIZE = 50 * 1024 * 1024
 MAX_ROWS = 1000
 LABEL_SEPARATOR = ";"
 CHECKLIST_SEPARATOR = "|"
+CSV_DELIMITERS = (",", ";", "\t")
+CSV_ENCODINGS = ("utf-8-sig", "cp1256")
+
+PRIORITY_ALIASES = {
+    "high": Card.Priority.HIGH,
+    "medium": Card.Priority.MEDIUM,
+    "low": Card.Priority.LOW,
+    "زیاد": Card.Priority.HIGH,
+    "متوسط": Card.Priority.MEDIUM,
+    "کم": Card.Priority.LOW,
+}
+
+
+def _normalize_header(name):
+    """Normalize a CSV header so English/Persian spellings match aliases."""
+    value = name.replace("\ufeff", "").strip().lower()
+    value = value.replace("ي", "ی").replace("ك", "ک")
+    value = value.replace("\u200c", "")
+    return "".join(value.split())
+
+
+# Maps normalized header names (English and Persian) to the canonical field
+# keys used by the parser. Persian headers are matched with or without ZWNJ
+# and spaces, e.g. "چک‌لیست", "چک لیست", and "چکلیست" all resolve to
+# "checklist".
+HEADER_ALIASES = {
+    _normalize_header(name): canonical
+    for name, canonical in {
+        "title": "title",
+        "عنوان": "title",
+        "description": "description",
+        "توضیحات": "description",
+        "priority": "priority",
+        "اولویت": "priority",
+        "story points": "story points",
+        "story point": "story points",
+        "امتیاز": "story points",
+        "استوری پوینت": "story points",
+        "labels": "labels",
+        "label": "labels",
+        "برچسب": "labels",
+        "برچسب‌ها": "labels",
+        "لیبل": "labels",
+        "لیبل‌ها": "labels",
+        "checklist": "checklist",
+        "چک‌لیست": "checklist",
+    }.items()
+}
 
 # Byte signatures of common non-CSV file formats. A CSV file is plain UTF-8
 # text, so a file starting with one of these is rejected even if it was
@@ -59,10 +112,39 @@ class CsvImportError(Exception):
     """Raised when the uploaded CSV file cannot be parsed as a whole."""
 
 
-def build_template_csv():
-    """Return the fixed, downloadable CSV template as text."""
+def build_template_csv(lang="en"):
+    """Return the fixed, downloadable CSV template as text.
+
+    ``lang`` selects the English template (default) or the Persian one
+    (``"fa"``), which has Persian column headers and Persian sample rows.
+    """
+    persian = lang == "fa"
     buffer = io.StringIO()
     writer = csv.writer(buffer)
+    if persian:
+        writer.writerow(TEMPLATE_COLUMNS_FA)
+        writer.writerow(
+            [
+                "رفع باگ ورود",
+                "بررسی تلاش‌های ورود کاربر",
+                "زیاد",
+                "5",
+                "بک‌اند;باگ",
+                "تکرار مشکل|نوشتن فیکس|افزودن تست",
+            ]
+        )
+        writer.writerow(
+            [
+                "به‌روزرسانی داشبورد",
+                "افزودن نمودارهای جدید",
+                "متوسط",
+                "3",
+                "فرانت‌اند",
+                "",
+            ]
+        )
+        return buffer.getvalue()
+
     writer.writerow(TEMPLATE_COLUMNS)
     writer.writerow(
         [
@@ -70,7 +152,6 @@ def build_template_csv():
             "Investigate login retries",
             "high",
             "5",
-            "2026-12-15T09:00:00Z",
             "Backend;Bug",
             "Reproduce issue|Write fix|Add tests",
         ]
@@ -81,30 +162,55 @@ def build_template_csv():
             "",
             "medium",
             "3",
-            "",
             "Frontend",
             "",
+        ]
+    )
+    writer.writerow(
+        [
+            "رفع باگ ورود",
+            "بررسی تلاش‌های ورود کاربر",
+            "زیاد",
+            "5",
+            "بک‌اند;باگ",
+            "تکرار مشکل|نوشتن فیکس|افزودن تست",
         ]
     )
     return buffer.getvalue()
 
 
-def _parse_due_date(value):
-    """Parse an ISO 8601 date or datetime into an aware datetime."""
-    parsed_datetime = parse_datetime(value)
-    if parsed_datetime is not None:
-        if timezone.is_naive(parsed_datetime):
-            return timezone.make_aware(
-                parsed_datetime, timezone.get_current_timezone()
-            )
-        return parsed_datetime
+def _decode_csv(raw):
+    """Decode uploaded CSV bytes, accepting UTF-8 and Windows-1256."""
+    if raw.startswith(BINARY_SIGNATURES) or b"\x00" in raw:
+        raise CsvImportError("The uploaded file is not a valid CSV file.")
+    for encoding in CSV_ENCODINGS:
+        try:
+            return raw.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    raise CsvImportError(
+        "The CSV file must be UTF-8 or Windows-1256 encoded."
+    )
 
-    parsed_date = parse_date(value)
-    if parsed_date is not None:
-        naive = datetime.combine(parsed_date, time.min)
-        return timezone.make_aware(naive, timezone.get_current_timezone())
 
-    raise ValueError("Invalid date")
+def _detect_delimiter(text):
+    """Detect the CSV delimiter from the header line."""
+    header_line = next(
+        (line for line in text.splitlines() if line.strip()), ""
+    )
+    counts = {
+        delimiter: header_line.count(delimiter)
+        for delimiter in CSV_DELIMITERS
+    }
+    best = max(CSV_DELIMITERS, key=lambda delimiter: counts[delimiter])
+    return best if counts[best] > 0 else ","
+
+
+def _normalize_priority(raw):
+    """Map a priority cell (English or Persian) to a canonical choice."""
+    value = raw.strip().lower()
+    value = value.replace("ي", "ی").replace("ك", "ک")
+    return PRIORITY_ALIASES.get(value)
 
 
 def _split_values(raw, separator, *, dedupe):
@@ -131,27 +237,28 @@ def parse_import_csv(uploaded_file):
     ``{"line": int, "field": str, "message": str}``.
     """
     raw = uploaded_file.read()
-    if b"\x00" in raw or raw.startswith(BINARY_SIGNATURES):
-        raise CsvImportError("The uploaded file is not a valid CSV file.")
-    try:
-        text = raw.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        raise CsvImportError("The CSV file must be UTF-8 encoded.")
+    text = _decode_csv(raw)
 
-    reader = csv.reader(io.StringIO(text))
-    try:
-        header_row = next(reader)
-    except StopIteration:
+    delimiter = _detect_delimiter(text)
+    reader = csv.reader(io.StringIO(text), delimiter=delimiter)
+    header_row = None
+    for row in reader:
+        if any(cell.strip() for cell in row):
+            header_row = row
+            break
+    if header_row is None:
         raise CsvImportError("The CSV file is empty.")
 
     header_map = {}
     for index, name in enumerate(header_row):
-        key = name.strip().lower()
-        if key and key not in header_map:
-            header_map[key] = index
+        canonical = HEADER_ALIASES.get(_normalize_header(name))
+        if canonical and canonical not in header_map:
+            header_map[canonical] = index
 
     if "title" not in header_map:
-        raise CsvImportError("The CSV file must contain a 'Title' column.")
+        raise CsvImportError(
+            "The CSV file must contain a 'Title' (عنوان) column."
+        )
 
     valid_rows = []
     errors = []
@@ -193,24 +300,22 @@ def parse_import_csv(uploaded_file):
 
         description = get("description").strip()
 
-        priority_raw = get("priority").strip().lower()
+        priority_raw = get("priority").strip()
         if not priority_raw:
             priority = Card.Priority.MEDIUM
-        elif priority_raw in {
-            Card.Priority.HIGH,
-            Card.Priority.MEDIUM,
-            Card.Priority.LOW,
-        }:
-            priority = priority_raw
         else:
-            priority = None
-            row_errors.append(
-                {
-                    "line": line_number,
-                    "field": "priority",
-                    "message": "Priority must be one of: high, medium, low.",
-                }
-            )
+            priority = _normalize_priority(priority_raw)
+            if priority is None:
+                row_errors.append(
+                    {
+                        "line": line_number,
+                        "field": "priority",
+                        "message": (
+                            "Priority must be one of: high, medium, low "
+                            "(or زیاد, متوسط, کم)."
+                        ),
+                    }
+                )
 
         story_points_raw = get("story points").strip()
         if not story_points_raw:
@@ -230,22 +335,6 @@ def parse_import_csv(uploaded_file):
                     }
                 )
 
-        due_date_raw = get("due date").strip()
-        if not due_date_raw:
-            due_date = None
-        else:
-            try:
-                due_date = _parse_due_date(due_date_raw)
-            except ValueError:
-                due_date = None
-                row_errors.append(
-                    {
-                        "line": line_number,
-                        "field": "due date",
-                        "message": "Due Date must be an ISO 8601 date or datetime.",
-                    }
-                )
-
         label_names = _split_values(
             get("labels"), LABEL_SEPARATOR, dedupe=True
         )
@@ -259,11 +348,11 @@ def parse_import_csv(uploaded_file):
 
         valid_rows.append(
             {
+                "line": line_number,
                 "title": title,
                 "description": description,
                 "priority": priority,
                 "story_point": story_point,
-                "due_date": due_date,
                 "label_names": label_names,
                 "checklist_items": checklist_items,
             }

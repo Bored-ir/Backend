@@ -42,6 +42,20 @@ ALLOWED_CSV_CONTENT_TYPES = {
 }
 
 
+def _import_dedup_key(title, description, label_names):
+    return (
+        (title or "").strip().casefold(),
+        (description or "").strip().casefold(),
+        tuple(
+            sorted(
+                label.strip().casefold()
+                for label in (label_names or [])
+                if label and label.strip()
+            )
+        ),
+    )
+
+
 def _editable_board_or_error(request, board_id):
     try:
         board = BoardService.get_editable_board(request.user, board_id)
@@ -108,10 +122,24 @@ def board_my_role(request, board_id):
     tags=["CSV to Card"],
     summary="Download the CSV-to-card template",
     description=(
-        "Streams the fixed CSV template used to import cards. Columns: Title "
-        "(required), Description, Priority, Story Points, Due Date, Labels "
-        "(separated by ';'), and Checklist (items separated by '|')."
+        "Streams the fixed CSV template used to import cards. Use the 'lang' "
+        "query parameter to choose the template language: 'en' (default) or "
+        "'fa'. The Persian template uses Persian column headers (عنوان, "
+        "توضیحات, اولویت, امتیاز, برچسب, چک لیست) and Persian sample rows. "
+        "English columns: Title (required), Description, Priority "
+        "(high/medium/low or زیاد/متوسط/کم), Story Points, Labels (separated "
+        "by ';'), and Checklist (items separated by '|')."
     ),
+    parameters=[
+        OpenApiParameter(
+            name="lang",
+            type=str,
+            location=OpenApiParameter.QUERY,
+            required=False,
+            enum=["en", "fa"],
+            description="Template language: 'en' (default) or 'fa'.",
+        )
+    ],
     responses={
         200: OpenApiResponse(description="A downloadable CSV file."),
         401: OpenApiResponse(description="Authentication required."),
@@ -120,10 +148,18 @@ def board_my_role(request, board_id):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def import_template_csv(request):
-    content = "\ufeff" + build_template_csv()
+    lang = (request.query_params.get("lang") or "en").strip().lower()
+    if lang not in ("en", "fa"):
+        lang = "en"
+    content = "\ufeff\ufeff" + build_template_csv(lang)
     response = HttpResponse(content, content_type="text/csv; charset=utf-8")
+    filename = (
+        "card-import-template-fa.csv"
+        if lang == "fa"
+        else "card-import-template.csv"
+    )
     response["Content-Disposition"] = (
-        'attachment; filename="card-import-template.csv"'
+        f'attachment; filename="{filename}"'
     )
     return response
 
@@ -164,15 +200,24 @@ def imported_cards(request, board_id):
     description=(
         "Uploads a CSV file (multipart field 'file') and creates staged cards "
         "for every valid row. Invalid rows are skipped and reported in "
-        "'errors' with their line number. Valid rows are appended to any "
-        "previously imported staged cards. Only the board owner or an admin "
-        "may import. Only genuine .csv files are accepted (validated by "
-        "extension, Content-Type, and content); the maximum file size is "
-        "50 MB."
+        "'errors' with their line number. Rows that match an already staged "
+        "card on the board by title, description, and labels "
+        "(case-insensitive) are skipped and reported in 'skipped'. Valid "
+        "rows are appended to any previously imported staged cards. Only the "
+        "board owner or an admin may import. Only genuine .csv files are "
+        "accepted (validated by extension, Content-Type, and content); the "
+        "maximum file size is 50 MB. Column headers may be English or "
+        "Persian (e.g. Title/عنوان, Priority/اولویت); they are detected "
+        "automatically, so no language parameter is required."
     ),
     request=CsvImportUploadSerializer,
     responses={
-        200: OpenApiResponse(description="{imported_count, error_count, errors, imported_cards}"),
+        200: OpenApiResponse(
+            description=(
+                "{imported_count, error_count, skipped_count, skipped, "
+                "errors, imported_cards}"
+            )
+        ),
         400: OpenApiResponse(description="Missing/invalid file or unreadable CSV."),
         401: OpenApiResponse(description="Authentication required."),
         403: OpenApiResponse(description="Only the board owner or an admin can import."),
@@ -232,15 +277,39 @@ def import_cards_csv(request, board_id):
         )
 
     created_cards = []
+    skipped = []
     if valid_rows:
         with transaction.atomic():
+            seen_keys = {
+                _import_dedup_key(title, description, label_names)
+                for title, description, label_names in ImportedCard.objects.filter(
+                    board=board
+                ).values_list("title", "description", "label_names")
+            }
             max_position = ImportedCard.objects.filter(board=board).aggregate(
                 value=Max("position")
             )["value"]
             start_position = (
                 max_position + 1 if max_position is not None else 0
             )
-            for offset, row in enumerate(valid_rows):
+            for row in valid_rows:
+                key = _import_dedup_key(
+                    row["title"], row["description"], row["label_names"]
+                )
+                if key in seen_keys:
+                    skipped.append(
+                        {
+                            "line": row["line"],
+                            "title": row["title"],
+                            "reason": (
+                                "A staged card with the same title, "
+                                "description, and labels already exists on "
+                                "the board."
+                            ),
+                        }
+                    )
+                    continue
+                seen_keys.add(key)
                 created_cards.append(
                     ImportedCard.objects.create(
                         board=board,
@@ -249,10 +318,9 @@ def import_cards_csv(request, board_id):
                         description=row["description"],
                         priority=row["priority"],
                         story_point=row["story_point"],
-                        due_date=row["due_date"],
                         label_names=row["label_names"],
                         checklist_items=row["checklist_items"],
-                        position=start_position + offset,
+                        position=start_position + len(created_cards),
                     )
                 )
 
@@ -260,6 +328,8 @@ def import_cards_csv(request, board_id):
         {
             "imported_count": len(created_cards),
             "error_count": len(errors),
+            "skipped_count": len(skipped),
+            "skipped": skipped,
             "errors": errors,
             "imported_cards": ImportedCardSerializer(
                 created_cards, many=True
