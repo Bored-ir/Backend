@@ -10,7 +10,7 @@ from rest_framework_simplejwt.serializers import (
     TokenRefreshSerializer,
     TokenVerifySerializer,
 )
-from rest_framework_simplejwt.exceptions import InvalidToken
+from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 
 from drf_spectacular.utils import extend_schema, OpenApiResponse
 
@@ -55,7 +55,7 @@ class CustomTokenRefreshView(APIView):
         try:
             serializer.is_valid(raise_exception=True)
 
-        except InvalidToken:
+        except (InvalidToken, TokenError):
             response = Response(
                 {"detail": "Refresh token is invalid or expired."},
                 status=status.HTTP_401_UNAUTHORIZED,
