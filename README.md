@@ -18,6 +18,32 @@ This repository provides a ready-to-use development environment for running the 
 - Health-check endpoints
 - VS Code debugging with `debugpy`
 
+## Branching strategy
+
+KarBoard uses a GitFlow-inspired, pull-request-based workflow. `main` is the
+protected release branch. `develop` is the protected integration branch and
+the target for day-to-day work. Changes must not be committed directly to
+`main`; work is developed on a short-lived branch and merged through a pull
+request after review and the required checks pass. A release is promoted from
+`develop` to `main` through a pull request.
+
+Create work branches from the latest `develop` and use one of the established
+prefixes below:
+
+| Prefix | Purpose | Example |
+|---|---|---|
+| `feature/` | New functionality | `feature/amin/application-logging` |
+| `fix/` | Bug fixes | `fix/amin/csv-to-card` |
+
+Use the format `feature/<owner>/<short-description>` or
+`fix/<owner>/<short-description>`. Replace `<owner>` with the contributor's
+GitHub username or team name. Use lowercase kebab-case and keep the description
+short. Open pull requests against `develop` and keep them focused. Before
+merging, bring the branch up to date with `develop`, resolve conflicts, and
+make sure the final diff contains no conflict markers. Keep commits focused
+and descriptive; do not rewrite shared branches. Delete a work branch after
+its pull request has been merged.
+
 ## Requirements
 
 Install the following tools:
