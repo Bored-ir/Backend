@@ -50,7 +50,7 @@ flowchart LR
     sms[SMS.IR provider]
     ai[OpenAI-compatible embedding API]
 
-    browser -->|HTTP(S) REST, JSON/multipart, Bearer JWT and refresh cookie| api
+    browser -->|"HTTP(S) REST, JSON/multipart, Bearer JWT and refresh cookie"| api
     migrate -->|Django migrations over ORM connection| db
     api -->|ORM / PostgreSQL protocol| db
     api -->|Celery task messages and recent-item Redis commands| broker

@@ -18,6 +18,32 @@ This repository provides a ready-to-use development environment for running the 
 - Health-check endpoints
 - VS Code debugging with `debugpy`
 
+## Architecture diagrams
+
+![KarBoard system context](docs/diagrams/c4-context.png)
+
+![KarBoard container diagram](docs/diagrams/c4-container.png)
+
+![KarBoard component diagram](docs/diagrams/c4-component.png)
+
+![KarBoard use case diagram](docs/diagrams/use-case.png)
+
+![KarBoard entity relationship diagram](docs/diagrams/erd.png)
+
+### Sequence diagrams
+
+![OTP verification and JWT issuance](docs/diagrams/sequence-otp-verification.png)
+
+![Refresh token flow](docs/diagrams/sequence-refresh-token.png)
+
+![Logout flow](docs/diagrams/sequence-logout.png)
+
+![Invitation acceptance flow](docs/diagrams/sequence-invitation-acceptance.png)
+
+The editable Mermaid sources live in [docs/software-architecture.md](docs/software-architecture.md), [docs/architecture/c4-diagrams.md](docs/architecture/c4-diagrams.md), [docs/architecture/use-case-diagram.md](docs/architecture/use-case-diagram.md), [docs/sequence-diagrams.md](docs/sequence-diagrams.md), and [docs/en/architecture/05-database-architecture.md](docs/en/architecture/05-database-architecture.md).
+
+Component technology choices and their rationale are summarized in [docs/architecture/scope.md](docs/architecture/scope.md).
+
 ## Branching strategy
 
 KarBoard uses a GitFlow-inspired, pull-request-based workflow. `main` is the
