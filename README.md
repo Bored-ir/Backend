@@ -56,7 +56,7 @@ This repository provides a ready-to-use development environment for running the 
 
 The notation legend and diagram index are documented in [docs/sequence-diagrams.md](docs/sequence-diagrams.md#notation-and-legend).
 
-The editable Mermaid sources live in [docs/software-architecture.md](docs/software-architecture.md), [docs/architecture/c4-diagrams.md](docs/architecture/c4-diagrams.md), [docs/architecture/use-case-diagram.md](docs/architecture/use-case-diagram.md), [docs/sequence-diagrams.md](docs/sequence-diagrams.md), and [docs/architecture/05-database-architecture.md](docs/architecture/05-database-architecture.md).
+The editable diagram sources live in [docs/software-architecture.md](docs/software-architecture.md), [docs/architecture/c4-diagrams.md](docs/architecture/c4-diagrams.md), [docs/sequence-diagrams.md](docs/sequence-diagrams.md), and [docs/architecture/05-database-architecture.md](docs/architecture/05-database-architecture.md) (Mermaid), and [docs/architecture/use-case-diagram.md](docs/architecture/use-case-diagram.md) (PlantUML).
 
 Component technology choices and their rationale are summarized in [docs/architecture/scope.md](docs/architecture/scope.md).
 
