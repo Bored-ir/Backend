@@ -9,4 +9,4 @@ Login returns a 15-minute access JWT in JSON and sets a seven-day refresh JWT in
 
 ## Consequences and boundaries
 
-JavaScript cannot read the refresh cookie, while API requests need the access JWT in a Bearer header. The frontend must send the cookie on refresh requests, but that behavior cannot be verified without frontend source. Refresh and logout allow anonymous requests and read credentials from cookies. No separate CSRF token exchange is present in those views; deployment policy should be reviewed alongside cookie and origin configuration.
+JavaScript cannot read the refresh cookie, while API requests need the access JWT in a Bearer header. The separate frontend (`Bored-ir/Frontend`) sends the cookie on refresh requests with `credentials: include`, keeps the access token only in memory, and coordinates a single refresh with one retry on 401. Refresh and logout allow anonymous requests and read credentials from cookies. No separate CSRF token exchange is present in those views; deployment policy should be reviewed alongside cookie and origin configuration.

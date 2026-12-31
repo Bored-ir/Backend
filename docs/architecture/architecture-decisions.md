@@ -38,7 +38,7 @@ This file consolidates decisions that can be inferred from the current code and 
 
 **Decision:** Login returns a 15-minute access JWT in JSON and sets a seven-day refresh JWT in an `HttpOnly`, `SameSite=Lax` cookie scoped to `/api/accounts/`. The cookie is `Secure` when `DEBUG` is false. SimpleJWT uses HS256, rotates refresh tokens, and blacklists the previous refresh token. Refresh and logout read the cookie without requiring an access token; logout attempts to blacklist it and clears the cookie.
 
-**Alternatives:** Server-side sessions, opaque access tokens, or returning both JWTs in JSON are plausible alternatives. No source record establishes that these were evaluated. The browser client's storage and credential-send policy cannot be verified because frontend source is absent.
+**Alternatives:** Server-side sessions, opaque access tokens, or returning both JWTs in JSON are plausible alternatives. No source record establishes that these were evaluated. The separate frontend (`Bored-ir/Frontend`) keeps the access token in memory and sends the refresh cookie with `credentials: include`.
 
 **Consequences:** Access credentials are sent in the Bearer authorization header, and refresh credentials are not exposed through `document.cookie`. Cookie delivery depends on client/origin configuration. The custom refresh/logout views do not implement a separate CSRF-token check; concurrent refresh coordination is not implemented in these views. SimpleJWT's blacklist app persists token state in PostgreSQL.
 
@@ -96,7 +96,7 @@ This file consolidates decisions that can be inferred from the current code and 
 
 **Alternatives:** A global product role, a single centralized permission class, or resource-policy framework are plausible alternatives. No evidence shows these were historically evaluated.
 
-**Consequences:** The model reflects per-board authority and supports different memberships for the same user. Authorization is route-specific and some views access ORM directly, so each endpoint must be inspected; `is_staff`/`is_superuser` are separate Django administration flags. The frontend is not a security boundary and its role display behavior is unverified.
+**Consequences:** The model reflects per-board authority and supports different memberships for the same user. Authorization is route-specific and some views access ORM directly, so each endpoint must be inspected; `is_staff`/`is_superuser` are separate Django administration flags. The frontend is not a security boundary; the separate frontend (`Bored-ir/Frontend`) renders roles from API responses.
 
 **Implementation References:** `config/settings.py` (`REST_FRAMEWORK`); `core/authentication.py`; `boards/models.py` (`Board`, `BoardMember`); `boards/services/board_service.py`; `boards/views/invitation_views.py`; `burndown/services/burndown_service.py`; `retrospectives/services/retrospective_service.py`.
 

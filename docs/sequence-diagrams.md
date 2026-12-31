@@ -2,15 +2,15 @@
 
 ## Introduction
 
-The diagrams use these participants: the human user, an external frontend or HTTP client, the Django REST API, account or invitation services, PostgreSQL, SimpleJWT, and SMS.IR where applicable. Because frontend source is unavailable, the frontend messages show the API contract rather than verified browser behavior.
+The diagrams use these participants: the human user, the KarBoard web frontend (React 19 + Vite + TypeScript SPA, separate repository `Bored-ir/Frontend`), the Django REST API, account or invitation services, PostgreSQL, SimpleJWT, and SMS.IR where applicable. The frontend messages reflect verified client behavior: the access token is kept only in memory, the refresh cookie is sent with `credentials: include`, a 401 triggers one coordinated refresh with a single retry, and logout clears the in-memory token and private query caches.
 
 The backend authenticates accounts by phone number and password. Phone OTP is used for registration and password recovery; there is no OTP-login endpoint in the inspected URL configuration. DRF uses `LoggingJWTAuthentication` and `IsAuthenticated` by default. A protected request sends an access JWT as `Authorization: Bearer <token>`. Login returns a 15-minute access token in JSON and sets a seven-day refresh JWT in an HttpOnly cookie. Refresh tokens are rotated and blacklist records are stored through SimpleJWT's Django database app.
 
-The frontend is not present in the inspected repository or its accessible KarBoard parent tree. The frontend participants and actions below represent the HTTP client contract only. Client-side phone validation, OTP form behavior, cookie credentials configuration, token storage, automatic refresh, retries, and logout cleanup are unverified.
+The frontend is the separate KarBoard web app (React 19 + Vite + TypeScript SPA, repository `Bored-ir/Frontend`). Its client behavior is verified from that source: the access token is kept only in memory, the refresh cookie is sent with `credentials: include`, a 401 triggers one coordinated refresh with a single retry, and logout clears the in-memory token and private query caches.
 
 ## Authentication Flow
 
-The authentication sequences cover registration OTP delivery and verification, phone/password login, refresh rotation, logout, and password recovery. They show backend contracts and database/provider interactions; browser-side storage, cookie configuration, automatic retries, and user-visible error handling cannot be verified without frontend source.
+The authentication sequences cover registration OTP delivery and verification, phone/password login, refresh rotation, logout, and password recovery. They show backend contracts and database/provider interactions; the separate frontend (`Bored-ir/Frontend`) keeps the access token in memory, sends the refresh cookie with `credentials: include`, and retries once after a successful refresh.
 
 ### OTP request flow
 
@@ -23,7 +23,7 @@ Password-recovery OTP uses `POST /api/accounts/password/forgot/` with `phone`. I
 ```mermaid
 sequenceDiagram
     actor User
-    participant Frontend as Frontend / HTTP client (source unavailable)
+    participant Frontend as KarBoard web frontend (React SPA)
     participant API as Django API
     participant CAPTCHA as CAPTCHA store (PostgreSQL)
     participant OTP as OTPService
@@ -68,7 +68,7 @@ After registration, the client must call `POST /api/accounts/login/` with `phone
 ```mermaid
 sequenceDiagram
     actor User
-    participant Frontend as Frontend / HTTP client (source unavailable)
+    participant Frontend as KarBoard web frontend (React SPA)
     participant API as Django API
     participant OTP as OTPService
     participant DB as PostgreSQL
@@ -111,7 +111,7 @@ Password recovery is a distinct OTP purpose: `POST /api/accounts/password/verify
 ```mermaid
 sequenceDiagram
     actor User
-    participant Frontend as Frontend / HTTP client (source unavailable)
+    participant Frontend as KarBoard web frontend (React SPA)
     participant API as Django API
     participant OTP as OTPService
     participant DB as PostgreSQL
@@ -153,14 +153,14 @@ sequenceDiagram
 
 ### Refresh token flow
 
-The refresh endpoint requires no request body and reads the `refresh` cookie. The client must transmit that cookie for refresh to work; whether a frontend is configured to do so is unverified. `TokenRefreshSerializer` validates the token, including SimpleJWT blacklist behavior. On success the API returns a new access token. With rotation enabled, SimpleJWT returns a replacement refresh token; the API replaces the cookie with the same HttpOnly, Secure-when-not-DEBUG, SameSite=Lax, path, and max-age attributes. The prior refresh token is blacklisted after rotation.
+The refresh endpoint requires no request body and reads the `refresh` cookie. The client must transmit that cookie for refresh to work; the frontend sends the cookie with `credentials: include`. `TokenRefreshSerializer` validates the token, including SimpleJWT blacklist behavior. On success the API returns a new access token. With rotation enabled, SimpleJWT returns a replacement refresh token; the API replaces the cookie with the same HttpOnly, Secure-when-not-DEBUG, SameSite=Lax, path, and max-age attributes. The prior refresh token is blacklisted after rotation.
 
 If the cookie is missing, the API returns 401 and does not issue a replacement. An invalid, expired, or blacklisted token returns 401 and the view deletes the refresh cookie. A protected request without a usable access JWT is rejected by the configured JWT authentication/default permission path (normally 401). Access-token expiry does not automatically trigger a browser retry in backend code. The view has no custom serialization or lock for simultaneous refresh requests: a request using a refresh token after another request rotates/blacklists it should fail; the outcome of truly concurrent refresh requests is not covered by repository tests and is not guaranteed by this endpoint's code.
 
 ```mermaid
 sequenceDiagram
     actor User
-    participant Frontend as Frontend / HTTP client (source unavailable)
+    participant Frontend as KarBoard web frontend (React SPA)
     participant API as Django API
     participant JWT as SimpleJWT
     participant DB as PostgreSQL blacklist tables
@@ -196,7 +196,7 @@ The endpoint only revokes the refresh token presented in the cookie; already-iss
 ```mermaid
 sequenceDiagram
     actor User
-    participant Frontend as Frontend / HTTP client (source unavailable)
+    participant Frontend as KarBoard web frontend (React SPA)
     participant API as Django API
     participant JWT as SimpleJWT
     participant DB as PostgreSQL blacklist tables
@@ -216,7 +216,7 @@ sequenceDiagram
         end
         API-->>Frontend: 200 {message: Logout successful} and clear cookie
     end
-    Frontend->>Frontend: Client-side token/state cleanup (implementation unverified)
+    Frontend->>Frontend: Clear in-memory access token and private query caches
 ```
 
 ## Authentication Alternative and Error Flows
@@ -244,7 +244,7 @@ sequenceDiagram
 
 An invitation connects a `Board` to its inviter and, for phone invitations, an existing `User`; an invite-link invitation instead stores a SHA-256 hash of a bearer token until it is accepted. `BoardMember` is a separate `(board, user)` relationship with a database uniqueness constraint. The board owner is stored on `Board.owner`, not necessarily as a membership row. Newly created invitees join as `observer` (display label “Member”).
 
-The backend authenticates all invitation and notification endpoints with JWT. Only the board owner or a member with the board-scoped `admin` role can invite. The backend owns permission and lifecycle checks. No frontend source is present in the repository or accessible KarBoard parent tree, so route handling, notification UI, delivery of invite links, client retries, and result/error presentation are unverified.
+The backend authenticates all invitation and notification endpoints with JWT. Only the board owner or a member with the board-scoped `admin` role can invite. The backend owns permission and lifecycle checks. The separate KarBoard web frontend implements route handling, notification UI, invite-link delivery, and result/error presentation.
 
 ### Invitation creation
 
@@ -261,7 +261,7 @@ On success, one database transaction inserts a seven-day pending `BoardInvitatio
 ```mermaid
 sequenceDiagram
     actor Owner as Board owner or admin
-    participant Frontend as Frontend / HTTP client (source unavailable)
+    participant Frontend as KarBoard web frontend (React SPA)
     participant API as Django API
     participant DB as PostgreSQL
 
@@ -279,7 +279,7 @@ sequenceDiagram
             API->>DB: Transaction: insert 7-day pending invitation and inbox notification
             DB-->>API: Commit
             API-->>Frontend: 201 {invitation_id,status}
-            Frontend-->>Owner: Show result (client behavior unverified)
+            Frontend-->>Owner: Show result
         end
     end
 ```
@@ -293,7 +293,7 @@ For an invite link, the owner receives the URL from the creation response. The t
 ```mermaid
 sequenceDiagram
     actor Invitee as Invited user
-    participant Frontend as Frontend / HTTP client (source unavailable)
+    participant Frontend as KarBoard web frontend (React SPA)
     participant API as Django API
     participant DB as PostgreSQL
 
@@ -302,7 +302,7 @@ sequenceDiagram
     API->>DB: Select notifications where recipient=current authenticated user
     DB-->>API: Notification rows including invitation_id
     API-->>Frontend: 200 serialized notification list
-    Frontend-->>Invitee: Present invitation action (UI unverified)
+    Frontend-->>Invitee: Present invitation action
 ```
 
 ### Invitation acceptance
@@ -324,7 +324,7 @@ The membership creation runs in an atomic block with the locked invitation, but 
 ```mermaid
 sequenceDiagram
     actor Invitee as Authenticated invitee
-    participant Frontend as Frontend / HTTP client (source unavailable)
+    participant Frontend as KarBoard web frontend (React SPA)
     participant API as Django API
     participant Invite as Invitation/member helper
     participant DB as PostgreSQL
@@ -367,7 +367,7 @@ The invited account can reject a phone invitation through the authenticated reje
 ```mermaid
 sequenceDiagram
     actor Invitee as Invited user
-    participant Frontend as Frontend / HTTP client (source unavailable)
+    participant Frontend as KarBoard web frontend (React SPA)
     participant API as Django API
     participant DB as PostgreSQL
 
@@ -405,11 +405,11 @@ sequenceDiagram
 | Rejection | `POST /api/boards/invitations/{invitation_id}/reject/` is implemented for the addressed phone invitee. Success is 200; wrong/non-pending invite is 404; expired invite is marked expired and returns 410. Rejection status, response time, and inviter notification are written in one transaction. |
 | Cancellation/revocation | `BoardInvitation.Status.CANCELLED` exists in the model, but no invitation cancellation endpoint or handler was found. |
 | Notification failure | Phone invite creation and rejection create notification rows within their transaction, so a DB failure there rolls back those grouped writes. Acceptance notifications are inserted after membership commit; a failure can leave membership, and possibly accepted status, without the notification. Notifications are in-app database records, not email/push. |
-| Frontend handling | No frontend source, package manifest, invite route, API client, or UI error handling was found in the accessible project tree. All client actions shown in these diagrams are the backend contract, not verified frontend implementation. |
+| Frontend handling | Implemented in the separate KarBoard web frontend (`Bored-ir/Frontend`). |
 
 ## Frontend, Backend, and Database Interactions
 
-The frontend participants in the diagrams represent the HTTP client contract, because no frontend source, package manifest, route implementation, or API client was found in the inspected workspace. Backend endpoint paths, views, serializers, services, and persistence behavior below are verified against the Django source. The API tables above identify request methods, inputs, response status/payloads, and the main errors.
+The frontend participants in the diagrams represent the separate KarBoard web frontend (React 19 + Vite + TypeScript SPA, repository `Bored-ir/Frontend`). Backend endpoint paths, views, serializers, services, and persistence behavior below are verified against the Django source. The API tables above identify request methods, inputs, response status/payloads, and the main errors.
 
 ### Authentication endpoint reference
 
@@ -445,7 +445,7 @@ All paths are under `/api/boards/`. Every endpoint below requires an authenticat
 
 The role endpoint and member removal/leave routes are separate membership-management APIs, not part of invitation acceptance. Relevant implementations are `boards/urls.py`, `boards/views/invitation_views.py`, `boards/serializers/invitation_serializers.py`, `boards/models.py` (`BoardInvitation`, `BoardMember`, `Notification`), and `boards/services/board_member_service.py`.
 
-For authentication, account views and serializers call `OTPService` and `CaptchaService`; OTP and CAPTCHA state lives in PostgreSQL, JWT outstanding/blacklist records use the SimpleJWT database app, and OTP messages go to SMS.IR synchronously. Login returns the access token in JSON and sets the refresh cookie. The client must send that cookie to refresh/logout and attach access JWTs as Bearer credentials for protected calls, but whether the frontend does so is unverified.
+For authentication, account views and serializers call `OTPService` and `CaptchaService`; OTP and CAPTCHA state lives in PostgreSQL, JWT outstanding/blacklist records use the SimpleJWT database app, and OTP messages go to SMS.IR synchronously. Login returns the access token in JSON and sets the refresh cookie. The client must send that cookie to refresh/logout and attach access JWTs as Bearer credentials for protected calls, and the frontend does so (Bearer access token from memory, refresh cookie with `credentials: include`).
 
 For invitations, `boards/views/invitation_views.py` handles create, list, accept, reject, and invite-link routes. It uses serializers for phone input and notifications, `get_or_create_board_member` for membership creation, and board activity/notification services for side effects. PostgreSQL stores invitations, memberships, and in-app notifications. No email, SMS, push service, or Redis participates in the invitation workflow.
 

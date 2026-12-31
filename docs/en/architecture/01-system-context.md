@@ -35,6 +35,6 @@ The backend uses `accounts.User` authenticated by phone number. It does not defi
 
 - **SMS.IR** is called by `accounts.services.otp_service.send_otp_sms` for registration, password recovery, and password-change OTP messages. The code requires `SMS_IR_API_KEY`; it does not contain provider-side delivery guarantees.
 - **Embedding API** is configured through `AI_API_BASE_URL`, `AI_API_KEY`, and `AI_EMBEDDING_MODEL`. Card title/description and semantic-search query text are sent to an OpenAI-compatible embeddings endpoint. This is external content processing, not an in-repository service.
-- **Frontend** is an expected HTTP client, and `FRONTEND_URL` is used to form invite links. No frontend source or deployable frontend is present in the inspected workspace, so its implementation is outside the verified system boundary. See [integration](04-frontend-backend-integration.md).
+- **Frontend** is the separate KarBoard web app (`Bored-ir/Frontend`, React 19 + Vite + TypeScript SPA), and `FRONTEND_URL` is used to form invite links. See [integration](04-frontend-backend-integration.md).
 
 No payment, email delivery, realtime socket, or cloud file-storage provider is configured in the inspected backend. Email is configured to Django's console backend; user avatars, resumes, card attachments, and board backgrounds use Django media storage.

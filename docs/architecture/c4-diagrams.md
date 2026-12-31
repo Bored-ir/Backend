@@ -2,7 +2,7 @@
 
 ## System overview
 
-KarBoard is a Django REST backend for workspaces, collaborative boards, cards, sprint tracking, retrospectives, and board membership. The same backend supports phone-based account registration, JWT authentication, invitations, notifications, file uploads, and semantic card search. This document models the implementation in this repository; it does not assume a frontend or production topology that is absent from the source.
+KarBoard is a Django REST backend for workspaces, collaborative boards, cards, sprint tracking, retrospectives, and board membership. The same backend supports phone-based account registration, JWT authentication, invitations, notifications, file uploads, and semantic card search. This document models the backend implementation in this repository and the separate KarBoard web frontend (`Bored-ir/Frontend`, a React 19 + Vite + TypeScript SPA); production topology beyond Compose is not assumed.
 
 The main human actors are board owners, board admins, observers/members, authenticated nonmembers reading selected public-board data, and site operators using Django admin/deployment tools. The external providers found in settings and code are SMS.IR for OTP delivery and an OpenAI-compatible embedding API for card/query embeddings.
 
@@ -15,7 +15,7 @@ flowchart LR
     member[Observer / board member]
     public[Authenticated public-board reader]
     operator[Site operator / Django admin]
-    client[Web client or other HTTP client<br/>frontend source not present]
+    client[KarBoard web frontend<br/>React 19 + Vite + TypeScript SPA<br/>separate repo: Bored-ir/Frontend]
     karboard[KarBoard backend system]
     sms[SMS.IR]
     embeddings[OpenAI-compatible embedding API]
@@ -30,7 +30,7 @@ flowchart LR
     karboard -->|Card and semantic-query embedding requests| embeddings
 ```
 
-KarBoard's system boundary is the backend API and its configured runtime. The client is an external actor: the backend defines HTTP contracts and invite URLs, but no frontend source or deployable frontend is present in the inspected workspace. Public-board access applies only to routes whose backend checks allow it; it does not bypass member checks for every feature. Django `is_staff`/`is_superuser` are account flags used for site administration and are separate from board-scoped roles.
+KarBoard's system boundary is the backend API and its configured runtime. The web frontend is a separate deployable repository (`Bored-ir/Frontend`) that talks to the API over the documented HTTP contract (JSON/multipart requests, Bearer access JWT in memory, refresh JWT in an HttpOnly cookie). Public-board access applies only to routes whose backend checks allow it; it does not bypass member checks for every feature. Django `is_staff`/`is_superuser` are account flags used for site administration and are separate from board-scoped roles.
 
 ## C4 level 2: container diagram
 
@@ -38,7 +38,7 @@ In C4, a container is an independently running application or data store; it nee
 
 ```mermaid
 flowchart LR
-    browser[External browser / HTTP client<br/>frontend implementation unavailable]
+    browser[KarBoard web frontend<br/>React 19 + Vite + TypeScript SPA<br/>separate repo: Bored-ir/Frontend]
     api[Django REST API<br/>Python 3.12, Django, DRF<br/>Compose: web; dev runserver + debugpy]
     migrate[Migration job<br/>Django manage.py migrate --noinput]
     db[(PostgreSQL 16<br/>authoritative relational data)]
@@ -66,7 +66,7 @@ flowchart LR
 
 | Container or store | Responsibility and communication |
 |---|---|
-| External browser/client | Calls the API with REST requests. The expected client uses JSON or multipart requests, a Bearer access JWT, and the refresh cookie; client implementation and runtime are not in this repository. |
+| KarBoard web frontend | Separate React 19 + Vite + TypeScript SPA (`Bored-ir/Frontend`). Calls the API with JSON or multipart requests, sends a Bearer access JWT from memory, and sends the HttpOnly refresh cookie (`credentials: include`). Not part of this Compose stack. |
 | Django REST API (`web`) | Django and DRF routes, validation, authentication, permission checks, domain operations, and response construction. The supplied Compose command is Django's development `runserver` under `debugpy`, exposed on port 8000; no separate production WSGI/ASGI server or reverse proxy is configured. |
 | Migration job (`migrate`) | Runs `manage.py migrate --noinput` before API/worker startup after PostgreSQL is healthy. |
 | PostgreSQL | System of record for users, OTPs, boards, memberships, invitations, notifications, cards, retrospectives, burndown data, and SimpleJWT blacklist records. Django connects through its configured database URL. |
@@ -78,13 +78,13 @@ flowchart LR
 | SMS.IR | External provider called synchronously by the API when registration, password-recovery, or password-change OTP delivery is requested. |
 | Embedding API | External OpenAI-compatible HTTP API; card embedding generation is dispatched to a worker after card commit, while semantic-query embedding is requested synchronously by the API. |
 
-There is no frontend container, reverse proxy, or cloud file store in `compose.yaml`. Celery and the cache use distinct Redis services so cache eviction does not consume broker messages. Redis used for recent items shares the broker service. Compose exposes a development topology; deployment overrides are outside the repository's evidence.
+There is no frontend container, reverse proxy, or cloud file store in `compose.yaml`; the web frontend is a separate repository and deployable. Celery and the cache use distinct Redis services so cache eviction does not consume broker messages. Redis used for recent items shares the broker service. Compose exposes a development topology; deployment overrides are outside the repository's evidence.
 
 ## C4 level 3: backend component diagram
 
 ```mermaid
 flowchart TB
-    client[External frontend / HTTP client<br/>implementation unavailable]
+    client[KarBoard web frontend<br/>React 19 + Vite + TypeScript SPA<br/>separate repo: Bored-ir/Frontend]
     routes[API layer<br/>config/urls.py, app urls.py, DRF views]
     serializers[DRF serializers<br/>request validation and response shaping]
     auth[Authentication and authorization<br/>LoggingJWTAuthentication, IsAuthenticated,<br/>endpoint/domain access checks]
@@ -144,4 +144,4 @@ The Django ORM/model layer persists domain and token-blacklist state in PostgreS
 
 ## How the C4 levels fit
 
-Level 1 identifies who and which external services interact with the KarBoard backend. Level 2 expands that system into the API, database, Redis roles, Celery processes, and media store actually configured by the repository. Level 3 shows the major Django app and cross-cutting component dependencies inside the API. The client appears as an external dependency at every level because its source and deployable unit were not found.
+Level 1 identifies who and which external services interact with the KarBoard backend. Level 2 expands that system into the API, database, Redis roles, Celery processes, and media store actually configured by the repository. Level 3 shows the major Django app and cross-cutting component dependencies inside the API. The web frontend appears as an external dependency at every level because it is a separate repository and deployable.

@@ -2,13 +2,13 @@
 
 ## Introduction
 
-KarBoard is a Django REST backend for workspaces, collaborative boards, cards, sprint tracking, retrospectives, and board membership. The same backend supports phone-based account registration, JWT authentication, invitations, notifications, file uploads, and semantic card search. This document models the implementation in this repository; it does not assume a frontend or production topology that is absent from the source.
+KarBoard is a Django REST backend for workspaces, collaborative boards, cards, sprint tracking, retrospectives, and board membership. The same backend supports phone-based account registration, JWT authentication, invitations, notifications, file uploads, and semantic card search. This document models the backend implementation in this repository and the separate KarBoard web frontend (`Bored-ir/Frontend`, a React 19 + Vite + TypeScript SPA); production topology beyond Compose is not assumed.
 
 The main human actors are board owners, board admins, observers/members, authenticated nonmembers reading selected public-board data, and site operators using Django admin/deployment tools. The external providers found in settings and code are SMS.IR for OTP delivery and an OpenAI-compatible embedding API for card/query embeddings.
 
 ## Architecture Overview
 
-KarBoard follows a modular monolith architecture: one Django/DRF API process hosts domain apps, with PostgreSQL as the system of record and separate Redis-backed roles for Celery and disposable response caching. A typical request enters the Compose `web` development server, passes URL routing, authentication/permission checks and view/serializer validation, then uses domain services and/or Django ORM queries; the ORM reads or writes PostgreSQL, and the view returns a DRF response. Selected side effects are sent to Celery after commit. OTP delivery and semantic embedding calls cross the system boundary to external providers. The frontend is an external HTTP client; its source is unavailable in this repository.
+KarBoard follows a modular monolith architecture: one Django/DRF API process hosts domain apps, with PostgreSQL as the system of record and separate Redis-backed roles for Celery and disposable response caching. A typical request enters the Compose `web` development server, passes URL routing, authentication/permission checks and view/serializer validation, then uses domain services and/or Django ORM queries; the ORM reads or writes PostgreSQL, and the view returns a DRF response. Selected side effects are sent to Celery after commit. OTP delivery and semantic embedding calls cross the system boundary to external providers. The frontend is a separate repository (`Bored-ir/Frontend`, React 19 + Vite + TypeScript SPA) that calls the API over HTTP.
 
 ## C4 Context Diagram
 
@@ -19,7 +19,7 @@ flowchart LR
     member[Observer / board member]
     public[Authenticated public-board reader]
     operator[Site operator / Django admin]
-    client[Web client or other HTTP client<br/>frontend source not present]
+    client[KarBoard web frontend<br/>React 19 + Vite + TypeScript SPA<br/>separate repo: Bored-ir/Frontend]
     karboard[KarBoard backend system]
     sms[SMS.IR]
     embeddings[OpenAI-compatible embedding API]
@@ -34,7 +34,7 @@ flowchart LR
     karboard -->|Card and semantic-query embedding requests| embeddings
 ```
 
-KarBoard's system boundary is the backend API and its configured runtime. The client is an external actor: the backend defines HTTP contracts and invite URLs, but no frontend source or deployable frontend is present in the inspected workspace. Public-board access applies only to routes whose backend checks allow it; it does not bypass member checks for every feature. Django `is_staff`/`is_superuser` are account flags used for site administration and are separate from board-scoped roles.
+KarBoard's system boundary is the backend API and its configured runtime. The web frontend is a separate deployable repository (`Bored-ir/Frontend`) that talks to the API over the documented HTTP contract. Public-board access applies only to routes whose backend checks allow it; it does not bypass member checks for every feature. Django `is_staff`/`is_superuser` are account flags used for site administration and are separate from board-scoped roles.
 
 ## C4 Container Diagram
 
@@ -42,7 +42,7 @@ In C4, a container is an independently running application or data store; it nee
 
 ```mermaid
 flowchart LR
-    browser[External browser / HTTP client<br/>frontend implementation unavailable]
+    browser[KarBoard web frontend<br/>React 19 + Vite + TypeScript SPA<br/>separate repo: Bored-ir/Frontend]
     api[Django REST API<br/>Python 3.12, Django, DRF<br/>Compose web service running dev runserver with debugpy]
     migrate[Migration job<br/>Django manage.py migrate --noinput]
     db[(PostgreSQL 16<br/>authoritative relational data)]
@@ -82,13 +82,13 @@ flowchart LR
 | SMS.IR | External provider called synchronously for registration and password-recovery OTP delivery. The password-change OTP endpoint also attempts delivery, but reads `user.phone`; the custom user model exposes `phone_number`, so normal users receive a 400 before SMS is sent. |
 | Embedding API | External OpenAI-compatible HTTP API; card embedding generation is dispatched to a worker after card commit, while semantic-query embedding is requested synchronously by the API. |
 
-There is no frontend container, reverse proxy, or cloud file store in `compose.yaml`. Celery and the cache use distinct Redis services so cache eviction does not consume broker messages. Redis used for recent items shares the broker service. Compose exposes a development topology; deployment overrides are outside the repository's evidence.
+There is no frontend container, reverse proxy, or cloud file store in `compose.yaml`; the web frontend is a separate repository and deployable. Celery and the cache use distinct Redis services so cache eviction does not consume broker messages. Redis used for recent items shares the broker service. Compose exposes a development topology; deployment overrides are outside the repository's evidence.
 
 ## C4 Component Diagram
 
 ```mermaid
 flowchart TB
-    client[External frontend / HTTP client<br/>implementation unavailable]
+    client[KarBoard web frontend<br/>React 19 + Vite + TypeScript SPA<br/>separate repo: Bored-ir/Frontend]
     routes[API layer<br/>config/urls.py, app urls.py, DRF views]
     serializers[DRF serializers<br/>request validation and response shaping]
     auth[Authentication and authorization<br/>LoggingJWTAuthentication, IsAuthenticated,<br/>endpoint/domain access checks]
@@ -190,7 +190,7 @@ This file consolidates decisions that can be inferred from the current code and 
 
 **Decision:** Login returns a 15-minute access JWT in JSON and sets a seven-day refresh JWT in an `HttpOnly`, `SameSite=Lax` cookie scoped to `/api/accounts/`. The cookie is `Secure` when `DEBUG` is false. SimpleJWT uses HS256, rotates refresh tokens, and blacklists the previous refresh token. Refresh and logout read the cookie without requiring an access token; logout attempts to blacklist it and clears the cookie.
 
-**Alternatives:** Server-side sessions, opaque access tokens, or returning both JWTs in JSON are plausible alternatives. No source record establishes that these were evaluated. The browser client's storage and credential-send policy cannot be verified because frontend source is absent.
+**Alternatives:** Server-side sessions, opaque access tokens, or returning both JWTs in JSON are plausible alternatives. No source record establishes that these were evaluated. The separate frontend (`Bored-ir/Frontend`) keeps the access token in memory and sends the refresh cookie with `credentials: include`.
 
 **Consequences:** Access credentials are sent in the Bearer authorization header, and refresh credentials are not exposed through `document.cookie`. Cookie delivery depends on client/origin configuration. The custom refresh/logout views do not implement a separate CSRF-token check; concurrent refresh coordination is not implemented in these views. SimpleJWT's blacklist app persists token state in PostgreSQL.
 
@@ -248,7 +248,7 @@ This file consolidates decisions that can be inferred from the current code and 
 
 **Alternatives:** A global product role, a single centralized permission class, or resource-policy framework are plausible alternatives. No evidence shows these were historically evaluated.
 
-**Consequences:** The model reflects per-board authority and supports different memberships for the same user. Authorization is route-specific and some views access ORM directly, so each endpoint must be inspected; `is_staff`/`is_superuser` are separate Django administration flags. The frontend is not a security boundary and its role display behavior is unverified.
+**Consequences:** The model reflects per-board authority and supports different memberships for the same user. Authorization is route-specific and some views access ORM directly, so each endpoint must be inspected; `is_staff`/`is_superuser` are separate Django administration flags. The frontend is not a security boundary; the separate frontend (`Bored-ir/Frontend`) renders roles from the API responses.
 
 **Implementation References:** `config/settings.py` (`REST_FRAMEWORK`); `core/authentication.py`; `boards/models.py` (`Board`, `BoardMember`); `boards/services/board_service.py`; `boards/views/invitation_views.py`; `burndown/services/burndown_service.py`; `retrospectives/services/retrospective_service.py`.
 

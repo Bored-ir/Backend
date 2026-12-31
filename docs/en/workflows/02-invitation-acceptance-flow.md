@@ -70,4 +70,4 @@ Membership creation uses a separate helper that locks the board, checks for an e
 
 ## Notifications and frontend boundary
 
-Notifications are in-app database rows; `notify_user` suppresses self-notifications. Listing is scoped to the authenticated recipient, and marking read only updates a row owned by that recipient. No email/push delivery is involved in invitation code. The frontend screens, refresh behavior, invite-link route handling, and success/error presentation remain unverified because frontend source is absent.
+Notifications are in-app database rows; `notify_user` suppresses self-notifications. Listing is scoped to the authenticated recipient, and marking read only updates a row owned by that recipient. No email/push delivery is involved in invitation code. The frontend (`Bored-ir/Frontend`) implements the invitation screens, invite-link route handling, and success/error presentation.

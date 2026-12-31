@@ -45,4 +45,4 @@ In the provided Compose setup, Django media files live on the `media_data` volum
 
 ## Error and access behavior
 
-Missing profile/file returns 404. Invalid avatar/resume/background upload returns 400. Profile file endpoints require authentication. Shared-member media requires a shared board; otherwise it returns 403. The API has no public static-file URL convention in this repository; profile URLs point to authenticated API endpoints. How a frontend fetches these URLs with credentials, renders images, and downloads files cannot be verified without frontend source.
+Missing profile/file returns 404. Invalid avatar/resume/background upload returns 400. Profile file endpoints require authentication. Shared-member media requires a shared board; otherwise it returns 403. The API has no public static-file URL convention in this repository; profile URLs point to authenticated API endpoints. The frontend (`Bored-ir/Frontend`) fetches these URLs with credentials, renders images, and downloads files.

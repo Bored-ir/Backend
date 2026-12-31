@@ -2,7 +2,7 @@
 
 The Persian translations are available in [`../fa/README.md`](../fa/README.md); the top-level [`../README.md`](../README.md) is the bilingual language index.
 
-This documentation describes the implementation present in this backend repository. It is based on Django settings, URL configurations, views, serializers, services, models, migrations, tasks, and Compose configuration. References to a frontend are limited to the backend contract: no frontend source repository is present in the inspected workspace.
+This documentation describes the implementation present in this backend repository. It is based on Django settings, URL configurations, views, serializers, services, models, migrations, tasks, and Compose configuration. Frontend behavior is verified from the separate KarBoard web frontend repository (`Bored-ir/Frontend`, React 19 + Vite + TypeScript SPA).
 
 ## Architecture
 
@@ -11,7 +11,7 @@ This documentation describes the implementation present in this backend reposito
 - [Component diagrams](architecture/03-component-diagrams.md) — Django application boundaries and request paths.
 - [API surface inventory](architecture/08-api-surface.md) — route groups, methods, and contracts discovered in URL modules and views.
 - [Runtime, tests, and observability](architecture/09-runtime-tests-and-observability.md) — environment settings, CI/test organization, logging, and operational boundaries.
-- [Frontend and backend integration](architecture/04-frontend-backend-integration.md) — verified HTTP, token, cookie, upload, and API contract details, with frontend behavior marked unverified.
+- [Frontend and backend integration](architecture/04-frontend-backend-integration.md) — verified HTTP, token, cookie, upload, and API contract details, with frontend behavior verified from `Bored-ir/Frontend`.
 - [Database architecture](architecture/05-database-architecture.md) — principal models, relationships, and persistence rules.
 - [Background processing and caching](architecture/06-background-processing-and-caching.md) — Celery schedules, tasks, Redis responsibilities, and cache failure behavior.
 - [Users, roles, and permissions](architecture/07-users-roles-and-permissions.md) — global account flags, board roles, access rules, and permission matrix.
@@ -27,4 +27,4 @@ This documentation describes the implementation present in this backend reposito
 
 ## Evidence and status
 
-See [PROGRESS.md](PROGRESS.md) for investigation coverage, known gaps, and documentation validation. “Implemented” describes behavior confirmed in source. “Unverified” means the corresponding frontend or deployment implementation is not present here. Source links are repository-relative paths and point to the code that should be checked when behavior changes.
+See [PROGRESS.md](PROGRESS.md) for investigation coverage, known gaps, and documentation validation. “Implemented” describes behavior confirmed in source. “Unverified” means the corresponding deployment implementation is not present here. Source links are repository-relative paths and point to the code that should be checked when behavior changes.

@@ -4,7 +4,7 @@ This scope document lists the main components of the KarBoard backend, the techn
 
 ## System scope
 
-KarBoard is a Django REST backend for workspaces, collaborative boards, cards, sprints, retrospectives, and board membership, plus phone-based accounts, JWT authentication, invitations, notifications, file uploads, and semantic card search. The frontend is an external HTTP client; no frontend source is present in this repository.
+KarBoard is a Django REST backend for workspaces, collaborative boards, cards, sprints, retrospectives, and board membership, plus phone-based accounts, JWT authentication, invitations, notifications, file uploads, and semantic card search. The frontend is a separate repository (`Bored-ir/Frontend`, React 19 + Vite + TypeScript SPA) that calls the API over HTTP.
 
 ## Component and technology matrix
 

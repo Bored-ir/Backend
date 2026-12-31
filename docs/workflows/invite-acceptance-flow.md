@@ -4,7 +4,7 @@
 
 An invitation connects a `Board` to its inviter and, for phone invitations, an existing `User`; an invite-link invitation instead stores a SHA-256 hash of a bearer token until it is accepted. `BoardMember` is a separate `(board, user)` relationship with a database uniqueness constraint. The board owner is stored on `Board.owner`, not necessarily as a membership row. Newly created invitees join as `observer` (display label “Member”).
 
-The backend authenticates all invitation and notification endpoints with JWT. Only the board owner or a member with the board-scoped `admin` role can invite. The backend owns permission and lifecycle checks. No frontend source is present in the repository or accessible KarBoard parent tree, so route handling, notification UI, delivery of invite links, client retries, and result/error presentation are unverified.
+The backend authenticates all invitation and notification endpoints with JWT. Only the board owner or a member with the board-scoped `admin` role can invite. The backend owns permission and lifecycle checks. The separate KarBoard web frontend implements route handling, notification UI, invite-link delivery, and result/error presentation.
 
 ## Invitation creation
 
@@ -21,7 +21,7 @@ On success, one database transaction inserts a seven-day pending `BoardInvitatio
 ```mermaid
 sequenceDiagram
     actor Owner as Board owner or admin
-    participant Frontend as Frontend / HTTP client (source unavailable)
+    participant Frontend as KarBoard web frontend (React SPA)
     participant API as Django API
     participant DB as PostgreSQL
 
@@ -39,7 +39,7 @@ sequenceDiagram
             API->>DB: Transaction: insert 7-day pending invitation and inbox notification
             DB-->>API: Commit
             API-->>Frontend: 201 {invitation_id,status}
-            Frontend-->>Owner: Show result (client behavior unverified)
+            Frontend-->>Owner: Show result
         end
     end
 ```
@@ -53,7 +53,7 @@ For an invite link, the owner receives the URL from the creation response. The t
 ```mermaid
 sequenceDiagram
     actor Invitee as Invited user
-    participant Frontend as Frontend / HTTP client (source unavailable)
+    participant Frontend as KarBoard web frontend (React SPA)
     participant API as Django API
     participant DB as PostgreSQL
 
@@ -62,7 +62,7 @@ sequenceDiagram
     API->>DB: Select notifications where recipient=current authenticated user
     DB-->>API: Notification rows including invitation_id
     API-->>Frontend: 200 serialized notification list
-    Frontend-->>Invitee: Present invitation action (UI unverified)
+    Frontend-->>Invitee: Present invitation action
 ```
 
 ## Invitation acceptance
@@ -84,7 +84,7 @@ The membership creation runs in an atomic block with the locked invitation, but 
 ```mermaid
 sequenceDiagram
     actor Invitee as Authenticated invitee
-    participant Frontend as Frontend / HTTP client (source unavailable)
+    participant Frontend as KarBoard web frontend (React SPA)
     participant API as Django API
     participant Invite as Invitation/member helper
     participant DB as PostgreSQL
@@ -139,7 +139,7 @@ sequenceDiagram
 | Rejection | `POST /api/boards/invitations/{invitation_id}/reject/` is implemented for the addressed phone invitee. Success is 200; wrong/non-pending invite is 404; expired invite is marked expired and returns 410. Rejection status, response time, and inviter notification are written in one transaction. |
 | Cancellation/revocation | `BoardInvitation.Status.CANCELLED` exists in the model, but no invitation cancellation endpoint or handler was found. |
 | Notification failure | Phone invite creation and rejection create notification rows within their transaction, so a DB failure there rolls back those grouped writes. Acceptance notifications are inserted after membership commit; a failure can leave membership, and possibly accepted status, without the notification. Notifications are in-app database records, not email/push. |
-| Frontend handling | No frontend source, package manifest, invite route, API client, or UI error handling was found in the accessible project tree. All client actions shown in these diagrams are the backend contract, not verified frontend implementation. |
+| Frontend handling | Implemented in the separate KarBoard web frontend (`Bored-ir/Frontend`). |
 
 ## Invitation API interactions
 

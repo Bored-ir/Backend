@@ -4,7 +4,7 @@
 
 The backend authenticates accounts by phone number and password. Phone OTP is used for registration and password recovery; there is no OTP-login endpoint in the inspected URL configuration. DRF uses `LoggingJWTAuthentication` and `IsAuthenticated` by default. A protected request sends an access JWT as `Authorization: Bearer <token>`. Login returns a 15-minute access token in JSON and sets a seven-day refresh JWT in an HttpOnly cookie. Refresh tokens are rotated and blacklist records are stored through SimpleJWT's Django database app.
 
-The frontend is not present in the inspected repository or its accessible KarBoard parent tree. The frontend participants and actions below represent the HTTP client contract only. Client-side phone validation, OTP form behavior, cookie credentials configuration, token storage, automatic refresh, retries, and logout cleanup are unverified.
+The frontend is the separate KarBoard web app (React 19 + Vite + TypeScript SPA, repository `Bored-ir/Frontend`). Client behavior is verified from that source: the access token is kept only in memory, the refresh cookie is sent with `credentials: include`, a 401 triggers one coordinated refresh with a single retry, and logout clears the in-memory token and private query caches.
 
 ## OTP request flow
 
@@ -17,7 +17,7 @@ Password-recovery OTP uses `POST /api/accounts/password/forgot/` with `phone`. I
 ```mermaid
 sequenceDiagram
     actor User
-    participant Frontend as Frontend / HTTP client (source unavailable)
+    participant Frontend as KarBoard web frontend (React SPA)
     participant API as Django API
     participant CAPTCHA as CAPTCHA store (PostgreSQL)
     participant OTP as OTPService
@@ -63,7 +63,7 @@ After registration, the client must call `POST /api/accounts/login/` with `phone
 ```mermaid
 sequenceDiagram
     actor User
-    participant Frontend as Frontend / HTTP client (source unavailable)
+    participant Frontend as KarBoard web frontend (React SPA)
     participant API as Django API
     participant OTP as OTPService
     participant DB as PostgreSQL
@@ -103,14 +103,14 @@ Password recovery is a distinct OTP purpose: `POST /api/accounts/password/verify
 
 ## Refresh token flow
 
-The refresh endpoint requires no request body and reads the `refresh` cookie. The client must transmit that cookie for refresh to work; whether a frontend is configured to do so is unverified. `TokenRefreshSerializer` validates the token, including SimpleJWT blacklist behavior. On success the API returns a new access token. With rotation enabled, SimpleJWT returns a replacement refresh token; the API replaces the cookie with the same HttpOnly, Secure-when-not-DEBUG, SameSite=Lax, path, and max-age attributes. The prior refresh token is blacklisted after rotation.
+The refresh endpoint requires no request body and reads the `refresh` cookie. The client must transmit that cookie for refresh to work; the frontend sends the cookie with `credentials: include`. `TokenRefreshSerializer` validates the token, including SimpleJWT blacklist behavior. On success the API returns a new access token. With rotation enabled, SimpleJWT returns a replacement refresh token; the API replaces the cookie with the same HttpOnly, Secure-when-not-DEBUG, SameSite=Lax, path, and max-age attributes. The prior refresh token is blacklisted after rotation.
 
 If the cookie is missing, the API returns 401 and does not issue a replacement. An invalid, expired, or blacklisted token returns 401 and the view deletes the refresh cookie. A protected request without a usable access JWT is rejected by the configured JWT authentication/default permission path (normally 401). Access-token expiry does not automatically trigger a browser retry in backend code. The view has no custom serialization or lock for simultaneous refresh requests: a request using a refresh token after another request rotates/blacklists it should fail; the outcome of truly concurrent refresh requests is not covered by repository tests and is not guaranteed by this endpoint's code.
 
 ```mermaid
 sequenceDiagram
     actor User
-    participant Frontend as Frontend / HTTP client (source unavailable)
+    participant Frontend as KarBoard web frontend (React SPA)
     participant API as Django API
     participant JWT as SimpleJWT
     participant DB as PostgreSQL blacklist tables
@@ -146,7 +146,7 @@ The endpoint only revokes the refresh token presented in the cookie; already-iss
 ```mermaid
 sequenceDiagram
     actor User
-    participant Frontend as Frontend / HTTP client (source unavailable)
+    participant Frontend as KarBoard web frontend (React SPA)
     participant API as Django API
     participant JWT as SimpleJWT
     participant DB as PostgreSQL blacklist tables
@@ -166,7 +166,7 @@ sequenceDiagram
         end
         API-->>Frontend: 200 {message: Logout successful}; clear cookie
     end
-    Frontend->>Frontend: Client-side token/state cleanup (implementation unverified)
+    Frontend->>Frontend: Clear in-memory access token and private query caches
 ```
 
 ## Alternative and error behavior
