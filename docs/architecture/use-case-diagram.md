@@ -21,6 +21,7 @@ actor "Registered User" as member
 actor "Board Owner" as owner
 actor "Board Admin" as admin
 actor "Site Operator" as operator
+actor "Celery Worker" as worker <<background worker>>
 actor "SMS.IR" as sms <<external system>>
 actor "Embedding API" as embed <<external system>>
 
@@ -46,8 +47,11 @@ rectangle "KarBoard backend" {
   package "Cards and collaboration" {
     usecase "Manage cards" as cards
     usecase "Search cards semantically" as search
+    usecase "Generate query embedding" as queryembed
     usecase "Run retrospectives" as retro
     usecase "Track sprints and burndown" as burndown
+  }
+  package "Background processing" {
     usecase "Generate card embeddings" as embeddings
   }
   package "Administration" {
@@ -83,8 +87,10 @@ admin --|> member
 
 register ..> sendotp : <<include>>
 reset ..> sendotp : <<include>>
-search ..> embeddings : <<include>>
+search ..> queryembed : <<include>>
 
+worker -- embeddings
+queryembed -- embed
 sendotp -- sms
 embeddings -- embed
 @enduml
@@ -92,7 +98,7 @@ embeddings -- embed
 
 ## Notation
 
-- **Actors** are rounded shapes outside the system boundary: primary actors (Guest, Registered User, Board Owner, Board Admin, Site Operator) and secondary actors (SMS.IR, Embedding API).
+- **Actors** are rounded shapes outside the system boundary: primary actors (Guest, Registered User, Board Owner, Board Admin, Site Operator), the background actor (Celery Worker), and secondary actors (SMS.IR, Embedding API).
 - **Use cases** are ellipses inside the system boundary.
 - **Association** (actor to use case) is a solid line without an arrowhead.
 - **«include»** is a dashed arrow from the base use case to the included use case, which the base use case always performs.
@@ -105,8 +111,9 @@ embeddings -- embed
 - **Board Owner** — a Registered User who owns a board and can manage workspaces, boards, members and invitations, lists, cards, and sprint/burndown data.
 - **Board Admin** — a Registered User with elevated board permissions to manage boards, members and invitations, lists, cards, and burndown data.
 - **Site Operator** — a staff/superuser who administers data through Django admin.
+- **Celery Worker** — a background actor that runs the asynchronous card-embedding task after a card is created or its title/description changes.
 
 ## External systems
 
 - **SMS.IR** — a secondary actor that delivers the OTP codes sent by the included "Send OTP via SMS" use case (registration and password reset).
-- **Embedding API** — a secondary actor (OpenAI-compatible endpoint) that computes embeddings for the included "Generate card embeddings" use case, used by semantic card search.
+- **Embedding API** — a secondary actor (OpenAI-compatible endpoint). It is called synchronously for the "Generate query embedding" use case (included by semantic card search) and asynchronously by the Celery Worker for the "Generate card embeddings" use case.
