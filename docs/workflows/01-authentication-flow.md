@@ -2,7 +2,7 @@
 
 ## Registration OTP and account creation
 
-Registration is phone-based but final authentication is password-based. OTP sends require a registration CAPTCHA; OTP is then sent through SMS.IR. Registration is a separate request that validates the code and creates the account. `accounts.signals.create_user_profile` creates the one-to-one profile after user insertion. The registration response does not issue JWTs; the new account must call login separately.
+Registration is phone-based but final authentication is password-based. OTP sends require a CAPTCHA; OTP is then sent through SMS.IR. Registration is a separate request that validates the code and creates the account. `accounts.signals.create_user_profile` creates the one-to-one profile after user insertion. The registration response does not issue JWTs; the new account must call login separately.
 
 The shared phone validator only checks that the value starts with `09` and has length 11; it does not check that all 11 characters are digits or normalize alternate formats. Registration, OTP send, forgot-password, and reset serializers use that validator. The database enforces uniqueness on the stored phone string.
 
@@ -86,7 +86,7 @@ The default access lifetime is 15 minutes and refresh lifetime seven days. Simpl
 
 ## Password recovery and password-change OTP
 
-`POST /api/accounts/password/forgot/` accepts a valid phone for an existing account and sends an OTP with purpose `forgot_password`; unlike registration OTP, this view does not require CAPTCHA. Its serializer returns a validation error when the phone is unknown, so the endpoint reveals whether an account exists. `POST /api/accounts/password/verify-otp/` verifies it and sets `is_verified`/`verified_at` without consuming it; a second verification attempt on an already-verified OTP is rejected. `POST /api/accounts/password/reset/` locks the latest verified, unused OTP and user, checks the verified time is within five minutes, changes the password, and marks the OTP used. Since the reset check uses `verified_at` rather than rechecking the original `expires_at`, a code verified near its original expiry can remain reset-eligible for up to another five minutes after verification.
+`POST /api/accounts/password/forgot/` accepts a valid phone for an existing account and sends an OTP with purpose `forgot_password`. Like registration, it requires a CAPTCHA: `ForgotPasswordSerializer` requires either `captcha_key` + `captcha_value` or a `captcha_token`, and rejects requests with neither (400). `ForgotPasswordView` then calls `CaptchaService.verify`; an invalid or expired challenge returns 400, and an unavailable external provider with no local fallback returns 503. Its serializer returns a validation error when the phone is unknown, so the endpoint reveals whether an account exists. `POST /api/accounts/password/verify-otp/` verifies it and sets `is_verified`/`verified_at` without consuming it; a second verification attempt on an already-verified OTP is rejected. `POST /api/accounts/password/reset/` locks the latest verified, unused OTP and user, checks the verified time is within five minutes, changes the password, and marks the OTP used. Since the reset check uses `verified_at` rather than rechecking the original `expires_at`, a code verified near its original expiry can remain reset-eligible for up to another five minutes after verification.
 
 The reset handler does not explicitly blacklist existing refresh tokens or revoke already-issued access tokens. Token validity therefore follows the normal configured expiry/blacklist behavior after a password reset; there is no password-change revocation hook in this path.
 
@@ -95,6 +95,7 @@ The reset handler does not explicitly blacklist existing refresh tokens or revok
 ## Failure and security behavior
 
 - Missing/invalid/expired registration OTP, mismatch, or exhausted attempts are validation errors; an SMS provider failure becomes HTTP 502.
+- Forgot-password requires a CAPTCHA: a missing or incorrect challenge returns 400, and an unavailable external CAPTCHA provider with no local fallback returns 503.
 - Login invalid credentials and disabled account are serializer validation failures (HTTP 400), not distinct 401 responses.
 - Refresh returns 401 if no cookie exists; an invalid/expired token clears the refresh cookie. Token verification is separately available at `/api/token/verify/`.
 - The refresh cookie is HttpOnly, SameSite=Lax, and Secure only when `DEBUG` is false. The custom cookie endpoints do not add a CSRF-token check of their own. Review actual deployment host/origin behavior separately.

@@ -54,7 +54,7 @@ This file consolidates decisions that can be inferred from the current code and 
 
 **Alternatives:** A third-party OTP state store, hashed codes, or a distinct challenge service could be used; the repository does not document these as considered. The current database stores the OTP value in plaintext.
 
-**Consequences:** Verification state is transactional and survives process restarts. Delivery is synchronous, so a provider error delays the request; because the OTP row is created first, a failed SMS may leave a valid row until expiry or a later send. There are no DRF throttle classes in settings, so application-level send throttling is not configured. CAPTCHA is required for registration OTP request but not for forgot-password OTP request. The forgot-password serializer also reveals whether a phone belongs to an account.
+**Consequences:** Verification state is transactional and survives process restarts. Delivery is synchronous, so a provider error delays the request; because the OTP row is created first, a failed SMS may leave a valid row until expiry or a later send. There are no DRF throttle classes in settings, so application-level send throttling is not configured. CAPTCHA is required for both registration and forgot-password OTP requests; an unavailable external provider with no local fallback returns 503. The forgot-password serializer also reveals whether a phone belongs to an account.
 
 **Implementation References:** `accounts/models.py` (`OTP`); `accounts/services/otp_service.py`; `accounts/services/captcha_service.py`; `accounts/views/otp.py`; `accounts/views/password_forgot.py`; `accounts/views/verify_reset_otp.py`; `accounts/views/register.py`; `config/settings.py` (`OTP_*`, `CAPTCHA_*`, `SMS_IR_API_KEY`).
 

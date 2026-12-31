@@ -21,7 +21,7 @@ This inventory is derived from `config/urls.py` and the app URL modules. Unless 
 | GET | `profile/avatar/file/` | Retrieve current user's avatar file. |
 | PUT, DELETE | `profile/resume/` | Upload/remove the current user's resume. |
 | GET | `profile/resume/file/` | Retrieve current user's resume file. |
-| POST | `password/forgot/` | Public. Request forgot-password OTP for an existing phone. |
+| POST | `password/forgot/` | Public. Validate CAPTCHA and request forgot-password OTP for an existing phone; 503 when the CAPTCHA provider is unavailable. |
 | POST | `password/verify-otp/` | Public. Verify forgot-password OTP. |
 | POST | `password/reset/` | Public. Set password using a recently verified OTP. |
 | POST | `change-password/request-otp/` | Authenticated; see likely `phone`/`phone_number` mismatch in the [auth workflow](../workflows/01-authentication-flow.md). |
