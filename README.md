@@ -28,7 +28,7 @@ This repository provides a ready-to-use development environment for running the 
 
 ![KarBoard use case diagram](docs/diagrams/use-case.png)
 
-![KarBoard entity relationship diagram](docs/diagrams/erd.png)
+![KarBoard simplified domain ERD](docs/diagrams/erd.png)
 
 ### Sequence diagrams
 

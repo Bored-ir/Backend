@@ -1,11 +1,16 @@
 # Database architecture
 
-Django uses `accounts.User` as `AUTH_USER_MODEL` and PostgreSQL as the default database. Model declarations are in the app `models.py` files; schema history lives under each app's `migrations/`. The ER diagram below covers the main domain links while omitting some audit/metadata fields and Django's inherited auth tables.
+Django uses `accounts.User` as `AUTH_USER_MODEL` and PostgreSQL as the default database. Model declarations are in the app `models.py` files; schema history lives under each app's `migrations/`.
+
+## Simplified Domain ERD
+
+The diagram below is a **simplified domain ERD**: it shows the principal domain entities and their foreign-key relationships, not every table or column. It omits audit/metadata fields, Django's inherited auth tables, and secondary entities such as `CardReminder`, `NotificationPreference`, `CardActivity`/`BoardActivity`, labels, favorites, and sprint/capacity settings; see [Principal entities](#principal-entities) for their descriptions.
+
+Relationship lines use Mermaid `erDiagram` crow's-foot notation and each one corresponds to a real database foreign key: `||--o{` is one-to-many, `||--||` is one-to-one, and `||--o|` is one-to-zero-or-one. `OTP` is intentionally not connected to `USER`: `OTP.destination` is a plain `CharField` holding a phone number, not a foreign key, so OTP rows are matched to accounts by phone string at the application layer.
 
 ```mermaid
 erDiagram
     USER ||--|| PROFILE : has
-    USER ||--o{ OTP : destination_by_phone
     USER ||--o{ WORKSPACE : owns
     WORKSPACE ||--o{ BOARD : contains
     USER ||--o{ BOARD : owns
