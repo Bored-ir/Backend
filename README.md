@@ -52,6 +52,8 @@ This repository provides a ready-to-use development environment for running the 
 
 ![Invitation rejection](docs/diagrams/sequence-invitation-rejection.png)
 
+![Notifications and reminders (async Celery dispatch)](docs/diagrams/sequence-reminders.png)
+
 The notation legend and diagram index are documented in [docs/sequence-diagrams.md](docs/sequence-diagrams.md#notation-and-legend).
 
 The editable Mermaid sources live in [docs/software-architecture.md](docs/software-architecture.md), [docs/architecture/c4-diagrams.md](docs/architecture/c4-diagrams.md), [docs/architecture/use-case-diagram.md](docs/architecture/use-case-diagram.md), [docs/sequence-diagrams.md](docs/sequence-diagrams.md), and [docs/architecture/05-database-architecture.md](docs/architecture/05-database-architecture.md).

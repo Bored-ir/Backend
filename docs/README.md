@@ -6,7 +6,7 @@ This documentation describes the implementation present in this backend reposito
 
 - [C4 diagrams](architecture/c4-diagrams.md)
 - [Use case diagram](architecture/use-case-diagram.md)
-- [Sequence diagrams (notation legend, index, and 9 rendered PNGs)](sequence-diagrams.md)
+- [Sequence diagrams (notation legend, index, and rendered PNGs)](sequence-diagrams.md)
 - [Diagram images (PNG)](diagrams/)
 - [Scope and technology choices](architecture/scope.md)
 - [Architecture decisions](architecture/architecture-decisions.md)

@@ -37,7 +37,7 @@ All diagrams use Mermaid `sequenceDiagram` syntax, which follows standard UML se
 | `Note over` | `Note over A,B: text` | Annotation or comment attached to participants. |
 | Self-arrow | `A->>A: message` | Internal processing by the same participant. |
 
-Asynchronous notation (`-)`) is used in the notifications/reminders workflow (Celery Beat dispatches to the reminder worker) in [docs/workflows/05-notifications-and-reminders.md](workflows/05-notifications-and-reminders.md).
+Asynchronous notation (`-)`) is used in the notifications/reminders workflow (Celery Beat dispatches to the reminder worker) in [docs/workflows/05-notifications-and-reminders.md](workflows/05-notifications-and-reminders.md) and rendered as [sequence-reminders.png](diagrams/sequence-reminders.png).
 
 ### Visual legend
 
@@ -75,6 +75,7 @@ sequenceDiagram
 | 7 | Invitation retrieval | [sequence-invitation-retrieval.png](diagrams/sequence-invitation-retrieval.png) | [Invitation retrieval](#invitation-retrieval) |
 | 8 | Invitation acceptance | [sequence-invitation-acceptance.png](diagrams/sequence-invitation-acceptance.png) | [Invitation acceptance](#invitation-acceptance) |
 | 9 | Invitation rejection | [sequence-invitation-rejection.png](diagrams/sequence-invitation-rejection.png) | [Invitation rejection](#invitation-rejection) |
+| 10 | Notifications and reminders (async) | [sequence-reminders.png](diagrams/sequence-reminders.png) | [Scheduled delivery](workflows/05-notifications-and-reminders.md#scheduled-delivery) |
 
 The rendered PNGs live in [docs/diagrams/](diagrams/). The visual notation legend is [sequence-legend.png](diagrams/sequence-legend.png).
 
