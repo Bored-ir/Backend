@@ -134,7 +134,7 @@ No DRF throttle classes are configured, so no application-level OTP rate limit o
 
 ### OTP verification and JWT issuance
 
-There is no separate registration-OTP verification endpoint. `POST /api/accounts/register/` accepts `phone`, `otp`, `password`, and `confirm_password`; serializer validation checks the phone is not already registered and asks `OTPService` to verify the latest registration OTP under a row lock. A correct registration OTP is immediately marked used. That occurs before the serializer compares the two password fields and before the user is inserted, so a mismatch or later user-creation failure can consume an otherwise valid OTP. Wrong codes increment `attempt_count`; the configured maximum is five. Used, expired, absent, or exhausted OTPs fail validation. Registration creates the user with the phone marked verified and `display_name` initialized to the phone; a `post_save` signal creates the one-to-one `Profile`. The response is 201 with `id`, `phone_number`, `display_name`, and a message. Registration does not issue JWTs.
+There is no separate registration-OTP verification endpoint. `POST /api/accounts/register/` accepts `phone`, `otp`, `password`, and `confirm_password`; serializer validation checks the phone is not already registered and asks `OTPService` to verify the latest registration OTP under a row lock. A correct registration OTP is immediately marked used. That occurs before the serializer compares the two password fields and before the user is inserted, so a mismatch or later user-creation failure can consume an otherwise valid OTP. Wrong codes increment `attempt_count`; the configured maximum is five. Used, expired, absent, or exhausted OTPs fail validation. Registration creates the user with the phone marked verified and `display_name` initialized to the phone; a `post_save` signal creates the one-to-one `Profile`. The signal runs inside `save()` before it returns, so the Profile row is inserted before the surrounding transaction commits (commit timing follows any outer transaction). The response is 201 with `id`, `phone_number`, `display_name`, and a message. Registration does not issue JWTs.
 
 After registration, the client must call `POST /api/accounts/login/` with `phone` and `password`. The view validates credentials and active status, creates a SimpleJWT refresh token, returns its 15-minute access token in JSON, and sets the refresh token in the `refresh` cookie. Invalid credentials and inactive accounts return 400 serializer errors. The login endpoint itself is public.
 
@@ -161,9 +161,10 @@ sequenceDiagram
         alt Password mismatch or user creation fails
             API-->>Frontend: 400 or server error with OTP already consumed
         else Passwords match
-            API->>DB: Insert User (phone verified)
-            DB-->>API: User row committed
-            API->>API: post_save signal creates Profile
+            API->>DB: Insert User row (phone verified)
+            API->>API: post_save signal creates Profile (runs inside save())
+            API->>DB: Insert Profile row
+            DB-->>API: Commit after save() returns (or when an outer transaction commits)
             API-->>Frontend: 201 {id,phone_number,display_name,message}
             Frontend->>API: POST /api/accounts/login/ {phone,password}
             API->>DB: Authenticate user and check is_active

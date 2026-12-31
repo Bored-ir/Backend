@@ -2,7 +2,7 @@
 
 ## Registration OTP and account creation
 
-Registration is phone-based but final authentication is password-based. OTP sends require a CAPTCHA; OTP is then sent through SMS.IR. Registration is a separate request that validates the code and creates the account. `accounts.signals.create_user_profile` creates the one-to-one profile after user insertion. The registration response does not issue JWTs; the new account must call login separately.
+Registration is phone-based but final authentication is password-based. OTP sends require a CAPTCHA; OTP is then sent through SMS.IR. Registration is a separate request that validates the code and creates the account. `accounts.signals.create_user_profile` runs as a `post_save` signal inside the User save and creates the one-to-one profile before the save returns. The registration response does not issue JWTs; the new account must call login separately.
 
 The shared phone validator only checks that the value starts with `09` and has length 11; it does not check that all 11 characters are digits or normalize alternate formats. Registration, OTP send, forgot-password, and reset serializers use that validator. The database enforces uniqueness on the stored phone string.
 
@@ -36,9 +36,10 @@ sequenceDiagram
     alt OTP/password invalid
         API-->>Frontend: 400 validation error
     else valid
-        API->>DB: create User (phone verified)
-        DB-->>API: User row committed
-        API->>API: post_save signal creates Profile
+        API->>DB: Insert User row (phone verified)
+        API->>API: post_save signal creates Profile (runs inside save())
+        API->>DB: Insert Profile row
+        DB-->>API: Commit after save() returns (or when an outer transaction commits)
         API-->>Frontend: 201 user id, phone_number, display_name
     end
 ```
