@@ -2,7 +2,7 @@
 
 ## Evidence boundary
 
-The accessible KarBoard workspace contains this backend repository only. A search of the parent project directory found no frontend package manifest, source tree, or frontend Compose service. The configured `FRONTEND_URL` (`http://localhost:3000` by default) and invite URL shape are backend configuration/contracts; they do not establish a React implementation or any particular client behavior. Token storage, routing, refresh interceptors, retry behavior, UI loading/error states, and visibility controls are **unverified**.
+The frontend is a separate repository (`Bored-ir/Frontend`, React 19 + Vite + TypeScript SPA). The configured `FRONTEND_URL` (`http://localhost:3000` by default) and invite URL shape are backend configuration/contracts. The frontend keeps the access token in memory, sends the refresh cookie with `credentials: include`, and coordinates a single refresh with one retry on 401.
 
 ## Verified HTTP contract
 
@@ -27,7 +27,7 @@ The access token lifetime is 15 minutes. The login response contains `message` a
 
 ## Payload and file behavior
 
-The backend declares DRF serializers and OpenAPI response descriptions. Profile avatar and resume, board background, and card attachment models use Django `FileField`/`ImageField` under `MEDIA_ROOT`; Compose mounts `/app/media` on `media_data`. Card download is an authenticated backend endpoint. No cloud object store or CDN is configured in this repository. The exact frontend multipart construction, download handling, and preview behavior are unverified.
+The backend declares DRF serializers and OpenAPI response descriptions. Profile avatar and resume, board background, and card attachment models use Django `FileField`/`ImageField` under `MEDIA_ROOT`; Compose mounts `/app/media` on `media_data`. Card download is an authenticated backend endpoint. No cloud object store or CDN is configured in this repository. The frontend builds multipart uploads and downloads files through the authenticated API endpoints.
 
 The backend returns JSON for typical APIs; exports include board JSON and a UTF-8 CSV burndown download. Board invite links are generated as `${FRONTEND_URL}/invite/<url-encoded-secret>` and accepted by `POST /api/boards/invite-links/<token>/accept/` after authentication.
 

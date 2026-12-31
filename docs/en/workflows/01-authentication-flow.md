@@ -77,7 +77,7 @@ sequenceDiagram
     API-->>Client: 200 and delete refresh cookie
 ```
 
-The default access lifetime is 15 minutes and refresh lifetime seven days. SimpleJWT uses HS256 and the Django secret key. Refresh/logout do not require an access token. Logout returns success even if the cookie is absent or invalid. Whether the frontend retries an original request after refresh is unverified.
+The default access lifetime is 15 minutes and refresh lifetime seven days. SimpleJWT uses HS256 and the Django secret key. Refresh/logout do not require an access token. Logout returns success even if the cookie is absent or invalid. The frontend retries the original request once after a successful refresh.
 
 ## Password recovery and password-change OTP
 
@@ -93,4 +93,4 @@ The reset handler does not explicitly blacklist existing refresh tokens or revok
 - Login invalid credentials and disabled account are serializer validation failures (HTTP 400), not distinct 401 responses.
 - Refresh returns 401 if no cookie exists; an invalid/expired token clears the refresh cookie. Token verification is separately available at `/api/token/verify/`.
 - The refresh cookie is HttpOnly, SameSite=Lax, and Secure only when `DEBUG` is false. The custom cookie endpoints do not add a CSRF-token check of their own. Review actual deployment host/origin behavior separately.
-- Access tokens are bearer credentials and should be sent in the Authorization header. Frontend storage choices are unknown because frontend source is unavailable.
+- Access tokens are bearer credentials sent in the Authorization header. The frontend (`Bored-ir/Frontend`) keeps the access token only in memory.

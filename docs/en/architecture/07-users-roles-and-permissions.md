@@ -55,4 +55,4 @@ Retrospective admins can publish/hide retrospectives and configure editability a
 
 ## UI versus server authority
 
-The frontend is unavailable in the workspace. Any UI visibility or client-side role interpretation is unverified. Backend view/service checks remain the enforceable authorization boundary; a hidden button is not evidence of server authorization.
+The frontend is a separate repository (`Bored-ir/Frontend`). Any UI visibility or client-side role interpretation is not a security boundary. Backend view/service checks remain the enforceable authorization boundary; a hidden button is not evidence of server authorization.

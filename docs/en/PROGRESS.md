@@ -18,7 +18,7 @@ Last reviewed: 2026-12-17
 - The phone validator review corrected the docs: its source check enforces only the `09` prefix and 11-character length, not numeric characters or normalization.
 - Eighth pass traced retrospective settings fields, manager-specific visibility/reorder scope, anonymous entry serialization, review transitions, reaction identity privacy, and author deletion behavior.
 - Ninth pass traced cache key construction, generation TTLs, JSON serialization and size limits, stampede wait behavior, authorization before cached reads, per-wrapper cache scopes, and on-commit invalidation coverage.
-- Searched the KarBoard parent workspace for a frontend source directory or frontend package manifests. None was found. The backend's `FRONTEND_URL` setting and generated invite URL are documented as contracts only.
+- The frontend is a separate repository (`Bored-ir/Frontend`); the backend's `FRONTEND_URL` setting and generated invite URLs are documented as contracts.
 - Verified there are no Django model-level role groups beyond Django's inherited account flags and board-scoped `BoardMember.Role` values. Retrospective list managers are a per-retrospective assignment, not a global role.
 
 ## Documents completed
@@ -42,7 +42,7 @@ Last reviewed: 2026-12-17
 
 ## Findings and limitations
 
-- Backend implementation is available; frontend implementation is absent from the accessible workspace, so routes, UI states, token storage, interceptors, retry logic, and frontend permission display are unverified.
+- Backend implementation is in this repository; frontend routes, UI states, token storage, interceptors, retry logic, and permission display are verified from `Bored-ir/Frontend`.
 - Phone invitation acceptance and invite-link acceptance create membership inside an atomic block, then update invitation state and notify the inviter after that block. This leaves a possible partial-commit window. If the membership already exists, the `created=False` branch returns success without changing the invitation state.
 - Expiration is applied lazily by invitation accept/reject endpoints. No invitation cancellation endpoint or background invitation-expiry task was found. Invite-link tokens are bearer credentials and are not bound to a recipient.
 - The password-change OTP view reads `user.phone`; the custom user model defines `phone_number`. Its handler therefore appears to reject normal custom users as having no registered number. This is a source-level finding, not runtime-tested.
@@ -70,4 +70,4 @@ Last reviewed: 2026-12-17
 
 ## Continuation checklist
 
-If frontend source is later added to the workspace, trace its routes, API client, token lifecycle, invitation screens, upload handling, and visible permission behavior, then update the integration and workflow documents. Revisit findings above after any backend changes to OTP, invitation transactions, or permission helpers.
+Revisit findings above after any backend changes to OTP, invitation transactions, or permission helpers.
