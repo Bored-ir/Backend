@@ -30,14 +30,16 @@ All diagrams use Mermaid `sequenceDiagram` syntax, which follows standard UML se
 | Stick figure | `actor User` | Human actor outside the system. |
 | Box with lifeline | `participant API as Django API` | System component or participant. |
 | Solid line, filled arrowhead | `A->>B: message` | Synchronous request or call; the caller waits for the reply. |
-| Dashed line, open arrowhead | `B-->>A: message` | Response or return message. |
-| Solid line, open arrowhead | `A-)B: message` | Asynchronous message (fire-and-forget); the sender does not wait. |
+| Dashed line, filled arrowhead | `B-->>A: message` | Response or return message. |
+| Solid line, chevron arrowhead | `A-)B: message` | Asynchronous message (fire-and-forget); the sender does not wait. |
 | `alt` / `else` / `end` | `alt ... else ... end` | Alternative fragment: conditional branches and error flows. |
 | `opt` / `end` | `opt ... end` | Optional fragment: executed only when the condition holds. |
 | `Note over` | `Note over A,B: text` | Annotation or comment attached to participants. |
 | Self-arrow | `A->>A: message` | Internal processing by the same participant. |
 
 Asynchronous notation (`-)`) is used in the notifications/reminders workflow (Celery Beat dispatches to the reminder worker) in [docs/workflows/05-notifications-and-reminders.md](workflows/05-notifications-and-reminders.md) and rendered as [sequence-reminders.png](diagrams/sequence-reminders.png).
+
+Arrowhead note: Mermaid draws `-->>` as a dashed line with the same filled arrowhead as `->>`, and draws `-)` as a solid line with a filled chevron rather than a true open arrowhead. The table above and the visual legend below describe what Mermaid actually renders.
 
 ### Visual legend
 
@@ -47,8 +49,8 @@ sequenceDiagram
     participant B as Callee
     Note over A,B: Sequence diagram notation legend
     A->>B: Synchronous request or call (solid line, filled arrowhead)
-    B-->>A: Response or return (dashed line, open arrowhead)
-    A-)B: Asynchronous message (solid line, open arrowhead)
+    B-->>A: Response or return (dashed line, filled arrowhead)
+    A-)B: Asynchronous message (solid line, chevron arrowhead)
     alt Alternative fragment
         B-->>A: Branch 1 (condition true)
     else
