@@ -17,7 +17,7 @@ All diagrams use Mermaid `sequenceDiagram` syntax, which follows standard UML se
 | `User`, `Owner`, `Invitee` (`actor`) | Human actor | The person operating the KarBoard web app. |
 | `Frontend` | Frontend | KarBoard web frontend (React 19 + Vite + TypeScript SPA, repository `Bored-ir/Frontend`). Keeps the access token in memory, sends the refresh cookie with `credentials: include`, retries once after a refresh, and clears private state on logout. |
 | `API` | Backend | Django REST API (DRF views, serializers, and permission checks). |
-| `OTPService`, `Invitation/member helper` | Backend service | Internal backend services that own OTP and invitation/membership rules. |
+| `OTPService`, `get_or_create_board_member` | Backend service | Internal backend services: OTP verification and membership creation. |
 | `SimpleJWT` | Backend auth library | Issues, rotates, and blacklists access/refresh JWTs. |
 | `CAPTCHA store`, `DB` | Database | PostgreSQL tables for CAPTCHA challenges, OTPs, users, invitations, notifications, and SimpleJWT outstanding/blacklist records. |
 | `SMS` | External system | SMS.IR, called synchronously when an OTP must be delivered. |
@@ -397,28 +397,28 @@ sequenceDiagram
     actor Invitee as Authenticated invitee
     participant Frontend as KarBoard web frontend (React SPA)
     participant API as Django API
-    participant Invite as Invitation/member helper
+    participant Member as get_or_create_board_member
     participant DB as PostgreSQL
 
     Invitee->>Frontend: Choose accept from inbox or open invite-link route
     alt Phone invitation
         Frontend->>API: POST /api/boards/invitations/{invitation_id}/accept/
-        API->>Invite: Find pending phone invitation for current user
+        API->>DB: SELECT pending phone invitation FOR UPDATE (recipient, type, status)
     else Bearer invite link
         Frontend->>API: POST /api/boards/invite-links/{token}/accept/
         API->>API: SHA-256 hash token
-        API->>Invite: Find pending invitation by token hash
+        API->>DB: SELECT pending invitation FOR UPDATE by token hash
     end
-    Invite->>DB: SELECT invitation FOR UPDATE and validate recipient, type, and status
     alt No matching pending invitation
         API-->>Frontend: 404 not found, wrong recipient, used or invalid token
     else Invitation expired
-        Invite->>DB: Set status=expired
+        API->>DB: Set status=expired
         API-->>Frontend: 410 expired
     else Valid pending invitation
-        Invite->>DB: Lock board and get or create unique observer membership
-        DB-->>Invite: Membership and created flag
-        Invite-->>API: Commit membership transaction
+        API->>Member: get_or_create_board_member(board, user)
+        Member->>DB: Lock board, get or create unique observer membership
+        DB-->>Member: Membership and created flag
+        Member-->>API: Membership and created flag
         alt Membership newly created
             API->>DB: Log board activity
             API->>DB: Set invitation accepted/responded_at (and invited_user for link)
