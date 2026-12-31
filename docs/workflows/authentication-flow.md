@@ -21,6 +21,7 @@ sequenceDiagram
     participant API as Django API
     participant CAPTCHA as CAPTCHA store (PostgreSQL)
     participant OTP as OTPService
+    participant Signal as Signal Handler (accounts.signals)
     participant DB as PostgreSQL
     participant SMS as SMS.IR
 
@@ -83,10 +84,13 @@ sequenceDiagram
         alt Password mismatch or user creation fails
             API-->>Frontend: 400 or server error, OTP remains consumed
         else Passwords match
-            API->>DB: Insert User row (phone verified)
-            API->>API: post_save signal creates Profile (runs inside save())
-            API->>DB: Insert Profile row
-            DB-->>API: Commit after save() returns (or when an outer transaction commits)
+            API->>DB: INSERT User (phone verified)
+            DB-->>API: User row inserted
+            API->>Signal: post_save(User, created=True) (synchronous, inside save())
+            Signal->>DB: INSERT Profile
+            DB-->>Signal: Profile row inserted
+            Signal-->>API: Signal execution completed
+            API->>DB: COMMIT (when no outer transaction defers it)
             API-->>Frontend: 201 {id,phone_number,display_name,message}
             Frontend->>API: POST /api/accounts/login/ {phone,password}
             API->>DB: Authenticate user and check is_active

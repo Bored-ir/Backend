@@ -17,11 +17,11 @@ All diagrams use Mermaid `sequenceDiagram` syntax, which follows standard UML se
 | `User`, `Owner`, `Invitee` (`actor`) | Human actor | The person operating the KarBoard web app. |
 | `Frontend` | Frontend | KarBoard web frontend (React 19 + Vite + TypeScript SPA, repository `Bored-ir/Frontend`). Keeps the access token in memory, sends the refresh cookie with `credentials: include`, retries once after a refresh, and clears private state on logout. |
 | `API` | Backend | Django REST API (DRF views, serializers, and permission checks). |
-| `OTPService`, `get_or_create_board_member` | Backend service | Internal backend services: OTP verification and membership creation. |
+| `OTPService`, `get_or_create_board_member`, `Signal Handler` | Backend service | Internal backend services: OTP verification, membership creation, and the `accounts.signals.create_user_profile` `post_save` handler. |
 | `SimpleJWT` | Backend auth library | Issues, rotates, and blacklists access/refresh JWTs. |
 | `CAPTCHA store`, `DB` | Database | PostgreSQL tables for CAPTCHA challenges, OTPs, users, invitations, notifications, and SimpleJWT outstanding/blacklist records. |
 | `SMS` | External system | SMS.IR, called synchronously when an OTP must be delivered. |
-| `Beat`, `Worker`, `Inbox` | Async / background | Celery Beat scheduler, reminder worker, and in-app notification inbox (used in the notifications workflow). |
+| `Beat`, `Broker`, `Worker`, `send_due_card_reminders`, `notify_user` | Async / background | Celery Beat scheduler, Redis broker, Celery worker, the reminder task, and the notification helper (used in the notifications workflow). |
 
 ### Notation
 
@@ -37,7 +37,7 @@ All diagrams use Mermaid `sequenceDiagram` syntax, which follows standard UML se
 | `Note over` | `Note over A,B: text` | Annotation or comment attached to participants. |
 | Self-arrow | `A->>A: message` | Internal processing by the same participant. |
 
-Asynchronous notation (`-)`) is used in the notifications/reminders workflow (Celery Beat dispatches to the reminder worker) in [docs/workflows/05-notifications-and-reminders.md](workflows/05-notifications-and-reminders.md) and rendered as [sequence-reminders.png](diagrams/sequence-reminders.png).
+Asynchronous notation (`-)`) is used in the notifications/reminders workflow (Celery Beat publishes to the Redis broker, which delivers the task message to the Celery worker) in [docs/workflows/05-notifications-and-reminders.md](workflows/05-notifications-and-reminders.md) and rendered as [sequence-reminders.png](diagrams/sequence-reminders.png).
 
 Arrowhead note: Mermaid draws `-->>` as a dashed line with the same filled arrowhead as `->>`, and draws `-)` as a solid line with a filled chevron rather than a true open arrowhead. The table above and the visual legend below describe what Mermaid actually renders.
 
@@ -134,7 +134,7 @@ No DRF throttle classes are configured, so no application-level OTP rate limit o
 
 ### OTP verification and JWT issuance
 
-There is no separate registration-OTP verification endpoint. `POST /api/accounts/register/` accepts `phone`, `otp`, `password`, and `confirm_password`; serializer validation checks the phone is not already registered and asks `OTPService` to verify the latest registration OTP under a row lock. A correct registration OTP is immediately marked used. That occurs before the serializer compares the two password fields and before the user is inserted, so a mismatch or later user-creation failure can consume an otherwise valid OTP. Wrong codes increment `attempt_count`; the configured maximum is five. Used, expired, absent, or exhausted OTPs fail validation. Registration creates the user with the phone marked verified and `display_name` initialized to the phone; a `post_save` signal creates the one-to-one `Profile`. The signal runs inside `save()` before it returns, so the Profile row is inserted before the surrounding transaction commits (commit timing follows any outer transaction). The response is 201 with `id`, `phone_number`, `display_name`, and a message. Registration does not issue JWTs.
+There is no separate registration-OTP verification endpoint. `POST /api/accounts/register/` accepts `phone`, `otp`, `password`, and `confirm_password`; serializer validation checks the phone is not already registered and asks `OTPService` to verify the latest registration OTP under a row lock. A correct registration OTP is immediately marked used. That occurs before the serializer compares the two password fields and before the user is inserted, so a mismatch or later user-creation failure can consume an otherwise valid OTP. Wrong codes increment `attempt_count`; the configured maximum is five. Used, expired, absent, or exhausted OTPs fail validation. Registration creates the user with the phone marked verified and `display_name` initialized to the phone; the `post_save` handler `accounts.signals.create_user_profile` (which runs only when `created` is true) creates the one-to-one `Profile`. The signal runs synchronously inside `save()` before it returns, so the Profile row is inserted before the surrounding transaction commits (commit timing follows any outer transaction). The response is 201 with `id`, `phone_number`, `display_name`, and a message. Registration does not issue JWTs.
 
 After registration, the client must call `POST /api/accounts/login/` with `phone` and `password`. The view validates credentials and active status, creates a SimpleJWT refresh token, returns its 15-minute access token in JSON, and sets the refresh token in the `refresh` cookie. Invalid credentials and inactive accounts return 400 serializer errors. The login endpoint itself is public.
 
@@ -144,6 +144,7 @@ sequenceDiagram
     participant Frontend as KarBoard web frontend (React SPA)
     participant API as Django API
     participant OTP as OTPService
+    participant Signal as Signal Handler (accounts.signals)
     participant DB as PostgreSQL
     participant JWT as SimpleJWT
 
@@ -161,10 +162,13 @@ sequenceDiagram
         alt Password mismatch or user creation fails
             API-->>Frontend: 400 or server error with OTP already consumed
         else Passwords match
-            API->>DB: Insert User row (phone verified)
-            API->>API: post_save signal creates Profile (runs inside save())
-            API->>DB: Insert Profile row
-            DB-->>API: Commit after save() returns (or when an outer transaction commits)
+            API->>DB: INSERT User (phone verified)
+            DB-->>API: User row inserted
+            API->>Signal: post_save(User, created=True) (synchronous, inside save())
+            Signal->>DB: INSERT Profile
+            DB-->>Signal: Profile row inserted
+            Signal-->>API: Signal execution completed
+            API->>DB: COMMIT (when no outer transaction defers it)
             API-->>Frontend: 201 {id,phone_number,display_name,message}
             Frontend->>API: POST /api/accounts/login/ {phone,password}
             API->>DB: Authenticate user and check is_active

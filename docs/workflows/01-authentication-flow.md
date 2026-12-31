@@ -12,6 +12,7 @@ sequenceDiagram
     participant Frontend as KarBoard web frontend (React SPA)
     participant API as Django API
     participant Captcha as CAPTCHA store
+    participant Signal as Signal Handler (accounts.signals)
     participant DB as PostgreSQL
     participant SMS as SMS.IR
 
@@ -36,10 +37,13 @@ sequenceDiagram
     alt OTP/password invalid
         API-->>Frontend: 400 validation error
     else valid
-        API->>DB: Insert User row (phone verified)
-        API->>API: post_save signal creates Profile (runs inside save())
-        API->>DB: Insert Profile row
-        DB-->>API: Commit after save() returns (or when an outer transaction commits)
+        API->>DB: INSERT User (phone verified)
+        DB-->>API: User row inserted
+        API->>Signal: post_save(User, created=True) (synchronous, inside save())
+        Signal->>DB: INSERT Profile
+        DB-->>Signal: Profile row inserted
+        Signal-->>API: Signal execution completed
+        API->>DB: COMMIT (when no outer transaction defers it)
         API-->>Frontend: 201 user id, phone_number, display_name
     end
 ```
