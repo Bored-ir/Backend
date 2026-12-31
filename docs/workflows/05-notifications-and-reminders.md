@@ -20,28 +20,49 @@ Updating global preferences reconciles the user's reminder rows. Turning reminde
 
 ## Scheduled delivery
 
-Celery Beat runs `send_due_card_reminders` every minute. The task locks up to 500 due pending reminders per run. Before sending, it rechecks that the user is still assigned, the card still has a future due date, and the card remains incomplete and unarchived. Invalid reminders are cancelled. Eligible reminders create an in-app `card_reminder` notification, then move to `sent` with `sent_at` set. The scheduled message includes the card title, board name, and due time in Django's local timezone. A short-lived Redis outage or worker failure can delay delivery until a later run; the query continues to select pending reminders due by then.
+Celery Beat runs `send_due_card_reminders` every minute: Beat publishes the task message to the Redis broker, and a Celery worker consumes it and executes the task. The task locks up to 500 due pending reminders per run. Before sending, it rechecks that the user is still assigned, the card still has a future due date, and the card remains incomplete and unarchived. Invalid reminders are cancelled. Eligible reminders create an in-app `card_reminder` notification, then move to `sent` with `sent_at` set. The scheduled message includes the card title, board name, and due time in Django's local timezone. A short-lived Redis outage or worker failure can delay delivery until a later run; the query continues to select pending reminders due by then.
 
 ```mermaid
 sequenceDiagram
-    participant User
+    actor User
+    participant Frontend as KarBoard web frontend (React SPA)
     participant API as Reminder API
     participant DB as PostgreSQL
     participant Beat as Celery Beat
-    participant Worker as Reminder task
-    participant Inbox as In-app notifications
+    participant Broker as Redis Broker
+    participant Worker as Celery Worker
+    participant Task as send_due_card_reminders
+    participant Notify as notify_user
 
-    User->>API: Configure global defaults or per-card override
+    User->>Frontend: Configure global defaults or per-card override
+    Frontend->>API: PUT/POST reminder preference or card reminder
     API->>DB: Save preference/reminder rows
-    Beat->>Worker: Dispatch every minute
-    Worker->>DB: Lock due pending reminders (maximum 500)
-    Worker->>DB: Recheck assignment, due date, completion, archive state
-    alt Still eligible
-        Worker->>Inbox: Create card_reminder notification
-        Worker->>DB: Mark reminder sent and timestamp it
-    else No longer eligible
-        Worker->>DB: Mark reminder cancelled
+    API-->>Frontend: 200 saved settings
+
+    Beat->>Beat: Schedule tick every 60 seconds
+    Beat-)Broker: Publish send_due_card_reminders task (async)
+    Broker-)Worker: Deliver scheduled task (async)
+    Worker->>Task: Execute task
+    Task->>DB: Query due card reminders (SELECT FOR UPDATE, pending, enabled, remind_at <= now, limit 500)
+    DB-->>Task: Return due cards and related data
+    alt No due reminders
+        Task-->>Worker: Task completed (0 sent)
+    else Due reminders found
+        loop Each due reminder (up to 500)
+            Task->>Task: Recheck assignee, due date, completion and archive state
+            alt Still eligible
+                Task->>Notify: Create reminder notification
+                Notify->>DB: INSERT Notification
+                DB-->>Notify: Notification created
+                Notify-->>Task: Notification result
+                Task->>DB: Mark reminder sent and set sent_at
+            else No longer eligible
+                Task->>DB: Mark reminder cancelled
+            end
+        end
+        Task-->>Worker: Task completed
     end
+    Note over Task,DB: The run executes inside transaction.atomic() and an exception rolls back the batch
 ```
 
 See the [API inventory](../architecture/08-api-surface.md) for routes and the [background processing guide](../architecture/06-background-processing-and-caching.md) for Beat and Redis topology.

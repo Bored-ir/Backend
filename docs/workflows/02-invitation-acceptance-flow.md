@@ -11,34 +11,40 @@ The invitee discovers the invite through `GET /api/boards/notifications/` (optio
 ```mermaid
 sequenceDiagram
     actor Inviter
+    participant Frontend as KarBoard web frontend (React SPA)
     participant API as Django API
     participant DB as PostgreSQL
     actor Invitee
 
-    Inviter->>API: POST /api/boards/{board_id}/invitations/ {phone_number}
+    Inviter->>Frontend: Enter existing user's phone
+    Frontend->>API: POST /api/boards/{board_id}/invitations/ {phone_number}
     API->>DB: verify owner/admin, look up user, check member/pending duplicate
     alt denied / unknown / duplicate
-        API-->>Inviter: 403 / 404 / 409 (or 400 self-invite)
+        API-->>Frontend: 403 / 404 / 409 (or 400 self-invite)
     else eligible
         API->>DB: transaction: insert invitation + recipient notification
-        API-->>Inviter: 201 {invitation_id,status}
-        Invitee->>API: GET /api/boards/notifications/?type=board_invitation
+        API-->>Frontend: 201 {invitation_id,status}
+        Frontend-->>Inviter: Show result
+        Invitee->>Frontend: Open invitation inbox
+        Frontend->>API: GET /api/boards/notifications/?type=board_invitation
         API->>DB: select notifications where recipient=current user
-        API-->>Invitee: notification list with invitation_id
-        Invitee->>API: POST /api/boards/invitations/{id}/accept/ or /reject/
+        API-->>Frontend: notification list with invitation_id
+        Frontend-->>Invitee: Present invitation action
+        Invitee->>Frontend: Choose accept or reject
+        Frontend->>API: POST /api/boards/invitations/{id}/accept/ or /reject/
         API->>DB: lock pending invitation addressed to current user
         alt not found, wrong recipient, already answered
-            API-->>Invitee: 404
+            API-->>Frontend: 404
         else expired
             API->>DB: set status=expired
-            API-->>Invitee: 410
+            API-->>Frontend: 410
         else accept
             API->>DB: create observer membership if absent
             API->>DB: update invitation and notify inviter
-            API-->>Invitee: 200 Invitation accepted
+            API-->>Frontend: 200 Invitation accepted
         else reject
             API->>DB: set rejected/responded_at and notify inviter
-            API-->>Invitee: 200 Invitation rejected
+            API-->>Frontend: 200 Invitation rejected
         end
     end
 ```

@@ -6,7 +6,80 @@ The diagrams use these participants: the human user, the KarBoard web frontend (
 
 The backend authenticates accounts by phone number and password. Phone OTP is used for registration and password recovery; there is no OTP-login endpoint in the inspected URL configuration. DRF uses `LoggingJWTAuthentication` and `IsAuthenticated` by default. A protected request sends an access JWT as `Authorization: Bearer <token>`. Login returns a 15-minute access token in JSON and sets a seven-day refresh JWT in an HttpOnly cookie. Refresh tokens are rotated and blacklist records are stored through SimpleJWT's Django database app.
 
-The frontend is the separate KarBoard web app (React 19 + Vite + TypeScript SPA, repository `Bored-ir/Frontend`). Its client behavior is verified from that source: the access token is kept only in memory, the refresh cookie is sent with `credentials: include`, a 401 triggers one coordinated refresh with a single retry, and logout clears the in-memory token and private query caches.
+## Notation and Legend
+
+All diagrams use Mermaid `sequenceDiagram` syntax, which follows standard UML sequence diagram notation. Every diagram keeps the same participant order so the layers read left to right: human actor, frontend, backend, database, and external systems.
+
+### Participants and layers
+
+| Participant | Layer | Role in the diagrams |
+|---|---|---|
+| `User`, `Owner`, `Invitee` (`actor`) | Human actor | The person operating the KarBoard web app. |
+| `Frontend` | Frontend | KarBoard web frontend (React 19 + Vite + TypeScript SPA, repository `Bored-ir/Frontend`). Keeps the access token in memory, sends the refresh cookie with `credentials: include`, retries once after a refresh, and clears private state on logout. |
+| `API` | Backend | Django REST API (DRF views, serializers, and permission checks). |
+| `OTPService`, `get_or_create_board_member`, `Signal Handler` | Backend service | Internal backend services: OTP verification, membership creation, and the `accounts.signals.create_user_profile` `post_save` handler. |
+| `SimpleJWT` | Backend auth library | Issues, rotates, and blacklists access/refresh JWTs. |
+| `CAPTCHA store`, `DB` | Database | PostgreSQL tables for CAPTCHA challenges, OTPs, users, invitations, notifications, and SimpleJWT outstanding/blacklist records. |
+| `SMS` | External system | SMS.IR, called synchronously when an OTP must be delivered. |
+| `Beat`, `Broker`, `Worker`, `send_due_card_reminders`, `notify_user` | Async / background | Celery Beat scheduler, Redis broker, Celery worker, the reminder task, and the notification helper (used in the notifications workflow). |
+
+### Notation
+
+| Symbol | Mermaid syntax | Meaning |
+|---|---|---|
+| Stick figure | `actor User` | Human actor outside the system. |
+| Box with lifeline | `participant API as Django API` | System component or participant. |
+| Solid line, filled arrowhead | `A->>B: message` | Synchronous request or call; the caller waits for the reply. |
+| Dashed line, filled arrowhead | `B-->>A: message` | Response or return message. |
+| Solid line, chevron arrowhead | `A-)B: message` | Asynchronous message (fire-and-forget); the sender does not wait. |
+| `alt` / `else` / `end` | `alt ... else ... end` | Alternative fragment: conditional branches and error flows. |
+| `opt` / `end` | `opt ... end` | Optional fragment: executed only when the condition holds. |
+| `Note over` | `Note over A,B: text` | Annotation or comment attached to participants. |
+| Self-arrow | `A->>A: message` | Internal processing by the same participant. |
+
+Asynchronous notation (`-)`) is used in the notifications/reminders workflow (Celery Beat publishes to the Redis broker, which delivers the task message to the Celery worker) in [docs/workflows/05-notifications-and-reminders.md](workflows/05-notifications-and-reminders.md) and rendered as [sequence-reminders.png](diagrams/sequence-reminders.png).
+
+Arrowhead note: Mermaid draws `-->>` as a dashed line with the same filled arrowhead as `->>`, and draws `-)` as a solid line with a filled chevron rather than a true open arrowhead. The table above and the visual legend below describe what Mermaid actually renders.
+
+### Visual legend
+
+```mermaid
+sequenceDiagram
+    participant A as Caller
+    participant B as Callee
+    Note over A,B: Sequence diagram notation legend
+    A->>B: Synchronous request or call (solid line, filled arrowhead)
+    B-->>A: Response or return (dashed line, filled arrowhead)
+    A-)B: Asynchronous message (solid line, chevron arrowhead)
+    alt Alternative fragment
+        B-->>A: Branch 1 (condition true)
+    else
+        B-->>A: Branch 2 (condition false)
+    end
+    opt Optional fragment
+        B-->>A: Executed only when condition holds
+    end
+    Note over A,B: Note / annotation
+```
+
+![Sequence diagram notation legend](diagrams/sequence-legend.png)
+
+## Diagram Index
+
+| # | Diagram | PNG | Section |
+|---|---|---|---|
+| 1 | OTP request flow | [sequence-otp-request.png](diagrams/sequence-otp-request.png) | [OTP request flow](#otp-request-flow) |
+| 2 | OTP verification and JWT issuance | [sequence-otp-verification.png](diagrams/sequence-otp-verification.png) | [OTP verification and JWT issuance](#otp-verification-and-jwt-issuance) |
+| 3 | Password recovery | [sequence-password-recovery.png](diagrams/sequence-password-recovery.png) | [Password recovery](#password-recovery) |
+| 4 | Refresh token flow | [sequence-refresh-token.png](diagrams/sequence-refresh-token.png) | [Refresh token flow](#refresh-token-flow) |
+| 5 | Logout flow | [sequence-logout.png](diagrams/sequence-logout.png) | [Logout flow](#logout-flow) |
+| 6 | Invitation creation | [sequence-invitation-creation.png](diagrams/sequence-invitation-creation.png) | [Invitation creation](#invitation-creation) |
+| 7 | Invitation retrieval | [sequence-invitation-retrieval.png](diagrams/sequence-invitation-retrieval.png) | [Invitation retrieval](#invitation-retrieval) |
+| 8 | Invitation acceptance | [sequence-invitation-acceptance.png](diagrams/sequence-invitation-acceptance.png) | [Invitation acceptance](#invitation-acceptance) |
+| 9 | Invitation rejection | [sequence-invitation-rejection.png](diagrams/sequence-invitation-rejection.png) | [Invitation rejection](#invitation-rejection) |
+| 10 | Notifications and reminders (async) | [sequence-reminders.png](diagrams/sequence-reminders.png) | [Scheduled delivery](workflows/05-notifications-and-reminders.md#scheduled-delivery) |
+
+The rendered PNGs live in [docs/diagrams/](diagrams/). The visual notation legend is [sequence-legend.png](diagrams/sequence-legend.png).
 
 ## Authentication Flow
 
@@ -18,7 +91,7 @@ Registration first obtains a CAPTCHA challenge from `GET /api/accounts/captcha/`
 
 The API verifies and consumes the CAPTCHA challenge under a database transaction. A challenge is deleted on both a correct and incorrect/expired attempt, so it is single-use. If valid, `OTPService` marks previous unused registration OTPs for that destination used, generates a six-digit code with `secrets`, and stores the code, purpose, expiry, and attempt state in PostgreSQL. The expiry setting is five minutes. The API then calls SMS.IR synchronously. A successful send returns 200. A provider error, including missing `SMS_IR_API_KEY`, returns 502; the OTP row has already been created and remains until expiry or a later send supersedes it. A database exception is not mapped by this view to a specific API error and is expected to surface as a server error.
 
-Password-recovery OTP uses `POST /api/accounts/password/forgot/` with `phone`. It has no CAPTCHA requirement. The serializer returns 400 when that phone has no account, so the endpoint reveals account existence. It stores the OTP before the synchronous SMS call, with the same 502 delivery behavior.
+Password-recovery OTP uses `POST /api/accounts/password/forgot/`. Like registration, it requires a CAPTCHA: the serializer accepts either a local `captcha_key` + `captcha_value` pair or an external `captcha_token`, and returns 400 when neither is supplied. `CaptchaService` verifies the challenge (falling back to a supplied local challenge if the external provider is unreachable); an incorrect or expired challenge returns 400, and an unreachable external provider with no local fallback returns 503. The serializer then returns 400 when that phone has no account, so the endpoint reveals account existence. It stores the OTP before the synchronous SMS call, with the same 502 delivery behavior.
 
 ```mermaid
 sequenceDiagram
@@ -61,7 +134,7 @@ No DRF throttle classes are configured, so no application-level OTP rate limit o
 
 ### OTP verification and JWT issuance
 
-There is no separate registration-OTP verification endpoint. `POST /api/accounts/register/` accepts `phone`, `otp`, `password`, and `confirm_password`; serializer validation checks the phone is not already registered and asks `OTPService` to verify the latest registration OTP under a row lock. A correct registration OTP is immediately marked used. That occurs before the serializer compares the two password fields and before the user is inserted, so a mismatch or later user-creation failure can consume an otherwise valid OTP. Wrong codes increment `attempt_count`; the configured maximum is five. Used, expired, absent, or exhausted OTPs fail validation. Registration creates the user with the phone marked verified and `display_name` initialized to the phone; a `post_save` signal creates the one-to-one `Profile`. The response is 201 with `id`, `phone_number`, `display_name`, and a message. Registration does not issue JWTs.
+There is no separate registration-OTP verification endpoint. `POST /api/accounts/register/` accepts `phone`, `otp`, `password`, and `confirm_password`; serializer validation checks the phone is not already registered and asks `OTPService` to verify the latest registration OTP under a row lock. A correct registration OTP is immediately marked used. That occurs before the serializer compares the two password fields and before the user is inserted, so a mismatch or later user-creation failure can consume an otherwise valid OTP. Wrong codes increment `attempt_count`; the configured maximum is five. Used, expired, absent, or exhausted OTPs fail validation. Registration creates the user with the phone marked verified and `display_name` initialized to the phone; the `post_save` handler `accounts.signals.create_user_profile` (which runs only when `created` is true) creates the one-to-one `Profile`. The signal runs synchronously inside `save()` before it returns, so the Profile row is inserted before the surrounding transaction commits (commit timing follows any outer transaction). The response is 201 with `id`, `phone_number`, `display_name`, and a message. Registration does not issue JWTs.
 
 After registration, the client must call `POST /api/accounts/login/` with `phone` and `password`. The view validates credentials and active status, creates a SimpleJWT refresh token, returns its 15-minute access token in JSON, and sets the refresh token in the `refresh` cookie. Invalid credentials and inactive accounts return 400 serializer errors. The login endpoint itself is public.
 
@@ -71,6 +144,7 @@ sequenceDiagram
     participant Frontend as KarBoard web frontend (React SPA)
     participant API as Django API
     participant OTP as OTPService
+    participant Signal as Signal Handler (accounts.signals)
     participant DB as PostgreSQL
     participant JWT as SimpleJWT
 
@@ -88,8 +162,13 @@ sequenceDiagram
         alt Password mismatch or user creation fails
             API-->>Frontend: 400 or server error with OTP already consumed
         else Passwords match
-            API->>DB: Insert User (phone verified)
-            DB-->>API: post_save creates Profile
+            API->>DB: INSERT User (phone verified)
+            DB-->>API: User row inserted
+            API->>Signal: post_save(User, created=True) (synchronous, inside save())
+            Signal->>DB: INSERT Profile
+            DB-->>Signal: Profile row inserted
+            Signal-->>API: Signal execution completed
+            API->>DB: COMMIT (when no outer transaction defers it)
             API-->>Frontend: 201 {id,phone_number,display_name,message}
             Frontend->>API: POST /api/accounts/login/ {phone,password}
             API->>DB: Authenticate user and check is_active
@@ -113,38 +192,55 @@ sequenceDiagram
     actor User
     participant Frontend as KarBoard web frontend (React SPA)
     participant API as Django API
+    participant CAPTCHA as CAPTCHA store (PostgreSQL)
     participant OTP as OTPService
     participant DB as PostgreSQL
     participant SMS as SMS.IR
 
     User->>Frontend: Request password reset with phone
-    Frontend->>API: POST /api/accounts/password/forgot/ {phone}
-    API->>DB: Validate that the account exists
-    alt Unknown or invalid phone
+    Frontend->>API: GET /api/accounts/captcha/
+    API->>CAPTCHA: Generate challenge
+    API-->>Frontend: 200 {captcha_key, captcha_image}
+    User->>Frontend: Solve CAPTCHA
+    Frontend->>API: POST /api/accounts/password/forgot/ {phone,captcha_key,captcha_value}
+    API->>API: Serializer validates phone and requires CAPTCHA (key+value or token)
+    alt Phone invalid or CAPTCHA missing
         API-->>Frontend: 400 validation error
-    else Account found
-        API->>OTP: Generate forgot_password OTP
-        OTP->>DB: Store code, expiry and attempt state
-        API->>SMS: Send code synchronously
-        alt SMS delivery fails
-            SMS-->>API: Provider error
-            API-->>Frontend: 502 with OTP row remaining stored
-        else SMS accepted
-            SMS-->>API: Delivery accepted
-            API-->>Frontend: 200 {message}
-            Frontend->>API: POST /api/accounts/password/verify-otp/ {phone,otp}
-            API->>OTP: Verify code and mark it verified
-            OTP->>DB: Lock latest matching OTP and update verified_at
-            alt Invalid, expired, reused or exhausted code
+    else Input valid
+        API->>CAPTCHA: Verify and consume challenge (local store or Turnstile token)
+        alt CAPTCHA provider unavailable
+            API-->>Frontend: 503 CAPTCHA service unavailable
+        else CAPTCHA invalid or expired
+            API-->>Frontend: 400 CAPTCHA error
+        else CAPTCHA valid
+            API->>DB: Check that the account exists
+            alt Unknown phone
                 API-->>Frontend: 400 validation error
-            else Code verified
-                API-->>Frontend: 200 {message}
-                Frontend->>API: POST /api/accounts/password/reset/ {phone,password,password_confirm}
-                API->>DB: Lock recent verified OTP and User, set password, and consume OTP
-                alt OTP absent/too old or passwords invalid
-                    API-->>Frontend: 400 validation error
-                else Password updated
+            else Account found
+                API->>OTP: Generate forgot_password OTP
+                OTP->>DB: Store code, expiry and attempt state
+                API->>SMS: Send code synchronously
+                alt SMS delivery fails
+                    SMS-->>API: Provider error
+                    API-->>Frontend: 502 with OTP row remaining stored
+                else SMS accepted
+                    SMS-->>API: Delivery accepted
                     API-->>Frontend: 200 {message}
+                    Frontend->>API: POST /api/accounts/password/verify-otp/ {phone,otp}
+                    API->>OTP: Verify code and mark it verified
+                    OTP->>DB: Lock latest matching OTP and update verified_at
+                    alt Invalid, expired, reused or exhausted code
+                        API-->>Frontend: 400 validation error
+                    else Code verified
+                        API-->>Frontend: 200 {message}
+                        Frontend->>API: POST /api/accounts/password/reset/ {phone,password,password_confirm}
+                        API->>DB: Lock recent verified OTP and User, set password, and consume OTP
+                        alt OTP absent/too old or passwords invalid
+                            API-->>Frontend: 400 validation error
+                        else Password updated
+                            API-->>Frontend: 200 {message}
+                        end
+                    end
                 end
             end
         end
@@ -224,7 +320,8 @@ sequenceDiagram
 | Scenario | Observed behavior |
 |---|---|
 | Invalid phone at registration OTP request | The shared validator checks only `09` prefix and 11-character length; failure is a serializer 400. It does not check numeric characters. |
-| Invalid/expired/missing CAPTCHA | Challenge is consumed/deleted if present; OTP is not created; send endpoint returns 400. |
+| Invalid/expired/missing CAPTCHA | Challenge is consumed/deleted if present; OTP is not created; send and forgot-password endpoints return 400. |
+| CAPTCHA provider unavailable | Forgot-password with only an external token returns 503; when a local challenge is also supplied, `CaptchaService` falls back to local verification. |
 | SMS provider failure | 502 response; OTP was already stored and remains until expiry or superseding send. |
 | Invalid OTP | 400 during registration/reset verification; wrong attempt increments the row count. The fifth wrong attempt reaches the configured maximum. |
 | Expired or reused OTP | Verification fails; registration uses the code once. Password-reset verification marks verified, rejects a repeated verify, then reset consumes it. |
@@ -326,28 +423,28 @@ sequenceDiagram
     actor Invitee as Authenticated invitee
     participant Frontend as KarBoard web frontend (React SPA)
     participant API as Django API
-    participant Invite as Invitation/member helper
+    participant Member as get_or_create_board_member
     participant DB as PostgreSQL
 
     Invitee->>Frontend: Choose accept from inbox or open invite-link route
     alt Phone invitation
         Frontend->>API: POST /api/boards/invitations/{invitation_id}/accept/
-        API->>Invite: Find pending phone invitation for current user
+        API->>DB: SELECT pending phone invitation FOR UPDATE (recipient, type, status)
     else Bearer invite link
         Frontend->>API: POST /api/boards/invite-links/{token}/accept/
         API->>API: SHA-256 hash token
-        API->>Invite: Find pending invitation by token hash
+        API->>DB: SELECT pending invitation FOR UPDATE by token hash
     end
-    Invite->>DB: SELECT invitation FOR UPDATE and validate recipient, type, and status
     alt No matching pending invitation
         API-->>Frontend: 404 not found, wrong recipient, used or invalid token
     else Invitation expired
-        Invite->>DB: Set status=expired
+        API->>DB: Set status=expired
         API-->>Frontend: 410 expired
     else Valid pending invitation
-        Invite->>DB: Lock board and get or create unique observer membership
-        DB-->>Invite: Membership and created flag
-        Invite-->>API: Commit membership transaction
+        API->>Member: get_or_create_board_member(board, user)
+        Member->>DB: Lock board, get or create unique observer membership
+        DB-->>Member: Membership and created flag
+        Member-->>API: Membership and created flag
         alt Membership newly created
             API->>DB: Log board activity
             API->>DB: Set invitation accepted/responded_at (and invited_user for link)
@@ -423,7 +520,7 @@ All paths below are under `/api/accounts/`. Public endpoints use `AllowAny`; pro
 | `POST /login/` | Public | `{phone, password}` | 200 `{message, access}` and refresh `Set-Cookie` | 400 invalid credentials or disabled account. |
 | `POST /refresh/` | Public; authentication classes disabled | No body; refresh cookie required | 200 `{access}` and rotated cookie when returned by SimpleJWT | 401 missing/invalid/expired/revoked cookie; invalid token branch deletes cookie. |
 | `POST /logout/` | Public; authentication classes disabled | No body; refresh cookie optional | 200 `{message}` and cookie deletion | Token parsing/blacklist `TokenError` is swallowed; other runtime/database failures are not explicitly handled. |
-| `POST /password/forgot/` | Public | `{phone}` | 200 `{message}` | 400 invalid/unknown phone; 502 SMS failure. |
+| `POST /password/forgot/` | Public | `{phone, captcha_key, captcha_value}` or `{phone, captcha_token}` | 200 `{message}` | 400 missing/invalid CAPTCHA or unknown phone; 503 CAPTCHA provider unavailable; 502 SMS failure. |
 | `POST /password/verify-otp/` | Public | `{phone, otp}` | 200 `{message}` | 400 invalid, expired, reused, or over-attempt OTP. |
 | `POST /password/reset/` | Public | `{phone, password, password_confirm}` | 200 `{message}` | 400 unknown phone, mismatch, or missing/expired verified OTP. |
 | `POST /change-password/request-otp/` | Protected | No body | Intended 200 `{message, phone}` | 401 unauthenticated; 400 because the custom user model has `phone_number`, not `phone`; the view returns before sending SMS. 502 if SMS delivery is reached and fails. |

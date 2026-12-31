@@ -12,7 +12,7 @@ Registration first obtains a CAPTCHA challenge from `GET /api/accounts/captcha/`
 
 The API verifies and consumes the CAPTCHA challenge under a database transaction. A challenge is deleted on both a correct and incorrect/expired attempt, so it is single-use. If valid, `OTPService` marks previous unused registration OTPs for that destination used, generates a six-digit code with `secrets`, and stores the code, purpose, expiry, and attempt state in PostgreSQL. The expiry setting is five minutes. The API then calls SMS.IR synchronously. A successful send returns 200. A provider error, including missing `SMS_IR_API_KEY`, returns 502; the OTP row has already been created and remains until expiry or a later send supersedes it. A database exception is not mapped by this view to a specific API error and is expected to surface as a server error.
 
-Password-recovery OTP uses `POST /api/accounts/password/forgot/` with `phone`. It has no CAPTCHA requirement. The serializer returns 400 when that phone has no account, so the endpoint reveals account existence. It stores the OTP before the synchronous SMS call, with the same 502 delivery behavior.
+Password-recovery OTP uses `POST /api/accounts/password/forgot/`. Like registration, it requires a CAPTCHA: the serializer accepts either a local `captcha_key` + `captcha_value` pair or an external `captcha_token`, and returns 400 when neither is supplied. `CaptchaService` verifies the challenge (falling back to a supplied local challenge if the external provider is unreachable); an incorrect or expired challenge returns 400, and an unreachable external provider with no local fallback returns 503. The serializer then returns 400 when that phone has no account, so the endpoint reveals account existence. It stores the OTP before the synchronous SMS call, with the same 502 delivery behavior.
 
 ```mermaid
 sequenceDiagram
@@ -21,6 +21,7 @@ sequenceDiagram
     participant API as Django API
     participant CAPTCHA as CAPTCHA store (PostgreSQL)
     participant OTP as OTPService
+    participant Signal as Signal Handler (accounts.signals)
     participant DB as PostgreSQL
     participant SMS as SMS.IR
 
@@ -38,12 +39,12 @@ sequenceDiagram
             API-->>Frontend: 400 CAPTCHA error
         else CAPTCHA valid
             API->>OTP: Generate registration code
-            OTP->>DB: Mark previous unused same-purpose OTPs used; insert OTP row
+            OTP->>DB: Mark previous unused same-purpose OTPs used, insert OTP row
             OTP->>SMS: Send verification code synchronously
             alt SMS provider fails
                 SMS-->>OTP: Provider error
                 OTP-->>API: Error
-                API-->>Frontend: 502; stored OTP remains until expiry/supersession
+                API-->>Frontend: 502, stored OTP remains until expiry/supersession
             else SMS sent
                 SMS-->>OTP: Delivery accepted
                 API-->>Frontend: 200 {message: OTP sent successfully}
@@ -56,7 +57,7 @@ No DRF throttle classes are configured, so no application-level OTP rate limit o
 
 ## OTP verification and JWT issuance
 
-There is no separate registration-OTP verification endpoint. `POST /api/accounts/register/` accepts `phone`, `otp`, `password`, and `confirm_password`; serializer validation checks the phone is not already registered and asks `OTPService` to verify the latest registration OTP under a row lock. A correct registration OTP is immediately marked used. That occurs before the serializer compares the two password fields and before the user is inserted, so a mismatch or later user-creation failure can consume an otherwise valid OTP. Wrong codes increment `attempt_count`; the configured maximum is five. Used, expired, absent, or exhausted OTPs fail validation. Registration creates the user with the phone marked verified and `display_name` initialized to the phone; a `post_save` signal creates the one-to-one `Profile`. The response is 201 with `id`, `phone_number`, `display_name`, and a message. Registration does not issue JWTs.
+There is no separate registration-OTP verification endpoint. `POST /api/accounts/register/` accepts `phone`, `otp`, `password`, and `confirm_password`; serializer validation checks the phone is not already registered and asks `OTPService` to verify the latest registration OTP under a row lock. A correct registration OTP is immediately marked used. That occurs before the serializer compares the two password fields and before the user is inserted, so a mismatch or later user-creation failure can consume an otherwise valid OTP. Wrong codes increment `attempt_count`; the configured maximum is five. Used, expired, absent, or exhausted OTPs fail validation. Registration creates the user with the phone marked verified and `display_name` initialized to the phone; a `post_save` signal creates the one-to-one `Profile`. The signal runs inside `save()` before it returns, so the Profile row is inserted before the surrounding transaction commits (commit timing follows any outer transaction). The response is 201 with `id`, `phone_number`, `display_name`, and a message. Registration does not issue JWTs.
 
 After registration, the client must call `POST /api/accounts/login/` with `phone` and `password`. The view validates credentials and active status, creates a SimpleJWT refresh token, returns its 15-minute access token in JSON, and sets the refresh token in the `refresh` cookie. Invalid credentials and inactive accounts return 400 serializer errors. The login endpoint itself is public.
 
@@ -76,15 +77,20 @@ sequenceDiagram
     OTP->>DB: SELECT latest OTP FOR UPDATE
     alt Missing, used, expired, exhausted or incorrect OTP
         OTP->>DB: Increment attempt count for incorrect code
-        API-->>Frontend: 400 validation error; no user created
+        API-->>Frontend: 400 validation error, no user created
     else Correct OTP
         OTP->>DB: Mark OTP used
         API->>API: Compare password and confirmation
         alt Password mismatch or user creation fails
-            API-->>Frontend: 400 or server error; OTP remains consumed
+            API-->>Frontend: 400 or server error, OTP remains consumed
         else Passwords match
-            API->>DB: Insert User (phone verified)
-            DB-->>API: post_save creates Profile
+            API->>DB: INSERT User (phone verified)
+            DB-->>API: User row inserted
+            API->>Signal: post_save(User, created=True) (synchronous, inside save())
+            Signal->>DB: INSERT Profile
+            DB-->>Signal: Profile row inserted
+            Signal-->>API: Signal execution completed
+            API->>DB: COMMIT (when no outer transaction defers it)
             API-->>Frontend: 201 {id,phone_number,display_name,message}
             Frontend->>API: POST /api/accounts/login/ {phone,password}
             API->>DB: Authenticate user and check is_active
@@ -116,7 +122,7 @@ sequenceDiagram
     participant DB as PostgreSQL blacklist tables
 
     User->>Frontend: Continue after access token expires
-    Frontend->>API: POST /api/accounts/refresh/ (send refresh cookie; no body)
+    Frontend->>API: POST /api/accounts/refresh/ (send refresh cookie, no body)
     API->>API: Read configured refresh cookie
     alt Cookie missing
         API-->>Frontend: 401 {detail: Refresh token is missing}
@@ -124,7 +130,7 @@ sequenceDiagram
         API->>JWT: Validate refresh token and blacklist state
         JWT->>DB: Check outstanding/blacklisted token records
         alt Invalid, expired or blacklisted
-            API-->>Frontend: 401; delete refresh cookie
+            API-->>Frontend: 401, delete refresh cookie
         else Valid and rotation succeeds
             JWT->>DB: Blacklist old token and persist rotated token
             JWT-->>API: New access JWT and replacement refresh JWT
@@ -155,7 +161,7 @@ sequenceDiagram
     Frontend->>API: POST /api/accounts/logout/ (send refresh cookie if present)
     API->>API: Read refresh cookie
     alt Cookie absent
-        API-->>Frontend: 200 {message: Logout successful}; clear cookie
+        API-->>Frontend: 200 {message: Logout successful}, clear cookie
     else Cookie present and parseable
         API->>JWT: Blacklist refresh token
         JWT->>DB: Persist blacklist record
@@ -164,7 +170,7 @@ sequenceDiagram
         else Blacklist succeeds
             JWT-->>API: Revoked
         end
-        API-->>Frontend: 200 {message: Logout successful}; clear cookie
+        API-->>Frontend: 200 {message: Logout successful}, clear cookie
     end
     Frontend->>Frontend: Clear in-memory access token and private query caches
 ```
@@ -181,6 +187,7 @@ sequenceDiagram
 | Rate limit exceeded | No DRF throttle is configured. OTP max attempts limits code guesses, not request rate; no application 429 is implemented. Infrastructure-level rate limits are unverified. |
 | Unknown phone during registration | Registration can request a code for any syntactically accepted phone, but account is created only after a valid OTP. |
 | Unknown phone during forgot-password request | 400 from serializer, revealing that no account exists for that phone. |
+| CAPTCHA provider unavailable | Forgot-password with only an external token returns 503; when a local challenge is also supplied, `CaptchaService` falls back to local verification. |
 | Unknown/inactive user or bad login credentials | 400 serializer error, not a distinct 401 response. |
 | Missing/invalid/expired access JWT on protected route | JWT authentication plus `IsAuthenticated` rejects the request, normally with 401. No frontend refresh/retry behavior is verified. |
 | Missing refresh cookie | Refresh returns 401; cookie is not explicitly cleared in this branch. |
@@ -200,7 +207,7 @@ All paths below are under `/api/accounts/`. Public endpoints use `AllowAny`; pro
 | `POST /login/` | Public | `{phone, password}` | 200 `{message, access}` and refresh `Set-Cookie` | 400 invalid credentials or disabled account. |
 | `POST /refresh/` | Public; authentication classes disabled | No body; refresh cookie required | 200 `{access}` and rotated cookie when returned by SimpleJWT | 401 missing/invalid/expired/revoked cookie; invalid token branch deletes cookie. |
 | `POST /logout/` | Public; authentication classes disabled | No body; refresh cookie optional | 200 `{message}` and cookie deletion | Token parsing/blacklist `TokenError` is swallowed; other runtime/database failures are not explicitly handled. |
-| `POST /password/forgot/` | Public | `{phone}` | 200 `{message}` | 400 invalid/unknown phone; 502 SMS failure. |
+| `POST /password/forgot/` | Public | `{phone, captcha_key, captcha_value}` or `{phone, captcha_token}` | 200 `{message}` | 400 missing/invalid CAPTCHA or unknown phone; 503 CAPTCHA provider unavailable; 502 SMS failure. |
 | `POST /password/verify-otp/` | Public | `{phone, otp}` | 200 `{message}` | 400 invalid, expired, reused, or over-attempt OTP. |
 | `POST /password/reset/` | Public | `{phone, password, password_confirm}` | 200 `{message}` | 400 unknown phone, mismatch, or missing/expired verified OTP. |
 | `POST /change-password/request-otp/` | Protected | No body | Intended 200 `{message, phone}` | 401 unauthenticated; 400 when `request.user.phone` is empty (likely for the custom user field); 502 SMS failure. |

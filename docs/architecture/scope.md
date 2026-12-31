@@ -1,6 +1,6 @@
 # KarBoard scope and technology choices
 
-This scope document lists the main components of the KarBoard backend, the technology chosen for each, and the reason for that choice. It summarizes the reasoning captured in the architecture decision records under [`docs/en/architecture/adr/`](../en/architecture/adr/README.md).
+This scope document lists the main components of the KarBoard backend, the technology chosen for each, and the reason for that choice. It summarizes the reasoning captured in the architecture decision records under [`docs/architecture/adr/`](adr/README.md).
 
 ## System scope
 
@@ -29,5 +29,5 @@ KarBoard is a Django REST backend for workspaces, collaborative boards, cards, s
 
 - C4 diagrams: [`c4-diagrams.md`](c4-diagrams.md)
 - Use case diagram: [`use-case-diagram.md`](use-case-diagram.md)
-- Architecture decision records: [`../en/architecture/adr/README.md`](../en/architecture/adr/README.md)
-- Database architecture / ERD: [`../en/architecture/05-database-architecture.md`](../en/architecture/05-database-architecture.md)
+- Architecture decision records: [`adr/README.md`](adr/README.md)
+- Database architecture / ERD: [`05-database-architecture.md`](05-database-architecture.md)
