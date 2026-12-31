@@ -159,7 +159,8 @@ sequenceDiagram
             API-->>Frontend: 400 or server error with OTP already consumed
         else Passwords match
             API->>DB: Insert User (phone verified)
-            DB-->>API: post_save creates Profile
+            DB-->>API: User row committed
+            API->>API: post_save signal creates Profile
             API-->>Frontend: 201 {id,phone_number,display_name,message}
             Frontend->>API: POST /api/accounts/login/ {phone,password}
             API->>DB: Authenticate user and check is_active

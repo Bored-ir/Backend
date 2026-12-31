@@ -37,7 +37,8 @@ sequenceDiagram
         API-->>Frontend: 400 validation error
     else valid
         API->>DB: create User (phone verified)
-        API->>DB: post_save creates Profile
+        DB-->>API: User row committed
+        API->>API: post_save signal creates Profile
         API-->>Frontend: 201 user id, phone_number, display_name
     end
 ```
