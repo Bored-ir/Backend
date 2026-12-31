@@ -10,26 +10,29 @@ Every new `accounts.User` gets a `Profile` through a `post_save` signal register
 
 ```mermaid
 sequenceDiagram
-    actor Client
+    actor User
+    participant Frontend as KarBoard web frontend (React SPA)
     participant API as Authenticated DRF endpoint
     participant Validator as Serializer and ProfileService
     participant Storage as Django media storage
     participant DB as PostgreSQL Profile row
 
-    Client->>API: PUT multipart file
+    User->>Frontend: Choose a file to upload
+    Frontend->>API: PUT multipart file
     API->>Validator: Check field, size, extension and file contents
     alt invalid upload
-        API-->>Client: 400 validation response
+        API-->>Frontend: 400 validation response
     else valid
         Validator->>Storage: Save new file
         Validator->>DB: Update Profile file path
         Validator->>Storage: Delete replaced file when path changed
-        API-->>Client: 200 filename/confirmation
+        API-->>Frontend: 200 filename/confirmation
     end
-    Client->>API: GET authenticated file endpoint
+    User->>Frontend: Request file download
+    Frontend->>API: GET authenticated file endpoint
     API->>DB: Read Profile file path
     API->>Storage: Open and read file bytes
-    API-->>Client: Binary response or 404
+    API-->>Frontend: Binary response or 404
 ```
 
 The response formats differ by file type: profile and member profile serializers expose URLs, while card attachment serializers expose metadata and a protected download endpoint. Upload constraints and access behavior are summarized below.

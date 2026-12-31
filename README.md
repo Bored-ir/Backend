@@ -32,15 +32,29 @@ This repository provides a ready-to-use development environment for running the 
 
 ### Sequence diagrams
 
+![Sequence diagram notation legend](docs/diagrams/sequence-legend.png)
+
+![OTP request flow](docs/diagrams/sequence-otp-request.png)
+
 ![OTP verification and JWT issuance](docs/diagrams/sequence-otp-verification.png)
+
+![Password recovery](docs/diagrams/sequence-password-recovery.png)
 
 ![Refresh token flow](docs/diagrams/sequence-refresh-token.png)
 
 ![Logout flow](docs/diagrams/sequence-logout.png)
 
+![Invitation creation](docs/diagrams/sequence-invitation-creation.png)
+
+![Invitation retrieval](docs/diagrams/sequence-invitation-retrieval.png)
+
 ![Invitation acceptance flow](docs/diagrams/sequence-invitation-acceptance.png)
 
-The editable Mermaid sources live in [docs/software-architecture.md](docs/software-architecture.md), [docs/architecture/c4-diagrams.md](docs/architecture/c4-diagrams.md), [docs/architecture/use-case-diagram.md](docs/architecture/use-case-diagram.md), [docs/sequence-diagrams.md](docs/sequence-diagrams.md), and [docs/en/architecture/05-database-architecture.md](docs/en/architecture/05-database-architecture.md).
+![Invitation rejection](docs/diagrams/sequence-invitation-rejection.png)
+
+The notation legend and diagram index are documented in [docs/sequence-diagrams.md](docs/sequence-diagrams.md#notation-and-legend).
+
+The editable Mermaid sources live in [docs/software-architecture.md](docs/software-architecture.md), [docs/architecture/c4-diagrams.md](docs/architecture/c4-diagrams.md), [docs/architecture/use-case-diagram.md](docs/architecture/use-case-diagram.md), [docs/sequence-diagrams.md](docs/sequence-diagrams.md), and [docs/architecture/05-database-architecture.md](docs/architecture/05-database-architecture.md).
 
 Component technology choices and their rationale are summarized in [docs/architecture/scope.md](docs/architecture/scope.md).
 

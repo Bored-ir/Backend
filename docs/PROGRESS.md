@@ -1,6 +1,6 @@
 # Investigation and documentation progress
 
-English originals are stored in `docs/en/`; matching Persian translations are stored in `docs/fa/`. Both language trees include the technical documentation index, project setup README, load-test README, progress report, architecture guides, ADRs, and workflows.
+All documentation in `docs/` is in English and includes the technical documentation index, project setup README, load-test README, progress report, architecture guides, ADRs, and workflows.
 
 Last reviewed: 2026-12-17
 

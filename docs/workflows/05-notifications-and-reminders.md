@@ -24,16 +24,19 @@ Celery Beat runs `send_due_card_reminders` every minute. The task locks up to 50
 
 ```mermaid
 sequenceDiagram
-    participant User
+    actor User
+    participant Frontend as KarBoard web frontend (React SPA)
     participant API as Reminder API
     participant DB as PostgreSQL
     participant Beat as Celery Beat
     participant Worker as Reminder task
     participant Inbox as In-app notifications
 
-    User->>API: Configure global defaults or per-card override
+    User->>Frontend: Configure global defaults or per-card override
+    Frontend->>API: PUT/POST reminder preference or card reminder
     API->>DB: Save preference/reminder rows
-    Beat->>Worker: Dispatch every minute
+    API-->>Frontend: 200 saved settings
+    Beat-)Worker: Dispatch send_due_card_reminders every minute (async)
     Worker->>DB: Lock due pending reminders (maximum 500)
     Worker->>DB: Recheck assignment, due date, completion, archive state
     alt Still eligible

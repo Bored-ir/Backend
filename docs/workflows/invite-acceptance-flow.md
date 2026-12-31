@@ -98,14 +98,14 @@ sequenceDiagram
         API->>API: SHA-256 hash token
         API->>Invite: Find pending invitation by token hash
     end
-    Invite->>DB: SELECT invitation FOR UPDATE; validate recipient/type/status
+    Invite->>DB: SELECT invitation FOR UPDATE, validate recipient/type/status
     alt No matching pending invitation
         API-->>Frontend: 404 not found, wrong recipient, used or invalid token
     else Invitation expired
         Invite->>DB: Set status=expired
         API-->>Frontend: 410 expired
     else Valid pending invitation
-        Invite->>DB: Lock board; get or create unique observer membership
+        Invite->>DB: Lock board, get or create unique observer membership
         DB-->>Invite: Membership and created flag
         Invite-->>API: Commit membership transaction
         alt Membership newly created

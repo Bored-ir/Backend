@@ -6,7 +6,77 @@ The diagrams use these participants: the human user, the KarBoard web frontend (
 
 The backend authenticates accounts by phone number and password. Phone OTP is used for registration and password recovery; there is no OTP-login endpoint in the inspected URL configuration. DRF uses `LoggingJWTAuthentication` and `IsAuthenticated` by default. A protected request sends an access JWT as `Authorization: Bearer <token>`. Login returns a 15-minute access token in JSON and sets a seven-day refresh JWT in an HttpOnly cookie. Refresh tokens are rotated and blacklist records are stored through SimpleJWT's Django database app.
 
-The frontend is the separate KarBoard web app (React 19 + Vite + TypeScript SPA, repository `Bored-ir/Frontend`). Its client behavior is verified from that source: the access token is kept only in memory, the refresh cookie is sent with `credentials: include`, a 401 triggers one coordinated refresh with a single retry, and logout clears the in-memory token and private query caches.
+## Notation and Legend
+
+All diagrams use Mermaid `sequenceDiagram` syntax, which follows standard UML sequence diagram notation. Every diagram keeps the same participant order so the layers read left to right: human actor, frontend, backend, database, and external systems.
+
+### Participants and layers
+
+| Participant | Layer | Role in the diagrams |
+|---|---|---|
+| `User`, `Owner`, `Invitee` (`actor`) | Human actor | The person operating the KarBoard web app. |
+| `Frontend` | Frontend | KarBoard web frontend (React 19 + Vite + TypeScript SPA, repository `Bored-ir/Frontend`). Keeps the access token in memory, sends the refresh cookie with `credentials: include`, retries once after a refresh, and clears private state on logout. |
+| `API` | Backend | Django REST API (DRF views, serializers, and permission checks). |
+| `OTPService`, `Invitation/member helper` | Backend service | Internal backend services that own OTP and invitation/membership rules. |
+| `SimpleJWT` | Backend auth library | Issues, rotates, and blacklists access/refresh JWTs. |
+| `CAPTCHA store`, `DB` | Database | PostgreSQL tables for CAPTCHA challenges, OTPs, users, invitations, notifications, and SimpleJWT outstanding/blacklist records. |
+| `SMS` | External system | SMS.IR, called synchronously when an OTP must be delivered. |
+| `Beat`, `Worker`, `Inbox` | Async / background | Celery Beat scheduler, reminder worker, and in-app notification inbox (used in the notifications workflow). |
+
+### Notation
+
+| Symbol | Mermaid syntax | Meaning |
+|---|---|---|
+| Stick figure | `actor User` | Human actor outside the system. |
+| Box with lifeline | `participant API as Django API` | System component or participant. |
+| Solid line, filled arrowhead | `A->>B: message` | Synchronous request or call; the caller waits for the reply. |
+| Dashed line, open arrowhead | `B-->>A: message` | Response or return message. |
+| Solid line, open arrowhead | `A-)B: message` | Asynchronous message (fire-and-forget); the sender does not wait. |
+| `alt` / `else` / `end` | `alt ... else ... end` | Alternative fragment: conditional branches and error flows. |
+| `opt` / `end` | `opt ... end` | Optional fragment: executed only when the condition holds. |
+| `Note over` | `Note over A,B: text` | Annotation or comment attached to participants. |
+| Self-arrow | `A->>A: message` | Internal processing by the same participant. |
+
+Asynchronous notation (`-)`) is used in the notifications/reminders workflow (Celery Beat dispatches to the reminder worker) in [docs/workflows/05-notifications-and-reminders.md](workflows/05-notifications-and-reminders.md).
+
+### Visual legend
+
+```mermaid
+sequenceDiagram
+    participant A as Caller
+    participant B as Callee
+    Note over A,B: Sequence diagram notation legend
+    A->>B: Synchronous request or call (solid line, filled arrowhead)
+    B-->>A: Response or return (dashed line, open arrowhead)
+    A-)B: Asynchronous message (solid line, open arrowhead)
+    alt Alternative fragment
+        B-->>A: Branch 1 (condition true)
+    else
+        B-->>A: Branch 2 (condition false)
+    end
+    opt Optional fragment
+        B-->>A: Executed only when condition holds
+    end
+    Note over A,B: Note / annotation
+```
+
+![Sequence diagram notation legend](diagrams/sequence-legend.png)
+
+## Diagram Index
+
+| # | Diagram | PNG | Section |
+|---|---|---|---|
+| 1 | OTP request flow | [sequence-otp-request.png](diagrams/sequence-otp-request.png) | [OTP request flow](#otp-request-flow) |
+| 2 | OTP verification and JWT issuance | [sequence-otp-verification.png](diagrams/sequence-otp-verification.png) | [OTP verification and JWT issuance](#otp-verification-and-jwt-issuance) |
+| 3 | Password recovery | [sequence-password-recovery.png](diagrams/sequence-password-recovery.png) | [Password recovery](#password-recovery) |
+| 4 | Refresh token flow | [sequence-refresh-token.png](diagrams/sequence-refresh-token.png) | [Refresh token flow](#refresh-token-flow) |
+| 5 | Logout flow | [sequence-logout.png](diagrams/sequence-logout.png) | [Logout flow](#logout-flow) |
+| 6 | Invitation creation | [sequence-invitation-creation.png](diagrams/sequence-invitation-creation.png) | [Invitation creation](#invitation-creation) |
+| 7 | Invitation retrieval | [sequence-invitation-retrieval.png](diagrams/sequence-invitation-retrieval.png) | [Invitation retrieval](#invitation-retrieval) |
+| 8 | Invitation acceptance | [sequence-invitation-acceptance.png](diagrams/sequence-invitation-acceptance.png) | [Invitation acceptance](#invitation-acceptance) |
+| 9 | Invitation rejection | [sequence-invitation-rejection.png](diagrams/sequence-invitation-rejection.png) | [Invitation rejection](#invitation-rejection) |
+
+The rendered PNGs live in [docs/diagrams/](diagrams/). The visual notation legend is [sequence-legend.png](diagrams/sequence-legend.png).
 
 ## Authentication Flow
 

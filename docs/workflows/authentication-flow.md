@@ -38,12 +38,12 @@ sequenceDiagram
             API-->>Frontend: 400 CAPTCHA error
         else CAPTCHA valid
             API->>OTP: Generate registration code
-            OTP->>DB: Mark previous unused same-purpose OTPs used; insert OTP row
+            OTP->>DB: Mark previous unused same-purpose OTPs used, insert OTP row
             OTP->>SMS: Send verification code synchronously
             alt SMS provider fails
                 SMS-->>OTP: Provider error
                 OTP-->>API: Error
-                API-->>Frontend: 502; stored OTP remains until expiry/supersession
+                API-->>Frontend: 502, stored OTP remains until expiry/supersession
             else SMS sent
                 SMS-->>OTP: Delivery accepted
                 API-->>Frontend: 200 {message: OTP sent successfully}
@@ -76,12 +76,12 @@ sequenceDiagram
     OTP->>DB: SELECT latest OTP FOR UPDATE
     alt Missing, used, expired, exhausted or incorrect OTP
         OTP->>DB: Increment attempt count for incorrect code
-        API-->>Frontend: 400 validation error; no user created
+        API-->>Frontend: 400 validation error, no user created
     else Correct OTP
         OTP->>DB: Mark OTP used
         API->>API: Compare password and confirmation
         alt Password mismatch or user creation fails
-            API-->>Frontend: 400 or server error; OTP remains consumed
+            API-->>Frontend: 400 or server error, OTP remains consumed
         else Passwords match
             API->>DB: Insert User (phone verified)
             DB-->>API: post_save creates Profile
@@ -116,7 +116,7 @@ sequenceDiagram
     participant DB as PostgreSQL blacklist tables
 
     User->>Frontend: Continue after access token expires
-    Frontend->>API: POST /api/accounts/refresh/ (send refresh cookie; no body)
+    Frontend->>API: POST /api/accounts/refresh/ (send refresh cookie, no body)
     API->>API: Read configured refresh cookie
     alt Cookie missing
         API-->>Frontend: 401 {detail: Refresh token is missing}
@@ -124,7 +124,7 @@ sequenceDiagram
         API->>JWT: Validate refresh token and blacklist state
         JWT->>DB: Check outstanding/blacklisted token records
         alt Invalid, expired or blacklisted
-            API-->>Frontend: 401; delete refresh cookie
+            API-->>Frontend: 401, delete refresh cookie
         else Valid and rotation succeeds
             JWT->>DB: Blacklist old token and persist rotated token
             JWT-->>API: New access JWT and replacement refresh JWT
@@ -155,7 +155,7 @@ sequenceDiagram
     Frontend->>API: POST /api/accounts/logout/ (send refresh cookie if present)
     API->>API: Read refresh cookie
     alt Cookie absent
-        API-->>Frontend: 200 {message: Logout successful}; clear cookie
+        API-->>Frontend: 200 {message: Logout successful}, clear cookie
     else Cookie present and parseable
         API->>JWT: Blacklist refresh token
         JWT->>DB: Persist blacklist record
@@ -164,7 +164,7 @@ sequenceDiagram
         else Blacklist succeeds
             JWT-->>API: Revoked
         end
-        API-->>Frontend: 200 {message: Logout successful}; clear cookie
+        API-->>Frontend: 200 {message: Logout successful}, clear cookie
     end
     Frontend->>Frontend: Clear in-memory access token and private query caches
 ```
